@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from html import escape
 
 
-from .common import HEALTH, RUNS, RUNS_DOC, UPDATED, card, ms, pace, page, run_sub, slot, table, tiles
+from .common import HEALTH, HEALTH_SRC, HRV_MIN_NIGHTS, HRV_WINDOW, RUNS, RUNS_DOC, UPDATED, card, ms, pace, page, run_sub, slot, table, tiles
 
 
 # ══ recovery.html ════════════════════════════════════════════════════════════
@@ -14,7 +14,8 @@ def recovery():
     days = HEALTH["days"]
     start = days[0]["date"]
     hrv = [{"x": ms(d["date"]), "y": d["hrv"], "title": d["date"],
-            "extra": [{"value": f"{d['hrv_lo']}–{d['hrv_hi']} ms", "label": "normal range"}]} for d in days if d.get("hrv")]
+            "extra": [{"value": f"{d['hrv_lo']}–{d['hrv_hi']} ms", "label": "normal range"}] if d.get("hrv_lo") is not None else []}
+           for d in days if d.get("hrv")]
     hrv_range = [{"x": ms(d["date"]), "lo": d["hrv_lo"], "hi": d["hrv_hi"]} for d in days if d.get("hrv_lo")]
     hrv_base = [{"x": ms(d["date"]), "y": d["hrv_base"]} for d in days if d.get("hrv_base")]
     rhr = [{"x": ms(d["date"]), "y": d["rhr"]} for d in days if d.get("rhr")]
@@ -32,11 +33,17 @@ def recovery():
              "series": [{"name": "Deep", "color": "var(--z5)", "values": [round(d.get("deep_min", 0) / 60, 2) for d in sleep_days]},
                         {"name": "Light", "color": "var(--z2)", "values": [round(d.get("light_min", 0) / 60, 2) for d in sleep_days]},
                         {"name": "REM", "color": "var(--s3)", "values": [round(d.get("rem_min", 0) / 60, 2) for d in sleep_days]}]}
+    stages = any(d.get("deep_min") or d.get("light_min") or d.get("rem_min") for d in sleep_days)
+    if not stages:  # a source with total sleep only (e.g. intervals.icu): one bar per night
+        sleep["series"] = [{"name": "Sleep", "color": "var(--s1)", "values": [round(d["sleep_min"] / 60, 2) for d in sleep_days]}]
     load = [d for d in days if d.get("load_short") is not None]
 
     # readiness vs runs
     by_date = {d["date"]: d for d in days}
-    fit_runs = [r for r in RUNS if r.get("steady_n", 0) >= 12 and r["type"] != "race" and r["start_local"] >= "2025-01-01"]
+    # the "usual" HR for a speed: steady runs from 1 Jan of the year before the health data starts
+    ref_y = int(start[:4]) - 1
+    fit_runs = [r for r in RUNS if r.get("steady_n", 0) >= 12 and r["type"] != "race" and r["start_local"] >= f"{ref_y}-01-01"]
+    fit_runs = fit_runs or [r for r in RUNS if r.get("steady_n", 0) >= 12 and r["type"] != "race"]
     mv = st.mean(r["steady_v"] for r in fit_runs)
     mh = st.mean(r["steady_hr"] for r in fit_runs)
     slope = RUNS_DOC["hr_speed_slope"]
@@ -64,43 +71,49 @@ def recovery():
     rows.reverse()
 
     last = days[-1]
-    last_hrv = next(d for d in reversed(days) if d.get("hrv"))
+    last_hrv = next((d for d in reversed(days) if d.get("hrv")), {"hrv": "–", "date": "no HRV yet"})
     rhr_recent = [d["rhr"] for d in days[-7:] if d.get("rhr")]
     rhr_prev = [d["rhr"] for d in days[-37:-7] if d.get("rhr")]
     sleep_recent = [d["sleep_min"] for d in days[-7:] if d.get("sleep_min")]
     last_load = load[-1] if load else {}
-    base_peak = max((d for d in days if d.get("hrv_base")), key=lambda d: d["hrv_base"])
-    base_first = base_peak["hrv_base"]
-    base_last = next(d["hrv_base"] for d in reversed(days) if d.get("hrv_base"))
+    base_peak = max((d for d in days if d.get("hrv_base")), key=lambda d: d["hrv_base"], default=None)
+    base_first = base_peak["hrv_base"] if base_peak else None
+    base_last = next((d["hrv_base"] for d in reversed(days) if d.get("hrv_base")), None)
 
     data = {"hrv": hrv, "hrvRange": hrv_range, "hrvBase": hrv_base, "rhr": rhr, "rhr7": rhr7, "sleep": sleep,
             "ready": pts}
+    computed = any(d.get("hrv_range") == "computed" for d in days)
+    hrv_desc = ("COROS's nightly average (dated by wake-up day). Shaded band = COROS's normal range; the thin line is the rolling baseline."
+                if HEALTH_SRC == "COROS" and not computed else
+                f"Nightly HRV as {escape(HEALTH_SRC)} reports it (dated by wake-up day). Thin line = your baseline (mean of the last "
+                f"{HRV_WINDOW} nights); shaded band = your normal range (baseline ± 1 standard deviation of those nights), "
+                "computed from your own data: HRV from different devices can't be compared, only against yourself.")
     ctx = locals()  # for the slots
     body = f"""
 <h1>Recovery</h1>
-<p class="lede">How you're absorbing the training: nightly HRV, resting HR and sleep from COROS since {start}, and how they line up with how runs went.
+<p class="lede">How you're absorbing the training: nightly HRV, resting HR and sleep from {HEALTH_SRC} since {start}, and how they line up with how runs went.
 What the training is made of is on <a href="load.html">Load</a>.
 This page is meant to grow: the relationship between readiness and run quality only becomes reliable with months of data.</p>
 <h2>Readiness</h2>
 {tiles([
-    ("Last night's HRV", f"{last_hrv['hrv']} ms", f"{last_hrv['date']} · normal {last_hrv['hrv_lo']}–{last_hrv['hrv_hi']}"),
-    ("HRV baseline", f"{base_last} ms", f"peak {base_first} ms on {base_peak['date']}"),
+    ("Last night's HRV", f"{last_hrv['hrv']} ms", f"{last_hrv['date']}" + (f" · normal {last_hrv['hrv_lo']}–{last_hrv['hrv_hi']}" if last_hrv.get("hrv_lo") is not None else "")),
+    ("HRV baseline", f"{base_last} ms" if base_last else "–", f"peak {base_first} ms on {base_peak['date']}" if base_peak else f"after {HRV_MIN_NIGHTS} nights"),
     ("Resting HR, 7 days", f"{st.mean(rhr_recent):.0f} bpm" if rhr_recent else "–", f"previous 30 days {st.mean(rhr_prev):.0f} bpm" if rhr_prev else ""),
     ("Sleep, 7 days", f"{st.mean(sleep_recent) / 60:.1f} h" if sleep_recent else "–", "average per night"),
-    ("Training load ratio", f"{last_load.get('load_short', 0) / last_load.get('load_long', 1):.2f}" if last_load else "–",
-     f"short {last_load.get('load_short', '–')} / long {last_load.get('load_long', '–')} ({last_load.get('date', '')})"),
-])}
+] + ([("Training load ratio", f"{last_load['load_short'] / last_load['load_long']:.2f}" if last_load.get("load_long") else "–",
+       f"short {last_load.get('load_short', '–')} / long {last_load.get('load_long', '–')} ({last_load.get('date', '')})")] if last_load else []))}
 <h2>Heart-rate variability</h2>
-{card("c-hrv", "Nightly HRV", "COROS's nightly average (dated by wake-up day). Shaded band = COROS's normal range; the thin line is the rolling baseline.")}
+{card("c-hrv", "Nightly HRV", hrv_desc)}
 {slot("recovery.html", "hrv", ctx)}
 <h2>Resting heart rate</h2>
 {card("c-rhr", "Resting HR", "Daily value and 7-day average. A jump of 5+ bpm over your average usually means illness, poor sleep, heat or accumulated fatigue.")}
 <h2>Sleep</h2>
-{card("c-sleep", "Sleep per night by stage", "Hours of deep, light and REM sleep, dated by wake-up day.")}
+{card("c-sleep", "Sleep per night by stage", "Hours of deep, light and REM sleep, dated by wake-up day.") if stages else
+  card("c-sleep", "Sleep per night", f"Hours asleep, dated by wake-up day ({escape(HEALTH_SRC)} gives no sleep stages).")}
 {slot("recovery.html", "after-sleep", ctx)}
 <h2>Readiness vs. how runs went</h2>
 <p class="sub">For each run since {start}: that morning's HRV and resting HR, the night's sleep, and an <b>HR residual</b>: how much higher (+) or lower (−) your HR was on steady segments
-than your 2025–26 average for that speed. Positive = the run cost more than usual.</p>
+than your {ref_y}–{(ref_y + 1) % 100:02d} average for that speed. Positive = the run cost more than usual.</p>
 {card("c-ready", "HR residual vs HRV that morning", f"x: HRV minus baseline (ms). y: HR residual (bpm). {len(pts)} runs so far, too few for conclusions; the pattern to look for is a cloud sloping down to the right.")}
 <div class="card">{table(["Date", "Run", "HRV that morning", "RHR vs 14 d", "Sleep (h)", "Pace", "Median HR", "HR residual"], rows, num_cols=(3, 4, 5, 6, 7))}</div>
 <p class="small">The observations log (illness, pain, HRV dips, tests) is on <a href="reviews.html#observations">Reviews</a>, in its own section after the training reviews.</p>
@@ -114,4 +127,4 @@ barChart($('#c-sleep'),{height:240,cats:DATA.sleep.cats,series:DATA.sleep.series
 lineChart($('#c-ready'),{height:260,x:{fmt:'int'},y:{fmt:'int',title:'bpm vs usual'},series:[{name:'Run',color:'var(--s1)',points:DATA.ready,line:false,dots:true,r:5}],
   hlines:[{y:0,text:''}]});
 """
-    return page("recovery.html", "Recovery", "COROS HRV, resting HR and sleep, and how they relate to how runs went.", body, data, script, UPDATED)
+    return page("recovery.html", "Recovery", f"{HEALTH_SRC} HRV, resting HR and sleep, and how they relate to how runs went.", body, data, script, UPDATED)

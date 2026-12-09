@@ -9,12 +9,13 @@
 | **Strava account** + your **Strava archive** | your run history | Strava → Settings → My Account → *Download or Delete Your Account* → *Request your archive* (it can take a few hours to arrive). Unzip it into `strava-export/` (step 3) |
 | **Strava MCP** (`https://mcp.strava.com/mcp`) | new runs after the archive | needs a Strava subscription. Without it, re-download the archive when you want to refresh |
 | COROS watch + **COROS MCP** (`https://mcpeu.coros.com/mcp`) | optional: Recovery page, FIT files, training effect, pushing workouts to the watch | `modules.recovery: "coros"` |
+| **intervals.icu** (free) + API key | optional: Recovery page for Garmin, Polar, Suunto, Apple Watch, Oura, WHOOP… | intervals.icu → Settings → Developer Settings; connect your watch to intervals.icu there; `modules.recovery: "intervals"` |
 | **Hevy Pro** + API key | optional: Strength page | Hevy → Settings → Developer; `modules.strength: "hevy"` |
 | Chrome or Chromium (+ `pip install pillow`) | optional: screenshots the agent uses to check the pages | `skills/sports-refresh/scripts/shot.sh` |
 
-Any watch that syncs to Strava works for the running pages. The Recovery page and workouts on the watch need COROS
-for now; intervals.icu (Garmin, Polar, Suunto, Oura, WHOOP…) and importing a watch's own export without Strava are
-planned. Per brand: [docs/integrations.md](docs/integrations.md).
+Any watch that syncs to Strava works for the running pages. The Recovery page comes from COROS or, for any other
+watch, from intervals.icu (new). Workouts on the watch need COROS for now; Garmin through intervals.icu and importing a
+watch's own export without Strava are planned. Per brand: [docs/integrations.md](docs/integrations.md).
 
 ## 2. Get the code
 
@@ -32,11 +33,12 @@ Unzip the Strava archive into **`strava-export/`** in the project folder, so tha
 `strava-export/activities/` exist (keeping `activities.zip` unextracted works too). The folder is ignored by git.
 Streams and FIT files are cached in `.cache/`, also ignored. That is all most people need.
 
-Environment variables, all optional except the Hevy key:
+Environment variables, all optional except the keys of the services you use:
 
 | Variable | What | Default |
 |---|---|---|
 | `HEVY_API_KEY` | Hevy's API key | none: needed only for the strength module |
+| `INTERVALS_API_KEY` | intervals.icu's API key | none: needed only for recovery from intervals.icu |
 | `STRAVA_EXPORT_DIR` | the unzipped archive, if you keep it somewhere else | `strava-export/` |
 | `SPORTS_CACHE_DIR` | streams and FIT files (a few hundred MB after years of runs) | `.cache/` |
 | `SPORTS_ROOT` | your project folder, if not this one | this folder |

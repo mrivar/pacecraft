@@ -53,6 +53,7 @@ build/
   pages/             common (data, helpers, slots, plugins), weeks, one module per page
   config.py          config.json → constants          template.py  header, CSS, chart library
   hevy.py            Hevy API → cache                  fit_lite.py  stdlib FIT decoder
+  intervals.py       intervals.icu wellness → data/snapshots/wellness_<date>.json (modules.recovery = "intervals")
   strava_export.py   activity files of the Strava archive (activities.zip or the unzipped activities/ folder)
   fit_set_sport.py   change a FIT file's sport        scan_personal.py  personal-data check before publishing
   v150_compare.py, climb_fit.py   test benches for model choices (docs/metrics.md)

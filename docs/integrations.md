@@ -25,7 +25,7 @@ So adding a source means writing one more snapshot kind or one more script; the 
 | **Hevy API** | API | gym sessions set by set | Strength page | Hevy Pro (API key) | supported |
 | **Day logs** | script | days with a sport logged in an app (e.g. a habit tracker) | calendar, Strength → other sports | a script of yours in `config.json → refresh` writing `data/snapshots/<sport>_*.json` | supported |
 | **Activity-file folder** | files | runs from any FIT / GPX / TCX files: a Garmin, COROS or Suunto bulk export, single exports, a watch's USB folder | all running pages, without Strava | nothing | planned |
-| **intervals.icu** | API | wellness (HRV, resting HR, sleep) and activities from many devices; planned workouts sent to Garmin and COROS watches | Recovery page and workouts on the watch for non-COROS watches | a free intervals.icu account and its personal API key | planned |
+| **intervals.icu** | API | wellness (HRV, resting HR, sleep, load) from many devices; later activities and planned workouts sent to Garmin and COROS watches | Recovery page for non-COROS watches; later workouts on the watch | a free intervals.icu account and its personal API key | wellness: supported (new, tested on sample data); activities and workouts: planned |
 
 Garmin directly: no. Garmin offers no API or MCP for individuals, only for registered businesses, and the community
 tools log in with your password through unofficial endpoints that break. intervals.icu has an official Garmin
@@ -33,17 +33,17 @@ connection, so it's the way in for Garmin data.
 
 ## By watch
 
-What works today, and what the two planned integrations add.
+What works today, and what the planned parts add. Recovery via intervals.icu is new: tested on sample data, not yet on a live account.
 
-| Watch | Runs and every running page | Recovery page | Workouts on the watch | With the planned integrations |
+| Watch | Runs and every running page | Recovery page | Workouts on the watch | Planned |
 |---|---|---|---|---|
-| **COROS** | ✓ via Strava | ✓ COROS MCP | ✓ COROS MCP | also without Strava (COROS bulk export) |
-| **Garmin** | ✓ via Strava | – | – | Recovery and workouts via intervals.icu; without Strava via Garmin's data export |
-| **Polar** | ✓ via Strava | – | – | Recovery via intervals.icu |
-| **Suunto** | ✓ via Strava | – | – | Recovery via intervals.icu; without Strava via the Suunto app's export |
-| **Apple Watch** | ✓ via Strava (Strava app, or a sync app such as HealthFit) | – | – | Recovery via intervals.icu through a sync app |
-| **Others** (Huawei, Wahoo, …) | ✓ if it syncs to Strava | – | – | Recovery where intervals.icu supports the brand |
-| **Oura, WHOOP** (no runs) | – | – | – | Recovery via intervals.icu, alongside any watch |
+| **COROS** | ✓ via Strava | ✓ COROS MCP | ✓ COROS MCP | without Strava (COROS bulk export) |
+| **Garmin** | ✓ via Strava | ✓ via intervals.icu | – | workouts via intervals.icu; without Strava via Garmin's data export |
+| **Polar** | ✓ via Strava | ✓ via intervals.icu | – | |
+| **Suunto** | ✓ via Strava | ✓ via intervals.icu | – | without Strava via the Suunto app's export |
+| **Apple Watch** | ✓ via Strava (Strava app, or a sync app such as HealthFit) | ✓ via intervals.icu through a sync app | – | |
+| **Others** (Huawei, Wahoo, …) | ✓ if it syncs to Strava | ✓ where intervals.icu supports the brand | – | |
+| **Oura, WHOOP** (no runs) | – | ✓ via intervals.icu, alongside any watch | – | |
 
 Heart-rate variability from different devices isn't comparable (most report RMSSD, Apple reports SDNN), which is why
 the Recovery page judges every reading against the athlete's own baseline, never against fixed numbers.
@@ -86,18 +86,19 @@ What's lost without Strava, and how it's made up:
 - **Ids and links:** the file name or start time becomes the run's id; there's no Strava link.
 - **New runs:** drop new files into the folder (or let intervals.icu supply them, below) instead of the Strava MCP.
 
-## intervals.icu (planned)
+## intervals.icu
 
 intervals.icu collects activities and wellness from Garmin, Polar, Suunto, COROS, Huawei, Oura, WHOOP and others
 through official connections, and from Apple Health through third-party apps. It has an official API with a personal
 key (intervals.icu → Settings → Developer Settings; HTTP basic auth with the user name `API_KEY`). The plan:
 
-- **Wellness → the Recovery page.** Daily `restingHR`, `hrv` (RMSSD), `sleepSecs` and friends map onto the common
-  daily record the Recovery page reads (`{date, hrv, rhr, sleep_min, …, source}`); normal ranges are computed from
-  the athlete's own rolling baseline when the source gives none.
-- **Activities → the activity-file folder.** Original FIT files can be downloaded per activity, so new runs arrive
+- **Wellness → the Recovery page (supported).** `config.json → modules.recovery: "intervals"` and
+  `INTERVALS_API_KEY`; `build/refresh.py` runs `build/intervals.py`, which writes `wellness_<date>.json` snapshots in
+  the same daily records COROS uses. intervals.icu gives no HRV normal range, so the build computes one from the
+  athlete's own nights ([metrics.md](metrics.md) → Recovery). Sleep comes without stages.
+- **Activities → the activity-file folder (planned).** Original FIT files can be downloaded per activity, so new runs arrive
   without Strava.
-- **Planned workouts → the watch.** intervals.icu sends the next week of planned workouts to Garmin Connect and COROS,
+- **Planned workouts → the watch (planned).** intervals.icu sends the next week of planned workouts to Garmin Connect and COROS,
   which sync them to the watch; the run review would write them to intervals.icu instead of COROS.
 
 A plain API with a key means `build/refresh.py` can pull it without an agent, like Hevy.

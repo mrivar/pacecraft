@@ -27,7 +27,7 @@ answers. Nothing is final: every answer can be changed later by editing the file
 
 | Ask | Then |
 |---|---|
-| Watch: COROS, Garmin, Apple, Polar, other? | COROS → recovery module and workouts on the watch (`modules.recovery: "coros"`); others: runs through Strava, no recovery page yet |
+| Watch: COROS, Garmin, Apple, Polar, other? | COROS → recovery module and workouts on the watch (`modules.recovery: "coros"`). Others: runs through Strava; recovery through intervals.icu if they have (or want) a free account connected to their watch (`modules.recovery: "intervals"`, `INTERVALS_API_KEY`) |
 | Strava: subscription (for the Strava MCP)? archive downloaded? | MCP connected → new runs automatically; no subscription → re-download the archive to refresh. Archive → `strava-export/` |
 | Hevy Pro (gym logs)? | `HEVY_API_KEY`, `modules.strength: "hevy"` |
 | Anything else you track (sleep app, pain or mood in a habit tracker)? | a plugin or day log later (`docs/plugins.md`); noted in `ATHLETE.md` |

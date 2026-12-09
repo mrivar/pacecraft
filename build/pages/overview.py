@@ -65,13 +65,15 @@ def readiness_day(dd):
     if not x or not x.get("hrv"):
         return None
     prev_hrv = hd.get((dd - timedelta(days=1)).isoformat(), {})
-    low_n = (x["hrv"] < x["hrv_lo"]) + bool(prev_hrv.get("hrv") and prev_hrv["hrv"] < prev_hrv["hrv_lo"])
+    below = lambda d: bool(d.get("hrv") and d.get("hrv_lo") is not None and d["hrv"] < d["hrv_lo"])  # no range yet: not below
+    low_n = below(x) + below(prev_hrv)
     prev = [hd[k]["rhr"] for k in ((dd - timedelta(days=i)).isoformat() for i in range(1, 8)) if hd.get(k, {}).get("rhr")]
     rhr_up = x.get("rhr", 0) - st.mean(prev) if prev and x.get("rhr") else 0
     short = bool(x.get("sleep_min")) and x["sleep_min"] < SHORT_NIGHT_H * 60
     cls = "bad" if low_n == 2 or rhr_up >= 5 else "warn" if low_n or rhr_up >= 3 or short else "good"
     sleep = f' · sleep {x["sleep_min"] / 60:.1f} h' + (" (short night)" if short else "") if x.get("sleep_min") else ""
-    return cls, f'Readiness: HRV {x["hrv"]} ms (range {x["hrv_lo"]}–{x["hrv_hi"]}) · resting HR {x.get("rhr", "–")}{sleep}'
+    rng = f' (range {x["hrv_lo"]}–{x["hrv_hi"]})' if x.get("hrv_lo") is not None else ""
+    return cls, f'Readiness: HRV {x["hrv"]} ms{rng} · resting HR {x.get("rhr", "–")}{sleep}'
 
 
 HARD_RUNS = ("long", "tempo", "intervals", "race")  # run types (metrics.py) flagged when done on an amber/red readiness morning
@@ -313,9 +315,9 @@ def overview():
         last = hd[-1]
         cls = readiness_day(date.fromisoformat(last["date"]))[0]
         prev = [d["rhr"] for d in HEALTH["days"][-8:-1] if d.get("rhr")]
-        avg = st.mean(prev) if prev else last["rhr"]
+        avg = st.mean(prev) if prev else (last.get("rhr") or 0)
         short = f' · short night ({last["sleep_min"] / 60:.1f} h)' if last.get("sleep_min") and last["sleep_min"] < SHORT_NIGHT_H * 60 else ""
-        tl.append(("Readiness", cls, f'{last["hrv"]} ms HRV', f'range {last["hrv_lo"]}–{last["hrv_hi"]} · resting HR {last.get("rhr", "–")} (7-day avg {avg:.0f}){short}'))
+        tl.append(("Readiness", cls, f'{last["hrv"]} ms HRV', (f'range {last["hrv_lo"]}–{last["hrv_hi"]} · ' if last.get("hrv_lo") is not None else "") + f'resting HR {last.get("rhr", "–")} (7-day avg {avg:.0f}){short}'))
         sl = [d["sleep_min"] for d in HEALTH["days"][-7:] if d.get("sleep_min")]
         if sl:
             h = st.mean(sl) / 60

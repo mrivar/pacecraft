@@ -61,6 +61,19 @@ edited. Free accounts are limited in custom exercises; if the API refuses, retry
 exercise pictures (`build/exercise_art.py`) are uploaded in the app. The spec is embedded in
 `https://api.hevyapp.com/docs/swagger-ui-init.js`.
 
+## intervals.icu API
+
+- `build/intervals.py`, run by `build/refresh.py` when `config.json → modules.recovery` is `"intervals"` and
+  `INTERVALS_API_KEY` is set (intervals.icu → Settings → Developer Settings). No agent needed.
+- `GET https://intervals.icu/api/v1/athlete/0/wellness?oldest=…&newest=…`, HTTP basic auth with the user name
+  `API_KEY` and the key as password; athlete `0` = the key's owner. Each record's `id` is its date.
+- Pulls from the last `wellness` snapshot's last day minus 3 (late syncs), or 180 days back the first time
+  (`--days N` for more). `--from-file` converts a saved answer (tests).
+- Fields used: `hrv` (RMSSD; `hrvSDNN` only when there's no RMSSD), `restingHR`, `sleepSecs`, `sleepScore`,
+  `avgSleepingHR`, `steps`, `stress`, `atl` / `ctl`. No sleep stages: the Recovery page then shows hours per night.
+- The endpoint and fields follow intervals.icu's forum documentation; the converter is tested against a sample answer,
+  not yet a live account. A 401 / 403 means the key is wrong.
+
 ## Other files
 
 - Some FIT parsers mis-read COROS files (distance rebuilt as 0 when the file has no distance field): that's why

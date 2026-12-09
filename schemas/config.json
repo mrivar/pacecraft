@@ -48,7 +48,8 @@
     },
     "recovery": {
      "enum": [
-      "coros"
+      "coros",
+      "intervals"
      ]
     }
    },

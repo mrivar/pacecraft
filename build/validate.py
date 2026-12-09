@@ -21,7 +21,7 @@ from config import ROOT, SPORTS  # noqa: E402
 SCHEMAS = Path(__file__).resolve().parent.parent / "schemas"
 TYPES = {"object": dict, "array": list, "string": str, "boolean": bool, "null": type(None)}
 SNAPSHOT_PREFIXES = [("strava_runs_", "snapshot.strava_runs"), ("strava_gear_", "snapshot.strava_gear"), ("strava_other_", "snapshot.strava_other"),
-                     ("coros_te_", "snapshot.coros_te"), ("coros_other_", "snapshot.coros_other"), ("coros_2", "snapshot.coros")]
+                     ("coros_te_", "snapshot.coros_te"), ("coros_other_", "snapshot.coros_other"), ("coros_2", "snapshot.coros"), ("wellness_", "snapshot.wellness")]
 
 
 def is_type(x, t):

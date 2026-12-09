@@ -6,8 +6,8 @@
 Only the Strava and COROS MCPs need an agent: it writes their snapshots into data/snapshots/ (formats in ../schemas/),
 then runs this. Steps:
 1. validate.py: every input file against its schema; stops here if one is broken.
-2. hevy.py, when config.json → modules.strength is "hevy" and HEVY_API_KEY is set (plain HTTP). If the pull fails,
-   the last cached one is used.
+2. hevy.py, when config.json → modules.strength is "hevy" and HEVY_API_KEY is set, and intervals.py, when
+   modules.recovery is "intervals" and INTERVALS_API_KEY is set (plain HTTP). If a pull fails, the last data is used.
 3. config.json → refresh: the athlete's own extra scripts (e.g. a habit tracker's API), paths relative to the project
    folder; a failure is reported and the refresh goes on.
 4. extract.py, metrics.py, build.py.
@@ -49,6 +49,11 @@ def main():
             run("hevy", ["hevy.py"], must=False)
         else:
             print("── hevy: HEVY_API_KEY not set, using the last cached pull")
+    if MODULES.get("recovery") == "intervals":
+        if os.environ.get("INTERVALS_API_KEY"):
+            run("intervals.icu", ["intervals.py"], must=False)
+        else:
+            print("── intervals.icu: INTERVALS_API_KEY not set, using the last snapshot")
     for script in CFG.get("refresh", []):
         run(script, [str(ROOT / script)], must=False)
     run("extract", ["extract.py"])

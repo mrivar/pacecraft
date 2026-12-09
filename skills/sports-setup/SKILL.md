@@ -15,6 +15,9 @@ step and tell the user what each step is for; ask before anything that writes to
 - MCP servers: try a cheap call on each (`strava.get_athlete_profile`; `coros.queryUserInfo` if the user has a COROS
   watch). Not connected: point to SETUP.md → Connect the MCP servers and wait.
 - Hevy: only if the user logs their gym sessions there; `HEVY_API_KEY` set.
+- intervals.icu: only for recovery from a non-COROS watch (or Oura / WHOOP): `INTERVALS_API_KEY` set; check it with
+  `cd build && python3 intervals.py --days 7` (a 401 / 403 = wrong key; "no wellness days" = intervals.icu isn't
+  receiving the watch's wellness yet: its Settings → connect the watch).
 
 ## 2. The interview
 

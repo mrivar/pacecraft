@@ -497,21 +497,52 @@ def km_in_window(end: date, weeks: int):
 
 # ── health ───────────────────────────────────────────────────────────────────
 
-def merge_health():
-    days, fitness, fetched = {}, None, None
-    for snap in sorted((DATA / "snapshots").glob("coros_*.json")):
-        if snap.name.startswith(("coros_te_", "coros_other_")):  # per-activity snapshots, read by metrics.py
+HRV_WINDOW = 28  # nights in the computed HRV baseline and normal range (as COROS's own: see docs/metrics.md)
+HRV_MIN_NIGHTS = 14  # fewer nights in the window: no baseline or range yet
+
+
+def fill_hrv_range(days):
+    """Baseline (mean of the last HRV_WINDOW nights) and normal range (baseline ± 1 SD of them) for days whose source
+    gives none. Checked against COROS's own values over six months: within ~0.6 ms on average."""
+    hrv_days = [d for d in days if d.get("hrv")]
+    for i, d in enumerate(hrv_days):
+        if d.get("hrv_lo") is not None or d.get("hrv_base") is not None:
             continue
+        kind = d.get("hrv_kind", "rmssd")  # RMSSD and SDNN nights don't mix
+        win = [x["hrv"] for x in hrv_days[max(0, i - HRV_WINDOW + 1):i + 1] if x.get("hrv_kind", "rmssd") == kind
+               and date.fromisoformat(x["date"]) > date.fromisoformat(d["date"]) - timedelta(days=HRV_WINDOW)]
+        if len(win) >= HRV_MIN_NIGHTS:
+            m, sd = st.mean(win), st.stdev(win)
+            d.update(hrv_base=round(m), hrv_lo=round(m - sd), hrv_hi=round(m + sd), hrv_range="computed")
+
+
+def merge_health():
+    """data/health.json from the daily snapshots: coros_<date>.json (COROS MCP) and wellness_<date>.json (any other
+    source, e.g. intervals.icu; same day records). Later snapshots override earlier ones per day."""
+    days, fitness, fetched, source = {}, None, None, None
+    snaps = [s for s in (DATA / "snapshots").glob("coros_*.json") if not s.name.startswith(("coros_te_", "coros_other_"))]
+    snaps += list((DATA / "snapshots").glob("wellness_*.json"))
+    for snap in sorted(snaps, key=lambda s: (s.stem.rsplit("_", 1)[-1], s.name)):  # by date, then name
         doc = json.loads(snap.read_text())
         for d in doc["days"]:
             days.setdefault(d["date"], {}).update(d)
+            if snap.name.startswith("wellness_"):
+                days[d["date"]]["source"] = doc["source"]
+            else:
+                days[d["date"]].pop("source", None)
         fitness, fetched = doc.get("fitness", fitness), doc.get("fetched", fetched)
-    health = {"fetched": fetched, "fitness": fitness, "days": [days[k] for k in sorted(days)]}
+        source = doc.get("source", source)
+    ordered = [days[k] for k in sorted(days)]
+    fill_hrv_range(ordered)
+    health = {"fetched": fetched, "fitness": fitness, "days": ordered}
+    if source and not source.startswith("coros"):
+        health["source"] = source
     (DATA / "health.json").write_text(json.dumps(health, separators=(",", ":")))
     return health
 
 
 HEALTH = merge_health()
+HEALTH_SRC = HEALTH.get("source") or "COROS"  # how the pages name the daily health source
 
 
 UPDATED = max(max(r["start_local"][:10] for r in RUNS), HEALTH["fetched"] or "")

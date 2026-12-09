@@ -19,7 +19,7 @@ Your data stays on your machine.
 | **Fitness** | Am I getting fitter? Pace at a fixed easy heart rate (yours, e.g. 150 bpm) over time, heart rate at fixed paces, drift on long runs, recovery between reps |
 | **Races** | What can I run? Goal races with race-day plans, pace vs distance, PRs, build-ups, trail races |
 | **History** | What have I done? Volume by week, season and year, breaks, shoes |
-| **Recovery** *(optional)* | Am I absorbing it? HRV, resting HR and sleep against your own baseline (COROS watch) |
+| **Recovery** *(optional)* | Am I absorbing it? HRV, resting HR and sleep against your own baseline (COROS, or any watch through intervals.icu) |
 | **Strength** *(optional)* | How's the gym going? Plan, main lifts, muscle balance, set-by-set heart rate (Hevy) |
 
 <table>
@@ -95,7 +95,7 @@ depend on what else you connect:
 | Watch | Running pages | Recovery (HRV, resting HR, sleep) | Workouts sent to the watch |
 |---|---|---|---|
 | COROS | ✓ | ✓ COROS MCP | ✓ COROS MCP |
-| Garmin, Polar, Suunto, Apple Watch, others | ✓ | planned, via intervals.icu | Garmin: planned, via intervals.icu |
+| Garmin, Polar, Suunto, Apple Watch, others | ✓ | ✓ via intervals.icu (new) | Garmin: planned, via intervals.icu |
 
 | Connection | Gives | Needs |
 |---|---|---|
@@ -103,7 +103,7 @@ depend on what else you connect:
 | Strava MCP | new runs, renames, shoes | a Strava subscription (or re-download the archive) |
 | COROS MCP | recovery, training effect, original files, workouts on the watch | a COROS watch |
 | Hevy API | the Strength page | Hevy Pro |
-| intervals.icu *(planned)* | recovery from Garmin, Polar, Suunto, Oura, WHOOP and more; workouts to Garmin | a free account |
+| intervals.icu | recovery from Garmin, Polar, Suunto, Oura, WHOOP and more (new); workouts to Garmin (planned) | a free account |
 | Activity-file folder *(planned)* | your history from a Garmin, COROS or Suunto export, without Strava | nothing |
 
 What each connection gives, per brand, and what's planned: [docs/integrations.md](docs/integrations.md).

@@ -32,6 +32,7 @@ Never edited, only added; later snapshots override earlier ones (by id or date).
 | `strava_gear` | shoes (id, name, description, retired, total_m, brand, model) + optional `runs` {strava_id: gear_id} for re-tagged runs |
 | `strava_other` | names and Strava ids of non-run activities {id, name, sport_type, start_local}, put on the watch records starting within 3 min |
 | `coros` | `days` [{date (wake-up day), hrv, hrv_lo, hrv_hi, hrv_base, rhr, steps, stress, sleep_min, deep/light/rem/awake_min, sleep_score, sleep_hr, load_short, load_long}] + `fitness` (vo2max, threshold_pace, predictions). Missing values are omitted, not 0 |
+| `wellness` | the same `days` records from any other source, with `source` (e.g. `intervals.icu`, written by `build/intervals.py`); `hrv_kind: sdnn` when the source has no RMSSD. No ranges needed: the build computes them |
 | `coros_te` | per run and load sport: label_id, sport (football always 1003), start_ts, load, aerobic_te, anaerobic_te, focus |
 | `coros_other` | strength and other-sport records: label_id, sport, start_ts, end_ts, avg_hr, sets, name |
 | `<sport>` (day logs) | `days` [dates]: the full history of a sport in `config.json → sports.day_logs` |
@@ -46,7 +47,7 @@ Plugins may add their own snapshot kinds (no schema here).
 | `activities.json` | metrics.py | load sports (e.g. football) with load, watch training effect, `played`, `hr10`, `play` |
 | `strength.json` | metrics.py | every Hevy workout (sets, leg sets, focus, parts, regions, exercises with pattern and sets [kg, reps, s, rpe], `hr`, `watch`) + `other_sports` (watch recordings and day-log days; `source` = strava / coros / the app's name) |
 | `load.json` | build.py | 28-day load balance, phase targets, verdict, last 8 weeks: read by the run review |
-| `health.json` | build.py | the merged daily health data |
+| `health.json` | build.py | the merged daily health data (`coros` + `wellness` snapshots, later ones winning per day; `source` when it isn't COROS); HRV baseline and range computed where the source gives none (`hrv_range: computed`) |
 | `v150_weekly.json` | build.py | {Monday: sec/km}: pace at the reference HR at the end of each week, frozen once the data reaches the next Monday |
 | `v150_pairs.json` | metrics.py | per run, every steady point shifted to the reference HR: only read by v150_compare.py |
 

@@ -17,7 +17,7 @@ Only `timezone`, `hr` and `threshold_pace_s_per_km` are required. With nothing e
 | `recent_from` | where the "recent" views start (ISO date): pace at the reference HR, the long windows on Load, monthly mixes, trail efforts, breaks and long runs on History. Set it when older heart-rate or GPS data is too noisy to read (an old watch, a chest strap bought later) | the first run's month |
 | `drift_from` | first day of the drift chart on Fitness (ISO date) | `recent_from` |
 | `calendar_from` | first month of the overview calendar (ISO date) | two seasons back |
-| `modules` | optional parts and their source: `{"strength": "hevy", "recovery": "coros"}`. A module left out is off: its page isn't built nor in the header, and metrics.py skips it | none |
+| `modules` | optional parts and their source: `{"strength": "hevy", "recovery": "coros"}`; recovery is `"coros"` (COROS MCP, through the agent) or `"intervals"` (intervals.icu, pulled by `build/refresh.py`). A module left out is off: its page isn't built nor in the header, and metrics.py skips it | none |
 | `hr.rest`, `hr.max` | HR reserve for the TRIMP load | required |
 | `hr.lt1`, `hr.lthr` | aerobic threshold (LT1: easy = at or below it) and lactate-threshold HR: they split the load buckets | required |
 | `hr.ref` | the reference HR of "pace at N bpm", the aerobic-fitness trend (docs/metrics.md). Pick it once: changing it later re-computes every run, but frozen weekly values (`data/v150_weekly.json`) and a pace aim in `plan.json → aims.v150` stay at the old one | LT1 − 5, rounded down to a multiple of 5 |
@@ -45,5 +45,5 @@ Only `timezone`, `hr` and `threshold_pace_s_per_km` are required. With nothing e
 | `plugins` | personal plugins (paths relative to the project folder); see [plugins.md](plugins.md) | none |
 
 Environment: `STRAVA_EXPORT_DIR` (the unzipped Strava archive; default `strava-export/` in the project folder),
-`SPORTS_CACHE_DIR` (stream and FIT cache; default `.cache/` in the project folder), `HEVY_API_KEY` (strength module), `SPORTS_ROOT` (run the engine on another project folder),
+`SPORTS_CACHE_DIR` (stream and FIT cache; default `.cache/` in the project folder), `HEVY_API_KEY` (strength module), `INTERVALS_API_KEY` (recovery from intervals.icu), `SPORTS_ROOT` (run the engine on another project folder),
 `SPORTS_CONFIG` (another config file, e.g. for tests). Never hardcode paths: if one is missing, ask the user.

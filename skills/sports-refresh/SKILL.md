@@ -9,7 +9,8 @@ data and any extra steps; it wins over this checklist), then `AGENTS.md`. Snapsh
 `docs/data.md`; MCP quirks: `docs/sources.md`.
 
 Data only. Coaching decisions belong to `sports-run-review`, which runs this first. Steps 2–5 need the COROS MCP
-(`config.json → modules.recovery = "coros"`); without it, skip them.
+(`config.json → modules.recovery = "coros"`); without it, skip them. With `modules.recovery = "intervals"`, step 6's
+`refresh.py` pulls the daily health itself (`INTERVALS_API_KEY`).
 
 ## 0. Preconditions
 

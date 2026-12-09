@@ -160,6 +160,22 @@ file, not here.
   climb factor can be fitted with `build/climb_fit.py` once enough hilly runs with altitude exist. These measures stay
   metric whatever `units` says.
 
+## Recovery (HRV, resting HR, sleep)
+
+- **Days** are dated by the wake-up day. Sources: the COROS MCP (`coros` snapshots) or any other (`wellness`
+  snapshots, e.g. intervals.icu); see [integrations.md](integrations.md).
+- **HRV baseline and normal range:** COROS gives its own. For any other source the build computes them from the
+  athlete's nights (`fill_hrv_range()` in build/pages/common.py): baseline = mean of the last 28 nights, normal range =
+  baseline ± 1 standard deviation of those nights, from the 14th night on. That is how COROS's own values behave:
+  on six months of a COROS watch's nights the formula lands within ~0.6 ms of COROS's baseline and range on average.
+  RMSSD and SDNN nights (`hrv_kind`) never share a window. HRV from different devices can't be compared, so every
+  rule reads HRV only against this personal range.
+- **Readiness** (overview dots and tile): red = HRV below range today and yesterday, or resting HR 5+ bpm over the
+  previous 7 days' mean; amber = one of the two nights below range, resting HR 3+ over, or a night under
+  `short_night_h`. Before a range exists, HRV doesn't count.
+- **Training load ratio** (tile): short / long load as the source reports it (COROS's acute and chronic load,
+  intervals.icu's ATL / CTL); left out when the source has none.
+
 ## Weekly score (0–100, reviews.html)
 
 How well a week executed the plan, computed from the data (`week_score` in build/pages/reviews.py), never typed.
