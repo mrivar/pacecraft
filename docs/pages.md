@@ -20,7 +20,7 @@ remembered per browser; without a choice they follow the system).
 **Header** (`template.py`): two groups (`NAV_GROUPS`), **Train** (Overview · Plan · Strength · Reviews) and
 **Analyse** (Load · Recovery · Fitness · Races · History), pages of modules that are off left out; then the
 *Seasons / Years* switch (pages that use it) and the theme icon. When the links don't fit (phones) the header becomes
-one row *Sports › page ▾* that opens the groups as a panel. The data date sits under each page's title.
+one row *pacecraft › page ▾* that opens the groups as a panel. The data date sits under each page's title.
 
 **Seasons vs years:** every per-year analysis is built for both groupings (`period_of`, `by_period` in
 build/pages/common.py; charts via `onPeriod`); the header switch picks one (default seasons, remembered per browser).

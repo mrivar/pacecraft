@@ -8,6 +8,11 @@ that can read files, run Python and call MCP servers.
 and isn't `done`, run the `sports-setup` skill **whatever the athlete asked for**, and keep their request as where
 setup ends ("make me a plan" → setup, then the plan). Never stop at "you need to set up first".
 
+**Asked for help** ("help", "what can I do?", "how does this work?"): answer with what they can ask, from
+`python3 build/guide.py --list` (the same list as guide.html), in a few lines and in their words, not file names or
+scripts; then open guide.html for the rest. **Opening any page:** `python3 build/open_page.py <page>.html`, which uses the
+web browser; `xdg-open` / `open` / `start` use whatever app owns .html files, often an editor.
+
 **Read the athlete file first** (`ATHLETE.md` in the project folder, or the name in `config.json → athlete_file`). It holds their context: goals, constraints, injuries,
 decisions and the reasons for them, their accounts and habits. Where it differs from these generic instructions, it
 wins. Then use the docs below as needed.
@@ -69,6 +74,8 @@ build/
   strava_export.py   activity files of the Strava archive (activities.zip or the unzipped activities/ folder)
   fit_set_sport.py   change a FIT file's sport        scan_personal.py  personal-data check before publishing
   guide.py           guide.html: the setup checklist while setting up, then the athlete's guide (what to ask; every skill must be in its ASK list)
+  open_page.py       open a page in the web browser (not the app that owns .html files)
+  zones.py           HR zones from what the athlete knows (watch zones, LTHR, a 30-min test, max HR, age) when the runs can't give them
   plan_start.py      the last 12 weeks in one table: where a new plan starts (sports-plan)
   v150_compare.py, climb_fit.py   test benches for model choices (docs/metrics.md)
 ```

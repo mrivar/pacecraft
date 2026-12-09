@@ -1,6 +1,6 @@
 ---
 name: sports-plan
-description: Build a training plan with the athlete - the first one, or a new one for a new goal (a race, a distance, a comeback, base building). Starts from what the last 12 weeks of running show, agrees the goal, days and constraints, shows a draft of the whole plan (phases, weekly km, long runs, quality, strength) and writes data/plan.json only after the athlete says yes. Use when the user wants a plan, a new plan, a plan for a race, or to start over; the weekly adjustments of an existing plan are sports-run-review.
+description: Say "I want a plan for ..." - Build a training plan with the athlete - the first one, or a new one for a new goal (a race, a distance, a comeback, base building). Starts from what the last 12 weeks of running show, agrees the goal, days and constraints, shows a draft of the whole plan (phases, weekly km, long runs, quality, strength) and writes data/plan.json only after the athlete says yes. Use when the user wants a plan, a new plan, a plan for a race, or to start over; the weekly adjustments of an existing plan are sports-run-review.
 argument-hint: "[goal, e.g. 'Valencia half 15 March', 'first marathon in autumn', 'back after injury']"
 ---
 
@@ -53,7 +53,9 @@ for runners). Too little time to the race for a safe build: say so plainly, with
 2. A table, one row per week: week of, phase, km, long run, quality session, note (deload, race, spike).
 3. A typical week: which day holds what.
 4. Paces / HR for each kind of run (easy by HR; quality paces from `threshold_pace_s_per_km` or a recent race).
-5. What's provisional (zones from a few weeks of data, history still arriving) and when it gets checked again.
+5. What's provisional (zones from a few weeks of data or from a formula, history still arriving) and when it gets
+   checked again. Zones from a formula (`data/setup.json → zones: "estimate"`): make the first hard session the
+   30-minute test (`build/zones.py --test30`), and keep the quality sessions by pace or feel until it's done.
 
 Then ask: "Shall I write it like this, or change something?" Change it as often as they like.
 

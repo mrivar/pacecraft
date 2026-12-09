@@ -1,6 +1,7 @@
 """guide.html: the athlete's guide to pacecraft. While setting up, the setup checklist; after, how to use it.
 
     python3 guide.py            # writes guide.html in the project folder
+    python3 guide.py --list     # what you can ask the agent, in the terminal (the same list as the page)
 
 - **During setup** (data/setup.json exists and isn't done, or there's no config.json yet): "Welcome", the setup steps
   (run history, apps, the essential questions, zones, pages, plan) with who does each and where it stands, then what
@@ -21,7 +22,9 @@ for, whether the archive was requested, which apps the agent checked, which inte
 import html
 import json
 import os
+import re
 import sys
+import textwrap
 from datetime import date
 from pathlib import Path
 
@@ -72,10 +75,18 @@ LATER = [("units", "Units, timezone, season start", "metric, your timezone, Sept
          ("reviews", "Review day", "weekly, when you ask"),
          ("watch", "Workouts on the watch", "ask before each push"),
          ("scores", "Daily scores (pain, soreness)", "none until something recurs")]
-APPS = {"strava": ("Strava", "new runs as they happen (needs a Strava subscription for its MCP)"),
-        "coros": ("COROS", "recovery, FIT files, workouts on the watch"),
-        "intervals": ("intervals.icu", "recovery for Garmin, Polar, Suunto, Apple Watch, Oura, WHOOP…"),
-        "hevy": ("Hevy", "the gym: the Strength page")}
+APPS = {"strava": ("Strava", "new runs as they happen, and your recent runs on day one (needs a Strava subscription "
+                             "for its MCP; without it, re-download the archive to update)", "recommended"),
+        "coros": ("COROS", "COROS watches: heart rate on day one, recovery, workouts on the watch", "optional"),
+        "intervals": ("intervals.icu", "recovery for Garmin, Polar, Suunto, Apple Watch, Oura, WHOOP…", "optional"),
+        "hevy": ("Hevy", "if you log the gym there: the Strength page", "optional")}
+# How much each piece matters: shown as a label on every step, app and question.
+LEVELS = {"required": "pacecraft can't work without it", "recommended": "it works without, much better with",
+          "optional": "only if you use it"}
+
+
+def lvl(level: str) -> str:
+    return f'<span class="lvl {level}" title="{LEVELS[level]}">{level}</span>' if level else ""
 
 
 def jload(p: Path, default):
@@ -119,16 +130,16 @@ def history_state(st):
 
 def connections_state(st):
     con = st.get("connections") or {}
-    if not con:
-        return "todo", "<p>Which apps you use is part of the first questions. Strava is the one most people need.</p>"
     rows = []
-    for key, c in con.items():
-        name, what = APPS.get(key, (key, ""))
+    for key in list(APPS) + [k for k in con if k not in APPS]:
+        name, what, level = APPS.get(key, (key, "", "optional"))
+        c = con.get(key)
         mark = {"ok": ("done", "connected"), "todo": ("todo", "to connect"), "later": ("later", "later"),
-                "no": ("later", "not used")}[c["status"]]
-        rows.append(f'<li class="g-{mark[0]}"><b>{E(name)}</b> <span class="gtag g-{mark[0]}">{mark[1]}</span>'
-                    f'<br><span class="small">{E(c.get("note") or what)}</span></li>')
-    pending = [c for c in con.values() if c["status"] == "todo"]
+                "no": ("later", "not used")}[c["status"]] if c else ("todo", "")
+        status = f' <span class="gtag g-{mark[0]}">{mark[1]}</span>' if mark[1] else ""
+        rows.append(f'<li class="g-{mark[0]}"><b>{E(name)}</b> {lvl(level)}{status}'
+                    f'<br><span class="small">{E((c or {}).get("note") or what)}</span></li>')
+    pending = not con or any(c["status"] == "todo" for c in con.values())
     return ("todo" if pending else "done"), f'<ul class="g-checks">{"".join(rows)}</ul>'
 
 
@@ -139,19 +150,23 @@ def about_state(st):
                     f'{"" if k in got else f" <span class=small>(for now: {E(d)})</span>"}</li>' for k, t, d in LATER)
     files = (ROOT / "config.json").exists() and (ROOT / "ATHLETE.md").exists()
     done = all(k in got for k, _ in ESSENTIALS) and files
-    return ("done" if done else "todo"), (f'<p>The essentials, a few at a time:</p><ul class="g-checks">{rows}</ul>'
-                                          f'<details><summary>Later, with a default until then</summary><ul class="g-checks">{later}</ul></details>')
+    return ("done" if done else "todo"), (f'<p>The essentials {lvl("required")}, a few at a time:</p><ul class="g-checks">{rows}</ul>'
+                                          f'<details><summary>Later {lvl("optional")}: a default until you change it</summary><ul class="g-checks">{later}</ul></details>')
 
 
 def zones_state(st):
     cfg = jload(ROOT / "config.json", {})
     if not cfg.get("hr"):
-        return "todo", "Estimated from your own runs (max HR, threshold, easy limit), shown to you with the evidence."
+        return "todo", ("Estimated from your own runs (max HR, threshold, easy limit), shown to you with the evidence. "
+                        "Not enough heart-rate data? Your watch's zones, a lab test, a 30-minute test run or, "
+                        "as a last resort, your age.")
     hr, src = cfg["hr"], st.get("zones") or "data"
     nums = f"easy up to {hr['lt1']} bpm, threshold {hr['lthr']} bpm, max {hr['max']}."
     text = {"placeholder": "Rough defaults for now: " + nums + " They're replaced once your runs are in.",
+            "estimate": "From a formula (your age or max HR): " + nums + " Rough: a 30-minute test or your runs' "
+                        "heart rate will replace it.",
             "provisional": "From your last weeks of runs: " + nums + " Checked again against your full history when it arrives.",
-            "data": "From your running history: " + nums, "athlete": "Your own numbers: " + nums}[src]
+            "data": "From your running history: " + nums, "athlete": "Your own numbers or test: " + nums}[src]
     return ("done" if src in ("data", "athlete") else "partly"), text
 
 
@@ -172,9 +187,9 @@ def plan_state(st):
                     "You see the draft before anything is written.")
 
 
-STEPS = [("history", "Your running history", "you"), ("apps", "Connect your apps", "you + agent"),
-         ("about", "About you", "agent asks"), ("zones", "Heart-rate zones", "agent"),
-         ("pages", "Your pages", "agent"), ("plan", "Your plan", "together")]
+STEPS = [("history", "Your running history", "you", "required"), ("apps", "Connect your apps", "you + agent", ""),
+         ("about", "About you", "agent asks", ""), ("zones", "Heart-rate zones", "agent", "required"),
+         ("pages", "Your pages", "agent", ""), ("plan", "Your plan", "together", "recommended")]
 
 
 def setup_state():
@@ -195,14 +210,14 @@ def setup_progress():
 # ── the page ─────────────────────────────────────────────────────────────────
 
 def steps_html(states):
-    nxt = next((k for k, _, _ in STEPS if states[k][0] in ("todo", "partly")), None)
+    nxt = next((k for k, _, _, _ in STEPS if states[k][0] in ("todo", "partly")), None)
     lis = []
-    for i, (key, title, who) in enumerate(STEPS, 1):
+    for i, (key, title, who, level) in enumerate(STEPS, 1):
         s, body = states[key]
         body = body if body.lstrip().startswith("<") else f"<p>{body}</p>"
         tags = (" <span class=gtag>next</span>" if key == nxt else "") + (' <span class="gtag g-waiting">waiting</span>' if s == "waiting" else "")
         lis.append(f'<li class="step g-{s}{" g-next" if key == nxt else ""}"><div class="num">{"✓" if s == "done" else i}</div>'
-                   f'<div><h3>{title} <span class="who">{who}</span>{tags}</h3>{body}</div></li>')
+                   f'<div><h3>{title} <span class="who">{who}</span> {lvl(level)}{tags}</h3>{body}</div></li>')
     return f'<ol class="steps">{"".join(lis)}</ol>'
 
 
@@ -234,6 +249,7 @@ reviews it every week, and these pages show the reasoning. Setup takes about 20 
 wait for your Strava archive, and you don't have to wait for that to start.</p>
 {f'<div class="g-goal"><span class="small">You came for</span><br><b>{E(asked)}</b><br><span class="small">Setup ends there.</span></div>' if asked else ""}
 <p class="sub">{n_done} of {len(STEPS)} steps done. Nothing here needs you to edit a file: tell the agent, and it writes and checks.</p>
+<p class="small lvl-key">{" · ".join(f"{lvl(k)} {v}" for k, v in LEVELS.items())}</p>
 {steps_html(states)}
 {later_html}
 <h2>Once you're set up: what you can ask</h2>
@@ -263,6 +279,11 @@ ol.steps{list-style:none;padding:0;margin:14px 0;max-width:760px}
 .step.g-done .num{background:var(--good);color:#fff}.step.g-waiting .num{background:var(--caution);color:#fff}.step.g-next .num{background:var(--s1);color:#fff}
 .step .who{font-weight:400;font-size:12.5px;color:var(--ink-3);margin-left:4px}
 .gtag{display:inline-block;font-size:11.5px;font-weight:600;padding:0 7px;border-radius:999px;border:1px solid var(--s1);color:var(--s1);margin-left:4px;vertical-align:1px}
+.lvl{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.02em;padding:0 6px;border-radius:5px;margin-left:2px;vertical-align:1px;
+  background:var(--soft);color:var(--ink-3)}
+.lvl.required{background:color-mix(in srgb,var(--ink) 10%,transparent);color:var(--ink)}
+.lvl.recommended{background:color-mix(in srgb,var(--s1) 14%,transparent);color:var(--s1)}
+.lvl-key .lvl{margin:0 2px 0 0}
 .gtag.g-waiting,.gtag.g-todo{border-color:var(--caution);color:var(--caution)}.gtag.g-done{border-color:var(--good);color:var(--good)}.gtag.g-later{border-color:var(--rule);color:var(--ink-3)}
 ul.g-checks{list-style:none;padding:0;margin:4px 0}ul.g-checks li{padding:2px 0 2px 22px;position:relative;color:var(--ink-2)}
 ul.g-checks li:before{position:absolute;left:0;top:2px;width:16px;text-align:center}
@@ -309,7 +330,23 @@ def render():
 """
 
 
+def list_text() -> str:
+    """The 'What you can ask' list as plain text: guide.py --list, and what the agent answers to "help"."""
+    plain = lambda t: re.sub(r"<[^>]+>", "", t).replace("&amp;", "&")
+    w = max(len(plain(say)) for say, _, _ in ASK)
+    lines = ["What you can ask the agent (plain words work with any agent; the Claude Code command in brackets):", ""]
+    for say, what, skill in ASK:
+        text = textwrap.wrap(what + (f" [/{skill}]" if skill else ""), max(40, 110 - w - 4), break_on_hyphens=False)
+        lines.append(f"  {plain(say):<{w}}  {text[0]}")
+        lines += [f"  {'':<{w}}  {t}" for t in text[1:]]
+    lines += ["", f"More: {ROOT / 'guide.html'} (the ? at the top of every page)."]
+    return "\n".join(lines)
+
+
 def main():
+    if "--list" in sys.argv:
+        print(list_text())
+        return
     (ROOT / "guide.html").write_text(render())
     missing, unknown = check_skills()
     for s in missing:

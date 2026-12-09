@@ -29,7 +29,7 @@
       "$comment": "interview topics answered (docs/setup.md): running, goal, races, days, health, sports, apps; and any of the later ones",
       "items": {"type": "string"}
     },
-    "zones": {"enum": ["placeholder", "provisional", "data", "athlete"], "$comment": "where config.json → hr comes from: rough defaults, the last weeks only, the whole history, or the athlete's own numbers"},
+    "zones": {"enum": ["placeholder", "estimate", "provisional", "data", "athlete"], "$comment": "where config.json → hr comes from: rough defaults, a formula from age or max HR (build/zones.py), the last weeks only, the whole history, or the athlete's own numbers or a test (build/zones.py)"},
     "later": {"type": "array", "items": {"type": "string"}, "$comment": "things left for later, shown as a list (e.g. 'connect Hevy', 're-estimate zones when the archive arrives')"},
     "done": {"type": "boolean"}
   }

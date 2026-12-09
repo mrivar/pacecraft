@@ -1,6 +1,6 @@
 ---
 name: sports-run-review
-description: Review how the running plan is going and adjust it. Modes - weekly check-in (planned vs actual, easy-run discipline, load balance, readiness; adjust the next weeks and push them to the watch), block review (end of a training phase - fitness trends, paces, zones, the next block), race debrief and checkpoints. Use whenever the user asks how training is going, reports pain, illness, missed runs or fixed dates, wants the next sessions on the watch, or finished a race. A first plan or a plan for a new goal is sports-plan.
+description: Say "How did the week go?", "my calf hurts", "I finished my race" - Review how the running plan is going and adjust it. Modes - weekly check-in (planned vs actual, easy-run discipline, load balance, readiness; adjust the next weeks and push them to the watch), block review (end of a training phase - fitness trends, paces, zones, the next block), race debrief and checkpoints. Use whenever the user asks how training is going, reports pain, illness, missed runs or fixed dates, wants the next sessions on the watch, or finished a race. A first plan or a plan for a new goal is sports-plan.
 argument-hint: "[weekly | block | race] [notes, e.g. 'left calf sore', 'away 3-10 May']"
 ---
 

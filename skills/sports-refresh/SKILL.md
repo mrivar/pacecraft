@@ -1,6 +1,6 @@
 ---
 name: sports-refresh
-description: Refresh the running pages with new data. Pulls new runs (Strava MCP), their FIT files, per-activity training effect, other sports, and HRV, resting HR, sleep and training load (COROS MCP) into dated snapshots, then runs build/refresh.py and checks the pages visually. Use whenever the user asks to update or refresh the sports / running / training pages, sync Strava or COROS, or before any training review. Not for changing the plan (that's sports-run-review).
+description: Say "Update my pages" - Refresh the running pages with new data. Pulls new runs (Strava MCP), their FIT files, per-activity training effect, other sports, and HRV, resting HR, sleep and training load (COROS MCP) into dated snapshots, then runs build/refresh.py and checks the pages visually. Use whenever the user asks to update or refresh the sports / running / training pages, sync Strava or COROS, or before any training review. Not for changing the plan (that's sports-run-review).
 argument-hint: "[optional: date range or 'health only']"
 ---
 

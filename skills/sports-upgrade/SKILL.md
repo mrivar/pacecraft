@@ -1,6 +1,6 @@
 ---
 name: sports-upgrade
-description: Upgrade pacecraft to a new version without losing anything the athlete made - catch hand edits to the pages, save the current pages, pull the new engine, carry the athlete's logged local changes forward by intent, rebuild, compare, and explain what changed. Use when the user asks to update or upgrade pacecraft, pull the latest version, or after they changed engine files themselves and want to sync.
+description: Say "Update pacecraft" - Upgrade pacecraft to a new version without losing anything the athlete made - catch hand edits to the pages, save the current pages, pull the new engine, carry the athlete's logged local changes forward by intent, rebuild, compare, and explain what changed. Use when the user asks to update or upgrade pacecraft, pull the latest version, or after they changed engine files themselves and want to sync.
 ---
 
 Upgrade the engine while keeping everything the athlete made: their project (config.json, ATHLETE.md, data/,

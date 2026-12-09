@@ -70,7 +70,7 @@ header.top .sp{flex:1}
 header.top .navbtn{all:unset;display:none;cursor:pointer;font-weight:600;padding:5px 8px;border-radius:7px;white-space:nowrap}
 header.top .navbtn:hover{background:var(--soft)} header.top .navbtn .chev{display:inline-block;margin-left:4px;font-size:11px;color:var(--ink-3);transition:transform .15s}
 header.top.open .navbtn .chev{transform:rotate(180deg)}
-/* .compact (NAV_JS, when the links don't fit on one row, e.g. phones): Sports › page ▾ opens the links as a panel under the header */
+/* .compact (NAV_JS, when the links don't fit on one row, e.g. phones): pacecraft › page ▾ opens the links as a panel under the header */
 header.top .in{position:relative}
 header.top.compact .navbtn{display:inline-block} header.top.compact .brand{margin-right:-10px}
 header.top.compact nav{display:none;position:absolute;top:100%;left:0;right:0;flex-direction:column;align-items:stretch;gap:10px;
@@ -486,7 +486,7 @@ function winToggle(g,options){const show=v=>document.querySelectorAll(`[data-wg=
 
 
 # Seasons / Years switch: [data-period] blocks show for the chosen grouping; onPeriod(fn) charts redraw. Remembered per browser.
-# One row when everything fits; otherwise .compact: the links fold into a panel opened from 'Sports › <page> ▾' (phones, narrow windows).
+# One row when everything fits; otherwise .compact: the links fold into a panel opened from 'pacecraft › <page> ▾' (phones, narrow windows).
 NAV_JS = r"""
 (function(){const h=document.querySelector('header.top'),i=h&&h.querySelector('.in');if(!i)return;
   const f=()=>{h.classList.remove('compact','open');if(i.scrollWidth>i.clientWidth+1)h.classList.add('compact')};
@@ -681,7 +681,7 @@ def page(filename: str, title: str, description: str, body: str, data: dict, scr
 </head>
 <body>
 <header class="top"><div class="in">
-  <span class="brand">Sports</span>
+  <span class="brand">pacecraft</span>
   <button type="button" class="navbtn" aria-expanded="false" aria-label="Pages">› {html.escape(current)}<span class="chev">▾</span></button>
   <nav>{nav}</nav>
   <span class="sp"></span>

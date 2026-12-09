@@ -72,6 +72,20 @@ least certain), zones anchored on LTHR, threshold pace (watch, or 10K pace + ~5 
 "pace at N bpm" fitness trend (LT1 − 5, rounded down to 5; a fixed choice, kept for good). The athlete confirms or
 corrects. → `config.json → hr` (with `hr.ref`), `threshold_pace_s_per_km`; the evidence → `config.json → hr.note` and `ATHLETE.md`.
 
+**When the runs can't give them** (no HR recorded, no hard efforts, no archive yet), `build/zones.py` turns what the
+athlete knows into the same `hr` block, with a note saying where it came from. Most to least certain:
+
+| What they have | Command | How the zones follow | `setup.json → zones` |
+|---|---|---|---|
+| Zones from their watch, app, lab or coach | `--zones 150,157,165,171` (tops of Z1–Z4) | as given; LT1 = top of Z1 | `athlete` |
+| A threshold HR (lab test, or the watch's estimate) | `--lthr 172` | Friel's running zones: Z1 < 85% of LTHR, Z2 85–89%, Z3 90–94%, Z4 95–99%, Z5 ≥ 100% | `athlete` |
+| A 30-minute test run: rested, alone, as hard as they can hold; average HR of the last 20 min ≈ LTHR (Friel) | `--test30 168` | as LTHR | `athlete` |
+| A max HR they trust | `--max 190` | LTHR ≈ 90% of max (rule of thumb), then Friel | `estimate` |
+| Only their age | `--age 40` | max = 208 − 0.7 × age (Tanaka et al. 2001, about ±10 bpm for one person), then as max | `estimate` |
+
+`--rest N` adds a known resting HR (else 60, marked as a guess: it only weights the load formula); `--write` puts it in
+`config.json` and `data/setup.json`. An estimate is replaced as soon as a test or the runs' own HR allow.
+
 ## 5. Goals
 
 | Ask | Goes to |
