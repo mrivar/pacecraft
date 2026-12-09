@@ -1,0 +1,72 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Observations",
+ "description": "data/observations.json: events between reviews (illness, pain, HRV dips, tests).",
+ "type": "object",
+ "required": [
+  "entries"
+ ],
+ "properties": {
+  "body_tags": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "entries": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "date",
+     "tag",
+     "t"
+    ],
+    "properties": {
+     "date": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+     },
+     "tag": {
+      "type": "string",
+      "pattern": "^[a-z]+\\??$"
+     },
+     "t": {
+      "type": "string"
+     },
+     "text": {
+      "type": "string"
+     },
+     "points": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "k",
+        "v"
+       ],
+       "properties": {
+        "k": {
+         "type": "string"
+        },
+        "v": {
+         "anyOf": [
+          {
+           "type": "string"
+          },
+          {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          }
+         ]
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,493 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Training plan",
+ "description": "data/plan.json: the plan (source of truth for plan.html); written by the run-review skill.",
+ "type": "object",
+ "required": [
+  "weeks"
+ ],
+ "properties": {
+  "weeks": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "start",
+     "phase",
+     "days",
+     "km"
+    ],
+    "properties": {
+     "start": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+     },
+     "phase": {
+      "type": "string"
+     },
+     "days": {
+      "type": "object",
+      "propertyNames": {
+       "enum": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+       ]
+      },
+      "additionalProperties": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "required": [
+         "t",
+         "txt"
+        ],
+        "properties": {
+         "t": {
+          "enum": [
+           "easy",
+           "long",
+           "quality",
+           "race",
+           "rest",
+           "football",
+           "legs"
+          ]
+         },
+         "txt": {
+          "type": "string"
+         },
+         "km": {
+          "type": "number"
+         }
+        }
+       }
+      }
+     },
+     "km": {
+      "type": "number"
+     },
+     "long_km": {
+      "type": "number"
+     },
+     "legs": {
+      "enum": [
+       "heavy",
+       "light",
+       "none"
+      ]
+     },
+     "legs_day": {
+      "enum": [
+       "mon",
+       "tue",
+       "wed",
+       "thu",
+       "fri",
+       "sat",
+       "sun"
+      ]
+     },
+     "legs_b": {
+      "enum": [
+       "mon",
+       "tue",
+       "wed",
+       "thu",
+       "fri",
+       "sat",
+       "sun",
+       null
+      ]
+     },
+     "football_ok": {
+      "type": "boolean"
+     },
+     "deload": {
+      "type": "boolean"
+     },
+     "tag": {
+      "enum": [
+       "",
+       "race",
+       "decision"
+      ]
+     },
+     "label": {
+      "enum": [
+       "peak",
+       "taper",
+       "recovery"
+      ]
+     },
+     "note": {
+      "type": "string"
+     },
+     "note_review": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+     }
+    }
+   }
+  },
+  "load_targets": {
+   "type": "object",
+   "additionalProperties": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "object",
+      "required": [
+       "low",
+       "high",
+       "anaerobic"
+      ],
+      "properties": {
+       "low": {
+        "type": "array",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 2,
+        "maxItems": 2
+       },
+       "high": {
+        "type": "array",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 2,
+        "maxItems": 2
+       },
+       "anaerobic": {
+        "type": "array",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 2,
+        "maxItems": 2
+       }
+      }
+     }
+    ]
+   }
+  },
+  "phases": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "required": [
+     "name",
+     "desc"
+    ],
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "desc": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "leg_rx": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "required": [
+     "sets",
+     "reps",
+     "rir"
+    ],
+    "properties": {
+     "sets": {
+      "type": "string"
+     },
+     "reps": {
+      "type": "string"
+     },
+     "rir": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  "leg_routines": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "key",
+     "short",
+     "name",
+     "when",
+     "ex"
+    ],
+    "properties": {
+     "key": {
+      "type": "string"
+     },
+     "short": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "when": {
+      "type": "string"
+     },
+     "intro": {
+      "type": "string"
+     },
+     "after": {
+      "type": "string"
+     },
+     "ex": {
+      "type": "array",
+      "items": {
+       "type": "array",
+       "items": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "object",
+          "required": [
+           "html"
+          ],
+          "properties": {
+           "html": {
+            "type": "string"
+           }
+          }
+         }
+        ]
+       },
+       "minItems": 3,
+       "maxItems": 3
+      }
+     }
+    }
+   }
+  },
+  "football_dates": {
+   "type": "array",
+   "items": {
+    "type": "string",
+    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+   }
+  },
+  "aims": {
+   "type": "object",
+   "properties": {
+    "v150": {
+     "type": "object",
+     "required": [
+      "pace_s"
+     ],
+     "properties": {
+      "pace_s": {
+       "type": "number"
+      },
+      "warn_s": {
+       "type": "number"
+      },
+      "by": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  },
+  "checkpoints": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "date",
+     "name"
+    ],
+    "properties": {
+     "date": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+     },
+     "name": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "paces": {
+   "type": "object",
+   "required": [
+    "rows"
+   ],
+   "properties": {
+    "note": {
+     "type": "string"
+    },
+    "rows": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "minItems": 4,
+      "maxItems": 4
+     }
+    }
+   }
+  },
+  "intro": {
+   "type": "string"
+  },
+  "description": {
+   "type": "string"
+  },
+  "idea": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "kind",
+     "title",
+     "html"
+    ],
+    "properties": {
+     "kind": {
+      "enum": [
+       "note",
+       "tip",
+       "warn",
+       "abs",
+       "crit"
+      ]
+     },
+     "title": {
+      "type": "string"
+     },
+     "html": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "rules": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "kind",
+     "title",
+     "html"
+    ],
+    "properties": {
+     "kind": {
+      "enum": [
+       "note",
+       "tip",
+       "warn",
+       "abs",
+       "crit"
+      ]
+     },
+     "title": {
+      "type": "string"
+     },
+     "html": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "templates": {
+   "type": "object",
+   "required": [
+    "weeks"
+   ],
+   "properties": {
+    "intro": {
+     "type": "string"
+    },
+    "weeks": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "key",
+       "title",
+       "desc",
+       "days"
+      ],
+      "properties": {
+       "key": {
+        "type": "string"
+       },
+       "title": {
+        "type": "string"
+       },
+       "desc": {
+        "type": "string"
+       },
+       "id": {
+        "type": "string"
+       },
+       "days": {
+        "type": "object",
+        "propertyNames": {
+         "enum": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+         ]
+        },
+        "additionalProperties": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "required": [
+           "t",
+           "txt"
+          ],
+          "properties": {
+           "t": {
+            "enum": [
+             "easy",
+             "long",
+             "quality",
+             "race",
+             "rest",
+             "football",
+             "legs"
+            ]
+           },
+           "txt": {
+            "type": "string"
+           },
+           "km": {
+            "type": "number"
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

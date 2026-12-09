@@ -1,0 +1,634 @@
+"""Shared by every page: data loading, the slots that plugins and insights.json fill, formatting helpers, health merge."""
+
+import importlib.util
+import json
+import re
+import statistics as st
+import sys
+from collections import defaultdict
+from datetime import date, datetime, timedelta
+from html import escape
+
+from config import CFG, MODULES, ROOT, DIST_U, EASY_SHARE, ELEV_U, FT_PER_M, IMPERIAL, KM_PER_UNIT, LB_PER_KG, LT1, LTHR, PACE_U, SEASON_START, SHOE_LIMIT_KM, SHOE_WARN_KM, WEIGHT_U, ZONES, ZONES_COMPARE
+import template
+
+
+DATA = ROOT / "data"
+
+
+def load_data(name, default):
+    """data/<name> as JSON, or default when the athlete hasn't got that file."""
+    f = DATA / name
+    return json.loads(f.read_text()) if f.exists() else default
+
+
+RUNS_DOC = json.loads((DATA / "runs.json").read_text())  # metrics.py: the one file every page needs
+RUNS = RUNS_DOC["runs"]
+RACES_DOC = load_data("races.json", {"races": [], "goals": []})
+# Share of 28-day load per bucket by plan phase (TRIMP-weighted: 80% of the time easy ≈ 65% of the load); plan.json can override
+LOAD_TARGETS = {"base": {"low": [60, 75], "high": [20, 35], "anaerobic": [0, 8]}, "10k": {"low": [50, 65], "high": [25, 35], "anaerobic": [8, 15]},
+                "half": {"low": [55, 70], "high": [25, 40], "anaerobic": [0, 10]}, "marathon": {"low": [60, 75], "high": [20, 35], "anaerobic": [0, 8]}}
+PLAN = {"weeks": [], "load_targets": LOAD_TARGETS, **load_data("plan.json", {})}  # no plan yet: the analysis pages still work
+PLAN["load_targets"] = {**LOAD_TARGETS, **PLAN["load_targets"]}  # phases the plan sets no bands for keep the defaults
+for _w in PLAN["weeks"]:  # optional week fields (schemas/plan.json) get their defaults here, once
+    for _k, _v in (("deload", False), ("legs", "none"), ("legs_b", None), ("note", ""), ("tag", "")):
+        _w.setdefault(_k, _v)
+    _w.setdefault("long_km", max((x.get("km") or 0 for v in _w["days"].values() for x in v if x["t"] in ("long", "race")), default=0))
+_obs = load_data("observations.json", {"entries": []})
+OBS = _obs["entries"]
+OBS_BODY_TAGS = _obs.get("body_tags", [])  # body-part tags (e.g. "knee") that sit with illness and pain
+REVIEWS = load_data("reviews.json", {"entries": []})["entries"]
+STRENGTH_REVIEWS = load_data("strength_reviews.json", {"entries": []})["entries"]  # one per /sports-strength-review, newest first
+OTHER = load_data("activities.json", {"activities": []})["activities"]
+STRENGTH_DOC = load_data("strength.json", {})
+STRENGTH = STRENGTH_DOC.get("sessions", [])
+OTHER_SPORTS = STRENGTH_DOC.get("other_sports", [])
+
+
+# Personal data the pages show (written by hand or by the review skills; no athlete data lives in this code)
+_sp = load_data("strength_plans.json", {"plans": []})
+STRENGTH_PLANS = _sp["plans"]  # oldest first; the last is the current plan
+STRENGTH_ORDER = _sp.get("order", [])  # routine keys in the order of the Plan tab's buttons; others after
+_breaks = load_data("breaks.json", {})
+BREAK_CONTEXT = _breaks.get("notes", {})  # {date inside a break: what happened}
+BREAKS_FROM = date.fromisoformat(_breaks.get("from", "2000-01-01"))  # the breaks strip starts here
+_shoes = load_data("shoes.json", {"shoes": {}})["shoes"]
+SHOE_STYLE = {k: (v["colour"][0], v["colour"][1], v.get("stripes")) for k, v in _shoes.items()}  # (light, dark, stripes)
+SHOE_RING = {k: tuple(v["ring"]) for k, v in _shoes.items() if v.get("ring")}  # (light ring, dark ring)
+_PHASES = {"base": ("Base", "Easy running, building volume"), "10k": ("10K block", "10K-specific work"),
+           "half": ("Half block", "Threshold and half-marathon pace"), "marathon": ("Marathon block", "Marathon-specific work")}
+
+
+class _Phases(dict):
+    """The plan's phases; a phase the plan doesn't define (e.g. one named in a rule) falls back to the default name."""
+    def __missing__(self, key):
+        return _PHASES.get(key, (key.capitalize(), ""))
+
+
+PHASES = _Phases({k: (v["name"], v["desc"]) for k, v in PLAN["phases"].items()} if PLAN.get("phases") else _PHASES)
+# leg day A per phase: (heavy sets, reps, RIR = reps in reserve); a light A is 2 sets of the same reps at the last heavy weights, 3+ RIR
+LEG_RX = {k: (v["sets"], v["reps"], v["rir"]) for k, v in PLAN.get("leg_rx", {}).items()}
+LEG_ROUTINES = PLAN.get("leg_routines", [])  # same shape as the routines in strength_plans.json, plus intro / after (HTML)
+# pace at 150 bpm to aim for (plan.json → aims.v150 {pace_s, warn_s, by}): good at or under pace_s, amber to warn_s
+_aim = PLAN.get("aims", {}).get("v150") or {}
+V150_AIM, V150_WARN, V150_BY = _aim.get("pace_s"), _aim.get("warn_s", (_aim.get("pace_s") or 0) + 20), _aim.get("by", "")
+CHECKPOINTS = PLAN.get("checkpoints", [])  # [{date, name}]: dated decisions shown with the race countdowns
+# other HR sports in the load balance (config.json → sports.load), for the sentences that name what counts
+LOAD_SPORTS = [v["name"] for v in CFG.get("sports", {}).get("load", {}).values()]
+RUNS_AND = "Runs" + "".join(f" and {x}" for x in LOAD_SPORTS)  # "Runs and football"
+RUNS_PLUS = " + ".join(["runs"] + LOAD_SPORTS)  # "runs + football"
+FOOTBALL = "football" in LOAD_SPORTS
+
+
+# ── slots: named places on a page where data/insights.json and plugins add content ───────────────────────────
+# A page calls slot(page, name, ctx) where something personal may go. insights.json entries {page, slot, kind, title, html}
+# (written by hand or by the review skills) become boxes there; then every plugin (config.json → plugins, Python files
+# with SLOTS = {(page, name): fn}) is asked: fn(ctx, api) returns HTML, or {"html", "data", "script"} to add chart data
+# to the page's DATA and chart code to its script. ctx = the page function's locals; api = this module (helpers).
+INSIGHTS = load_data("insights.json", {"entries": []})["entries"]
+EXTRA = defaultdict(lambda: {"data": {}, "script": []})  # per page: what plugins added to DATA and the script
+
+
+def load_plugins():
+    out = []
+    for rel in CFG.get("plugins", []):
+        path = ROOT / rel
+        spec = importlib.util.spec_from_file_location(f"plugin_{path.stem}", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        out.append(mod)
+    return out
+
+
+_PLUGINS = []
+
+
+def plugins():
+    """The plugin modules, loaded on first use (so a plugin can import from pages.common, which is loaded by then)."""
+    if not _PLUGINS and CFG.get("plugins"):
+        _PLUGINS.extend(load_plugins())
+    return _PLUGINS
+
+
+def slot(page_name, name, ctx=None):
+    out = [box(e.get("kind", "note"), e["title"], e["html"]) for e in INSIGHTS if e["page"] == page_name and e["slot"] == name]
+    for p in plugins():
+        fn = getattr(p, "SLOTS", {}).get((page_name, name))
+        if not fn:
+            continue
+        out.append(plugin_result(page_name, fn(ctx or {}, sys.modules[__name__])))
+    return "".join(out)
+
+
+def plugin_result(page_name, r):
+    """A plugin's answer: HTML, or a dict whose data / script go to the page's DATA and script; returns the HTML part."""
+    if isinstance(r, dict):
+        EXTRA[page_name]["data"].update(r.get("data") or {})
+        if r.get("script"):
+            EXTRA[page_name]["script"].append(r["script"])
+        r = r.get("html", "")
+    return r or ""
+
+
+def plugin_routine(key):
+    """A plugin's hook for one strength routine (a plugin's ROUTINES = {routine key: fn(routine, api)}), or None.
+    fn returns {"ex": rows, "after": HTML under the rows, "cards": HTML after the card, "data", "script"} (all optional)."""
+    return next((p.ROUTINES[key] for p in plugins() if key in getattr(p, "ROUTINES", {})), None)
+
+
+ZONE_USES = ["easy", "aerobic", "tempo", "sub-threshold", "threshold+"]
+
+
+def zone_range(z, i, n, sep="", lt="<"):
+    """A zone's bpm range as text: '<156' for the first, '156–163' in between, '≥182' for the last."""
+    return f"{lt}{sep}{z[1] + 1}" if i == 0 else f"≥{sep}{z[0]}" if i == n - 1 else f"{z[0]}–{z[1]}"
+
+
+ZONE_DESCS = ["Easy / recovery: most running should be here", "Aerobic / steady", "Tempo / marathon effort",
+              "Sub-threshold: half-marathon to threshold", "Threshold and above: 10K effort and faster"]
+
+
+def zone_rows():
+    """The Zone definitions table: the athlete's zones, the comparison set if any, and what each is for."""
+    n = len(ZONES)
+    return [[f"Z{i + 1}", zone_range(z, i, n, " ", "&lt;")] + ([zone_range(ZONES_COMPARE[i], i, n, " ", "&lt;")] if ZONES_COMPARE else [])
+            + [ZONE_DESCS[i]] for i, z in enumerate(ZONES)]
+
+
+ZONE_NAMES = [f"Z{i + 1} {zone_range(z, i, len(ZONES))} {ZONE_USES[i]}" for i, z in enumerate(ZONES)]
+ZONE_COLOURS = [f"var(--z{i})" for i in range(1, 6)]
+SERIES = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)"]
+# Run types: fixed colours, matching the plan chips (easy s1, long s3, quality s2, race s4). Stack order validated for CVD
+# (steady red next to easy/long is in the 6-8 floor band: OK with the bar gaps, legend and the definitions table).
+RUN_TYPES = [("easy", "Easy", "var(--s1)"), ("steady", "Steady", "var(--s6)"), ("long", "Long", "var(--s3)"), ("tempo", "Tempo", "var(--s2)"),
+             ("intervals", "Intervals", "var(--s5)"), ("race", "Race", "var(--s4)")]
+
+
+# ── helpers ──────────────────────────────────────────────────────────────────
+
+# Running seasons: 1 Sep → 31 Aug (summer break, then the new build and the autumn/spring races), labelled "2025/26".
+# Every per-year analysis is built for both groupings; the header switch picks one (template.PERIOD_JS).
+PERIODS = [("season", "season"), ("year", "year")]
+
+
+def period_of(d: date, mode: str) -> str:
+    if mode == "year":
+        return str(d.year)
+    y = d.year if d.month >= SEASON_START else d.year - 1
+    return f"{y}/{(y + 1) % 100:02d}"
+
+
+def period_start(key: str, mode: str) -> date:
+    return date(int(key), 1, 1) if mode == "year" else date(int(key[:4]), SEASON_START, 1)
+
+
+def period_keys(mode: str, since: date):
+    """Periods that contain any run on or after `since`, oldest first."""
+    return sorted({period_of(day(r), mode) for r in RUNS if day(r) >= since})
+
+
+def by_period(fn, tag="div"):
+    """HTML that depends on the season/year switch: fn(mode) once per grouping, all but the first hidden until picked."""
+    return "".join(f'<{tag} data-period="{m}"{"" if i == 0 else " hidden"}>{fn(m)}</{tag}>' for i, (m, _) in enumerate(PERIODS))
+
+
+def ms(d: str) -> int:
+    """ISO date/datetime (local) → epoch ms, treating local time as UTC for plotting."""
+    dt = datetime.fromisoformat(d[:19]) if "T" in d else datetime.fromisoformat(d)
+    return int((dt - datetime(1970, 1, 1)).total_seconds() * 1000)
+
+
+def day(r) -> date:
+    return date.fromisoformat(r["start_local"][:10])
+
+
+def pace(sec_per_km) -> str:
+    """m:ss per displayed unit (km or mile, config.json → units); data is always seconds per km."""
+    if sec_per_km is None:
+        return "–"
+    s = round(sec_per_km * KM_PER_UNIT) if IMPERIAL else round(sec_per_km)
+    return f"{s // 60}:{s % 60:02d}"
+
+
+def dist_txt(km, fmt="", unit=True) -> str:
+    """A distance given in km, in the displayed unit: dist_txt(12.34, ".1f") → "12.3 km" (or "7.7 mi")."""
+    v = km / KM_PER_UNIT if IMPERIAL and km is not None else km
+    if IMPERIAL and v is not None and fmt in ("", "g"):  # whole km become long decimals in miles
+        v, fmt = round(v, 1), "g"
+    return f"{v:{fmt}}" + (f" {DIST_U}" if unit else "")
+
+
+def elev_txt(m, fmt="", unit=True) -> str:
+    """An elevation or climb given in metres, in the displayed unit (m or ft)."""
+    v = m * FT_PER_M if IMPERIAL and m is not None else m
+    return f"{v:{fmt}}" + (f" {ELEV_U}" if unit else "")
+
+
+def wt_txt(kg, fmt="", unit=True) -> str:
+    """A weight given in kg, in the displayed unit (kg or lb)."""
+    v = kg * LB_PER_KG if IMPERIAL and kg is not None else kg
+    return f"{v:{fmt}}" + (f" {WEIGHT_U}" if unit else "")
+
+
+def dur(s) -> str:
+    if s is None:
+        return "–"
+    s = round(s)
+    h, m, x = s // 3600, s % 3600 // 60, s % 60
+    return f"{h}:{m:02d}:{x:02d}" if h else f"{m}:{x:02d}"
+
+
+def parse_time(t: str):
+    if not t:
+        return None
+    parts = [int(p) for p in t.split(":")]
+    if len(parts) == 2:  # m:ss, or h:mm when it can't be minutes of a ≥ 21K race
+        return parts[0] * 60 + parts[1]
+    return parts[0] * 3600 + parts[1] * 60 + parts[2]
+
+
+def race_distance(label_km):
+    return {21: 21.0975, 42: 42.195}.get(int(label_km) if label_km == int(label_km) else -1, label_km)
+
+
+def table(headers, rows, num_cols=()):
+    th = "".join(f'<th class="n">{escape(h)}</th>' if i in num_cols else f"<th>{escape(h)}</th>" for i, h in enumerate(headers))
+    body = "".join("<tr>" + "".join(f'<td class="n">{c}</td>' if i in num_cols else f"<td>{c}</td>" for i, c in enumerate(r)) + "</tr>" for r in rows)
+    return f'<div class="tablewrap"><table><thead><tr>{th}</tr></thead><tbody>{body}</tbody></table></div>'
+
+
+def details(summary, inner):
+    return f"<details><summary>{escape(summary)}</summary>{inner}</details>"
+
+
+def box(kind, title, inner):
+    return f'<div class="box {kind}"><div class="bt">{escape(title)}</div>{inner}</div>'
+
+
+def card(cid, title, desc, extra=""):
+    return f'<div class="card"><h3>{escape(title)}</h3><p class="desc">{desc}</p><div class="chart" id="{cid}"></div>{extra}</div>'
+
+
+# Sources: every formula or threshold a page shows either cites one of these (checked by hand before adding, 2026-10-30)
+# or is listed on the page as our own method / rule of thumb. key → (citation, link or None)
+SOURCES = {
+    "schoenfeld_load": ("Schoenfeld BJ, Grgic J, Ogborn D, Krieger JW. 2017. Strength and hypertrophy adaptations between low- vs. high-load "
+                        "resistance training: a systematic review and meta-analysis. <i>J Strength Cond Res</i> 31(12):3508–3523.",
+                        "https://pubmed.ncbi.nlm.nih.gov/28834797/"),
+    "vispute": ("Vispute SS, Smith JD, LeCheminant JD, Hurley KS. 2011. The effect of abdominal exercise on abdominal fat. "
+                "<i>J Strength Cond Res</i> 25(9):2559–2564.", "https://pubmed.ncbi.nlm.nih.gov/21804427/"),
+    "prieske": ("Prieske O, Muehlbauer T, Granacher U. 2016. The role of trunk muscle strength for physical fitness and athletic performance "
+                "in trained individuals: a systematic review and meta-analysis. <i>Sports Med</i> 46(3):401–419.",
+                "https://doi.org/10.1007/s40279-015-0426-4"),
+    "saeterbakken_climb": ("Saeterbakken AH et al. 2018. Effects of ten weeks dynamic or isometric "
+                           "core training on climbing performance among highly trained climbers. <i>PLoS One</i>.",
+                           "https://pmc.ncbi.nlm.nih.gov/articles/PMC6179192/"),
+    "epley": ("Epley B. 1985. Poundage chart. <i>Boyd Epley Workout</i>, p. 86. Lincoln, NE: Body Enterprises.", None),
+    "reynolds": ("Reynolds JM, Gordon TJ, Robergs RA. 2006. Prediction of one repetition maximum strength from multiple repetition "
+                 "maximum testing and anthropometry. <i>J Strength Cond Res</i> 20(3):584–592.", "https://www.unm.edu/~rrobergs/478RMStrengthPrediction.pdf"),
+    "zourdos": ("Zourdos MC et al. 2016. Novel resistance training-specific rating of perceived exertion scale measuring repetitions in reserve. "
+                "<i>J Strength Cond Res</i> 30(1):267–275.", "https://doi.org/10.1519/JSC.0000000000001049"),
+    "helms": ("Helms ER, Cronin J, Storey A, Zourdos MC. 2016. Application of the repetitions in reserve-based rating of perceived exertion "
+              "scale for resistance training. <i>Strength Cond J</i> 38(4):42–49.", "https://ro.ecu.edu.au/ecuworkspost2013/2114"),
+    "schoenfeld": ("Schoenfeld BJ et al. 2016. Longer interset rest periods enhance muscle strength and hypertrophy in resistance-trained men. "
+                   "<i>J Strength Cond Res</i> 30(7):1805–1812.", "https://doi.org/10.1519/JSC.0000000000001272"),
+    "morton": ("Morton RH, Fitz-Clarke JR, Banister EW. 1990. Modeling human performance in running. <i>J Appl Physiol</i> 69(3):1171–1177.",
+               "https://doi.org/10.1152/jappl.1990.69.3.1171"),
+    "karvonen": ("Karvonen MJ, Kentala E, Mustala O. 1957. The effects of training on heart rate; a longitudinal study. "
+                 "<i>Ann Med Exp Biol Fenn</i> 35(3):307–315.", "https://pubmed.ncbi.nlm.nih.gov/13470504/"),
+    "seiler": ("Seiler S. 2010. What is best practice for training intensity and duration distribution in endurance athletes? "
+               "<i>Int J Sports Physiol Perform</i> 5(3):276–291.", "https://doi.org/10.1123/ijspp.5.3.276"),
+    "friel_zones": ("Friel J. Joe Friel's quick guide to setting zones. TrainingPeaks.",
+                    "https://www.trainingpeaks.com/learn/articles/joe-friel-s-quick-guide-to-setting-zones/"),
+    "friel_drift": ("Friel J. Aerobic endurance and decoupling. TrainingPeaks.",
+                    "https://www.trainingpeaks.com/learn/articles/aerobic-endurance-and-decoupling/"),
+    "garmin_focus": ("Garmin. Training load focus (device manual; estimates by Firstbeat Analytics).",
+                     "https://www8.garmin.com/manuals/webhelp/GUID-FFD1507E-4334-4F3A-A927-C80BA10A9918/EN-US/GUID-C3205D96-DAB6-4C93-A225-5B8D7B5A5621.html"),
+    "riegel": ("Riegel PS. 1981. Athletic records and human endurance. <i>American Scientist</i> 69(3):285–290.", "https://www.jstor.org/stable/27850427"),
+    "buchheit": ("Buchheit M. 2014. Monitoring training status with HR measures: do all roads lead to Rome? <i>Front Physiol</i> 5:73.",
+                 "https://doi.org/10.3389/fphys.2014.00073"),
+    "plews": ("Plews DJ, Laursen PB, Stanley J, Kilding AE, Buchheit M. 2013. Training adaptation and heart rate variability in elite endurance "
+              "athletes: opening the door to effective monitoring. <i>Sports Med</i> 43(9):773–781.", None),
+}
+# per page: ([(what it's used for, [source keys])], [(own method or rule of thumb, how it was set)])
+PAGE_SOURCES = {
+    "strength.html": (
+        [("Estimated 1-rep max: kg × (1 + reps / 30)", ["epley"]),
+         ("Estimates from many reps are less accurate; the study advises ≤ 10 reps, this page uses ≤ 12", ["reynolds"]),
+         ("RPE and reps in reserve (RPE 10 = failure, 9 = 1 rep left…)", ["zourdos", "helms"]),
+         ("2–3' of rest for heavy compound sets", ["schoenfeld"]),
+         ("Load per gym session: heart-rate TRIMP, as on Load", ["morton"]),
+         ("Core: muscle grows about the same from light to heavy loads (~6 to 30+ reps) when sets go near failure", ["schoenfeld_load"]),
+         ("Core: ab exercises alone don't reduce belly fat, so visible abs depend mostly on body fat", ["vispute"]),
+         ("Core training builds trunk strength a lot but transfers only modestly to performance; in climbers dynamic and isometric core work both helped",
+          ["prieske", "saeterbakken_climb"])],
+        [("Balance ratios (pull : push, posterior : quads, single-leg, calves and legs sets a week)", "rules of thumb for a runner who lifts, not lab norms"),
+         ("Movement patterns, regions and session focus", "grouping by exercise name and Hevy's muscle groups"),
+         ("Pairing watch sets with Hevy sets, inferred sets", "own method, checked on the Jun–Oct 2026 sessions"),
+         ("Climbing attempts from heart rate", "own method, thresholds chosen on 8 recordings (Nov 2025 – Sep 2026)"),
+         ("About 10–12 hard core sets a week; the exercise choice for running and climbing", "rule of thumb from the general volume research, not a core-specific study")]),
+    "load.html": (
+        [("Load: heart-rate TRIMP with exponential weighting (0.64 · e<sup>1.92 x</sup>, the usual form for men)", ["morton"]),
+         ("Heart-rate reserve (x = share of the range from resting to max HR)", ["karvonen"]),
+         ("Low aerobic / high aerobic / anaerobic split, the idea", ["garmin_focus"]),
+         ("Most training easy (~80%)", ["seiler"]),
+         ("Zones anchored on lactate threshold HR", ["friel_zones"]),
+         ("LT1 check: drift under 5% on a steady hour", ["friel_drift"])],
+        [(f"Bucket rules (HR ≤ {LT1}, {LT1}–{LTHR}, the pace rule for anaerobic)", "own thresholds from your races and runs (Zones in the README)"),
+         ("Max HR, LTHR and LT1 (≈ 85% of LTHR)", "estimated from your own races; LT1 is the least certain"),
+         *([("Scaling TRIMP to COROS units", "median COROS / TRIMP ratio over your own activities")] if MODULES.get("recovery") == "coros" else []),
+         *([("Minutes played in football", "own method: HR ≥ 150 bpm on a 30 s median")] if FOOTBALL else [])]),
+    "fitness.html": (
+        [("Drift (aerobic decoupling) under 5% = aerobic endurance is sound", ["friel_drift"])],
+        [("Pace at 150 bpm", "own method: steady segments moved onto 150 bpm along your between-run HR/speed slope"),
+         ("Heart rate at fixed paces", "own method, same slope; ±4.5% pace windows"),
+         ("Recovery between reps", "own rule of thumb: HR drop 60 s after each rep while jogging; a 6+ bpm smaller drop on the last rep with a similar jog = fading")]),
+    "races.html": (
+        [("Endurance curve t₂ = t₁ · (d₂ / d₁)<sup>k</sup>; k = 1.06 is the usual value for running", ["riegel"])],
+        [("Your own exponent", "fitted to your best efforts"),
+         ("Typical marathon build-ups (50–70 km a week, several 28–32 km runs)", "common coaching practice, not a single study"),
+         ("Effort-km (1 km per 100 m of climbing)", "a common trail rule of thumb; a personal factor could not be fitted yet"),
+         ("Effort-km/h at HR 170", "own method: shifted along your between-run HR/speed slope, as pace at 150 bpm"),
+         ("Race rating and the controlled-race time estimate", "own method; weights and thresholds set by hand (2026-11-15), explained under All races")]),
+    "recovery.html": (
+        [("Resting HR as a daily monitoring tool, read against your own normal", ["buchheit"]),
+         ("HRV read against your own baseline and its trend, not the absolute number", ["plews"])],
+        [("HRV normal range and baseline", "COROS's own, as the watch reports them"),
+         ("“5+ bpm over your average” on resting HR", "rule of thumb"),
+         ("HR residual", "own method: steady-segment HR minus your 2025–26 HR-vs-speed line")]),
+    "history.html": (
+        [],
+        [(f"Run types (easy = {EASY_SHARE:.0%}+ of the time ≤ {LT1} bpm, strides left out)", "the plan's own definition; rules in the README"),
+         (f"Replace a shoe at {dist_txt(SHOE_LIMIT_KM)} (amber from {SHOE_WARN_KM})", "rule of thumb (running shoes are usually retired somewhere around 500–800 km)")]),
+    "reviews.html": (
+        [("Drift under 5%", ["friel_drift"])],
+        [("Weekly score", "own: easy discipline 40, intensity 25, plan 35 (see Reading this page)"),
+         (f"≤ {LT1} share and easy / borderline labels", "the plan's definition of easy")]),
+}
+
+
+def sources_html(filename):
+    """The page's Sources section from PAGE_SOURCES ('' if none)."""
+    if filename not in PAGE_SOURCES:
+        return ""
+    refs, own = PAGE_SOURCES[filename]
+    def cite(k):
+        text, url = SOURCES[k]
+        return f'{text} <a href="{url}">link</a>' if url else text
+    out = '<h2 id="sources">Sources</h2><div class="card">'
+    if refs:
+        out += '<h3>From the literature</h3><ul class="small">' + "".join(
+            f'<li><b>{what}</b>: ' + "; ".join(cite(k) for k in keys) + "</li>" for what, keys in refs) + "</ul>"
+    out += ('<h3>Own methods and rules of thumb</h3><ul class="small">' + "".join(f"<li><b>{what}</b>: {how}.</li>" for what, how in own)
+            + '</ul><p class="small">Definitions of the own methods are in the project README → Metric definitions.</p></div>')
+    return out
+
+
+def page(filename, title, description, body, data, script, *args, sources=True, **kwargs):
+    """template.page plus the Sources section (sources=False: the page places sources_html itself) and what plugins added."""
+    extra = EXTRA[filename]
+    if IMPERIAL:  # the engine's own pace labels; the athlete's texts ("4:35/km") are left as written
+        body, script = body.replace("min/km", "min/mi"), script.replace("min/km", "min/mi").replace("title:'kg'", "title:'lb'")
+    return template.page(filename, title, description, body + (sources_html(filename) if sources else ""), {**data, **extra["data"]},
+                         script + "".join(extra["script"]), *args, **kwargs)
+
+
+def win_panes(group, panes, default=None):
+    """One block per time window [(value, label, html)]; `default` (a value, else the first) is shown, the rest start hidden. Switched by win_toggle."""
+    default = default or panes[0][0]
+    return "".join(f'<div data-wg="{group}" data-win="{v}"{"" if v == default else " hidden"}>{h}</div>' for v, _, h in panes)
+
+
+def win_toggle(group, panes, default=None):
+    """JS for the window selector; it lands just before <div id="w-{group}">. Pass the same `default` as win_panes."""
+    default = default or panes[0][0]
+    return f"winToggle('{group}',{json.dumps([{'label': l, 'value': v, **({'on': True} if v == default else {})} for v, l, _ in panes], ensure_ascii=False)});\n"
+
+
+def tiles(items):
+    """(label, value, foot); all three may hold HTML (e.g. by_period spans)."""
+    out = "".join(f'<div class="tile"><div class="label">{l}</div><div class="value">{v}</div><div class="foot">{f}</div></div>' for l, v, f in items)
+    return f'<div class="grid tiles">{out}</div>'
+
+
+def rolling_median(points, days=90, min_n=4):
+    out = []
+    for x, _ in points:
+        win = [y for xx, y in points if abs(xx - x) <= days * 86400000 / 2]
+        out.append((x, st.median(win) if len(win) >= min_n else None))
+    return out
+
+
+def breaks(min_days=21):
+    ds = sorted({day(r) for r in RUNS})
+    return [(a, b, (b - a).days) for a, b in zip(ds, ds[1:]) if (b - a).days >= min_days]
+
+
+def weekly_km():
+    wk = defaultdict(lambda: [0.0, 0])
+    for r in RUNS:
+        d = day(r)
+        monday = d - timedelta(days=d.weekday())
+        wk[monday][0] += (r.get("distance") or 0) / 1000
+        wk[monday][1] += 1
+    return wk
+
+
+def km_in_window(end: date, weeks: int):
+    start = end - timedelta(weeks=weeks)
+    sel = [r for r in RUNS if start <= day(r) < end]
+    return sel, sum((r.get("distance") or 0) for r in sel) / 1000
+
+
+# ── health ───────────────────────────────────────────────────────────────────
+
+def merge_health():
+    days, fitness, fetched = {}, None, None
+    for snap in sorted((DATA / "snapshots").glob("coros_*.json")):
+        if snap.name.startswith(("coros_te_", "coros_other_")):  # per-activity snapshots, read by metrics.py
+            continue
+        doc = json.loads(snap.read_text())
+        for d in doc["days"]:
+            days.setdefault(d["date"], {}).update(d)
+        fitness, fetched = doc.get("fitness", fitness), doc.get("fetched", fetched)
+    health = {"fetched": fetched, "fitness": fitness, "days": [days[k] for k in sorted(days)]}
+    (DATA / "health.json").write_text(json.dumps(health, separators=(",", ":")))
+    return health
+
+
+HEALTH = merge_health()
+
+
+UPDATED = max(max(r["start_local"][:10] for r in RUNS), HEALTH["fetched"] or "")
+
+
+# ══ shared ═══════════════════════════════════════════════════════════════════
+
+D_KM = {"5k": 5, "10k": 10, "hm": 21.0975, "m": 42.195}
+
+
+def best_efforts():
+    """Fastest best effort per distance over all runs: {key: (seconds, run)}."""
+    best = {}
+    for key in D_KM:
+        cands = [(r["best"][key], r) for r in RUNS if r.get("best", {}).get(key)]
+        if cands:
+            best[key] = min(cands, key=lambda c: c[0])
+    return best
+
+
+V150_TYPES = ("easy", "steady", "long")  # intervals/tempo only get steady pairs from jogs after hard reps, where HR is still high: too slow
+
+
+def v150_points():
+    """(ms, sec/km, run) of pace at 150 bpm on easy, steady and long runs, from 2023 (earlier years have too few steady segments, see README)."""
+    return [(ms(r["start_local"]), 1000 / r["v150"], r) for r in RUNS if r.get("v150") and r["type"] in V150_TYPES and 2.0 < r["v150"] < 5
+            and r["start_local"] >= "2023-01-01"]
+
+
+def when_txt(d) -> str:
+    """Tooltip date, e.g. "Thu 5 Nov 2026" (from a date or an ISO string)."""
+    return (d if isinstance(d, date) else date.fromisoformat(str(d)[:10])).strftime("%a %-d %b %Y")
+
+
+def run_sub(r) -> str:
+    """Line under a run's name in chart tooltips: date · km · pace (the pace-at-150 style, used by every per-run chart)."""
+    km = (r.get("distance") or 0) / 1000
+    parts = [when_txt(r["start_local"])]
+    if km:
+        parts.append(f"{dist_txt(km, ".1f")}")
+        if r.get("moving_time"):
+            parts.append(f"{pace(r['moving_time'] / km)}{PACE_U}")
+    return " · ".join(parts)
+
+
+def v150_point(x, y, r):
+    """Chart point for pace at 150 bpm; the tooltip shows the run name with its date, distance and pace underneath."""
+    pt = {"x": x, "y": round(y), "title": r["name"], "sub": run_sub(r), "label": "pace at 150 bpm"}
+    if r.get("v150_rough"):
+        pt["label"] = "pace at 150 bpm, rough"
+        pt["extra"] = [{"value": f'{r.get("v150_min", "?")} min', "label": "steady near 150 bpm (10+ is reliable)"}]
+    return pt
+
+
+# "now" for pace at 150 bpm (the overview line, tiles and reviews): median of the last 60 days' easy/long runs, at least
+# V150_MIN; with only V150_ROUGH it is still shown, marked ≈ (one run's value is ±30 s/km, so a median of 3 is ±20 s)
+V150_DAYS, V150_MIN, V150_ROUGH = 60, 4, 3
+
+
+def v150_win(pts, d):
+    return [y for _, y, r in pts if d - timedelta(days=V150_DAYS - 1) <= day(r) <= d]
+
+
+def v150_at(pts, d):
+    """Pace at 150 bpm "now" on day d: median of the runs in the 60 days up to and including d; None under V150_ROUGH runs."""
+    win = v150_win(pts, d)
+    return st.median(win) if len(win) >= V150_ROUGH else None
+
+
+def v150_rough(monday):
+    """True if a week's value (as of its Sunday) rests on fewer than V150_MIN runs."""
+    return len(v150_win(v150_points(), date.fromisoformat(monday) + timedelta(days=6))) < V150_MIN
+
+
+def v150_txt(monday, y):
+    """A week's pace at 150 bpm, with ≈ and a tooltip when it is rough."""
+    return (f'<span class="rough" title="Rough: under {V150_MIN} easy runs in the {V150_DAYS} days">≈ {pace(y)}</span>'
+            if v150_rough(monday) else pace(y))
+
+
+def v150_weekly():
+    """{Monday: sec/km} pace at 150 bpm as the overview showed it at the end of each week (v150_at on its Sunday; rebuilt on
+    2026-10-28 when the method changed to easy/long runs only). Kept in data/v150_weekly.json; a week is frozen once the data reaches the Monday after it, so later re-estimates
+    of single runs don't rewrite what it was. Weeks not in the file yet are filled from the current runs."""
+    f = DATA / "v150_weekly.json"
+    doc = json.loads(f.read_text()) if f.exists() else {}
+    pts = v150_points()
+    upd = date.fromisoformat(UPDATED)
+    w = date.fromisoformat(min(r["start_local"][:10] for _, _, r in v150_points()))
+    w -= timedelta(days=w.weekday())
+    while w <= upd:
+        end = w + timedelta(days=7)
+        if w.isoformat() not in doc or end > upd:
+            upto = min(end, upd + timedelta(days=1))  # the week in progress: up to today, as the overview line's last point
+            now = v150_at(pts, upto - timedelta(days=1))
+            doc[w.isoformat()] = round(now, 1) if now is not None else None
+        w = end
+    f.write_text(json.dumps(doc, indent=0))
+    return doc
+
+
+def v150_trailing():
+    """[(ms, sec/km)] at each run: the 60-day median (v150_at) up to and including its day, as known that day."""
+    pts = v150_points()
+    return [(x, y) for x, _, r in pts if (y := v150_at(pts, day(r))) is not None]
+
+
+def v150_review(hist, weeks):
+    """(value at the end of the last reviewed week, change since the week before the first), sec/km; either may be None."""
+    now = hist.get(weeks[-1])
+    prev = hist.get((date.fromisoformat(weeks[0]) - timedelta(days=7)).isoformat())
+    return now, (now - prev if now is not None and prev is not None else None)
+
+
+def v150_cls(y):
+    """Same thresholds as the overview tile: at or under the aim (plan.json → aims.v150) is good; no aim, no colour."""
+    if not V150_AIM:
+        return ""
+    return "good" if y <= V150_AIM else "warn" if y <= V150_WARN else "bad"
+
+
+def v150_hlines():
+    """The aim as a chart line (JS literal)."""
+    return f"[{{y:{V150_AIM},text:'{V150_BY} aim {pace(V150_AIM)}'}}]" if V150_AIM else "[]"
+
+
+def v150_delta(d):
+    return "±0 s" if round(d) == 0 else f"{round(d):+d} s".replace("-", "−")
+
+
+def v150_now(hist):
+    """The newest week's value (the week in progress, recomputed at every build)."""
+    return hist[max(hist)] if hist else None
+
+
+# ══ plan.html ════════════════════════════════════════════════════════════════
+
+DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+
+def fdate(d: str, year=False) -> str:
+    return date.fromisoformat(d).strftime("%a %-d %b %Y" if year else "%a %-d %b")
+
+
+def rich(t: str) -> str:
+    """Escape text and turn **bold** into <b>; used for the long review notes."""
+    return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", escape(t))
+
+
+def points(items, kind):
+    """Went well / watch out: a short headline per item, a grey detail line under it and, when the item has `more`, a fold with the rest."""
+    more = lambda x: f'<details class="more"><summary>more</summary>{rich(x["more"])}</details>' if x.get("more") else ""
+    out = "".join(f'<li><span class="t">{escape(x["t"])}</span><span class="d">{escape(x["d"])}</span>{more(x)}</li>' if isinstance(x, dict)
+                  else f'<li><span class="t">{escape(x)}</span></li>' for x in items)
+    return f'<ul class="pts {kind}">{out}</ul>'
+
+
+CLIMB_SEG, CLIMB_GRADE = 200, 0.04             # race HR caps "on climbs": 200 m stretches rising ≥ 4% count as climbing
+
+
+def score_cls(sc, draft=False):
+    return "" if draft else "good" if sc["score"] >= 80 else "warn" if sc["score"] >= 60 else "bad"
+
+
+def parts_txt(sc):
+    return " · ".join(f"{n} {p}/{w}" for n, p, w in sc["parts"])
+
+
+def score_badge(sc, draft=False):
+    """Small pill for the summary table; hover for the breakdown."""
+    if not sc:
+        return "–"
+    tip = parts_txt(sc) + ("\n" + "\n".join(sc["notes"]) if sc["notes"] else "")
+    return f'<span class="score st {score_cls(sc, draft)}" title="{escape(tip)}">{sc["score"]}{" so far" if draft else ""}</span>'

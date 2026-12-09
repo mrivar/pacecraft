@@ -1,0 +1,59 @@
+# Data files
+
+Everything lives in the project folder's `data/`. Files an agent or the athlete writes have a JSON Schema in
+[`schemas/`](../schemas/) and are checked by `build/validate.py` (run first by `build/refresh.py`). Generated files are
+never edited by hand.
+
+## Written by the athlete or the review skills
+
+| File | What |
+|---|---|
+| `plan.json` | the training plan, source of truth for plan.html: `weeks` → `days` (`mon`…`sun`) → sessions `{t: easy/long/quality/race/rest/football, txt, km}`; per week `start`, `phase`, `km`, `long_km`, `legs` (heavy/light/none = leg session A, on `legs_day` or Tuesday), `legs_b` (day of the short session B, or null), `football_ok`, `deload`, `tag` (race/decision), `label` (peak/taper/recovery, a pill), `note` + `note_review` (see AGENTS.md → Week notes). Also `load_targets` {phase: {low, high, anaerobic: [min, max] %}}, `phases` {key: {name, desc}}, `leg_rx` {phase: {sets, reps, rir}}, `leg_routines` (legs A/B, routine shape as below), `football_dates`; the plan page's text: `description`, `intro` (HTML), `idea` and `rules` (boxes `{kind, title, html}`), `paces` {note with `{vo2max}` `{threshold_pace}`, rows [effort, pace, HR, use]}, `templates` {intro, weeks [{key, title, desc, id?, days}]}; `aims.v150` {pace_s, warn_s, by} = the pace-at-150 aim (green ≤ pace_s, amber ≤ warn_s); `checkpoints` [{date, name}] = dated decisions shown with the race countdowns. No plan yet: the plan page says so and the load mix uses base-phase targets |
+| `races.json` | `races`: past races (detected from names like `10K Name 43:26`, confirmed by the athlete): id, date, name, `label_km`, `official_time`, `kind` road/trail, `use_in_model`, `effort` (trail: race/controlled/easy), note, confirmed. `goals`: date, race, target (e.g. "43:00–43:25 (B)"), `distance_km`, `gain_m`, `summary` (the Next races card), `plan` (race-day plan: text, `**bold**` allowed), `splits` {head, rows} (optional per-km table), `analysis` (optional link to an archived analysis page) |
+| `reviews.json` | `entries`, one per run review, newest first: date, `mode` (weekly / block / race / marathon decision, joined with " + "), weeks, verdict, `volume` [{week, planned_km, actual_km, planned_runs, actual_runs}], `load_balance`, readiness, `wins` / `flags` [{t, d, more?}], `notes.other` (context and decisions), changes, watch pushes, `watch_next`, `follow_up` [{item, status done/partly/not/n/a, outcome}] = answers to the previous entry's `watch_next` |
+| `observations.json` | events between reviews (illness, pain, HRV dips, tests, races), newest first: date, `tag`, `t` (headline with the key number), optional `text`, `points` [{k: label, v: text or list}]. `body_tags`: body-part tags that group with illness and pain. A tag starting with `illness` or `pain` gives that week full plan marks in the score; `?` suffix = unsure |
+| `run_types.json` | `runs` {strava_id: {type, date, name, note}}: hand overrides of a run's type |
+| `strength_plans.json` | every strength plan version, oldest first (the last is current; a change is a new full entry): date, summary, priorities, week, rules, changes, `routines` [[name, duration, [[exercise as in Hevy, sets × reps, note]]]] (a note holding a link is `{"html": …}`), optional `why`. `order`: routine keys in the order of the Plan tab's buttons |
+| `strength_reviews.json` | one entry per strength review, newest first |
+| `insights.json` | optional commentary boxes `{entries: [{page, slot, kind, title, html}]}` shown at a page's slots |
+| `shoes.json` | colours per Strava shoe id: `colour` [light, dark], `stripes`, `ring` [light, dark] for a pair whose colour is the card's own |
+| `breaks.json` | `from` (start of the breaks strip) + `notes` {a date inside a break: what happened} |
+| `fixes.json` | hand fixes for single activities: `watch_fold` (sets recorded per side), `rep_hrr_skip` {strava_id: why} |
+
+## Snapshots (`data/snapshots/`)
+
+Raw pulls, dated `<kind>_<YYYY-MM-DD>.json`, written by the agent from MCP calls (or by a script for plain APIs).
+Never edited, only added; later snapshots override earlier ones (by id or date). Every one has `source`, `fetched`,
+`notes`.
+
+| Kind | What |
+|---|---|
+| `strava_runs` | runs newer than the bulk export: id, name (verbatim, emoji included), start_local, distance (m), moving/elapsed time, elevation_gain, relative_effort, tags (`Race`, `Workout`), `coros_label_id`, `gear_id` |
+| `strava_gear` | shoes (id, name, description, retired, total_m, brand, model) + optional `runs` {strava_id: gear_id} for re-tagged runs |
+| `strava_other` | names and Strava ids of non-run activities {id, name, sport_type, start_local}, put on the watch records starting within 3 min |
+| `coros` | `days` [{date (wake-up day), hrv, hrv_lo, hrv_hi, hrv_base, rhr, steps, stress, sleep_min, deep/light/rem/awake_min, sleep_score, sleep_hr, load_short, load_long}] + `fitness` (vo2max, threshold_pace, predictions). Missing values are omitted, not 0 |
+| `coros_te` | per run and load sport: label_id, sport (football always 1003), start_ts, load, aerobic_te, anaerobic_te, focus |
+| `coros_other` | strength and other-sport records: label_id, sport, start_ts, end_ts, avg_hr, sets, name |
+| `<sport>` (day logs) | `days` [dates]: the full history of a sport in `config.json → sports.day_logs` |
+
+Plugins may add their own snapshot kinds (no schema here).
+
+## Generated
+
+| File | By | What |
+|---|---|---|
+| `runs.json` | metrics.py | one row of metrics per run (see [metrics.md](metrics.md)), plus zones, reference paces, `hr_speed_slope`, shoes |
+| `activities.json` | metrics.py | load sports (e.g. football) with load, watch training effect, `played`, `hr10`, `play` |
+| `strength.json` | metrics.py | every Hevy workout (sets, leg sets, focus, parts, regions, exercises with pattern and sets [kg, reps, s, rpe], `hr`, `watch`) + `other_sports` (watch recordings and day-log days; `source` = strava / coros / the app's name) |
+| `load.json` | build.py | 28-day load balance, phase targets, verdict, last 8 weeks: read by the run review |
+| `health.json` | build.py | the merged daily health data |
+| `v150_weekly.json` | build.py | {Monday: sec/km}: pace at 150 bpm at the end of each week, frozen once the data reaches the next Monday |
+| `v150_pairs.json` | metrics.py | per run, every steady point shifted to 150 bpm: only read by v150_compare.py |
+
+## Cache (`$SPORTS_CACHE_DIR`, outside the project)
+
+`streams/<strava_id>.json.gz` (normalised per-run streams, written by extract.py), `fit/<strava_id>.fit` (watch FIT
+downloads), `fit_other/`, `streams_other/` (load sports), `fit_climb/`, `fit_strength/` (by watch label id),
+`fit_laps/` (any FIT with the watch's laps, matched by start time), `alt_strava/<strava_id>.json` (Strava's own
+altitude for runs recorded without one: `{source, d, alt}`, applied by `extract.py → apply_alt_patches()` by distance), `hevy/workouts.json` (hevy.py).
+A full Strava re-export can replace `$STRAVA_EXPORT_DIR` at any time; `extract.py --force` rebuilds the cache.

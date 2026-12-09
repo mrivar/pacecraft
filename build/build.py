@@ -1,0 +1,43 @@
+"""Render index.html, plan.html, reviews.html, load.html, recovery.html, fitness.html, strength.html, races.html and history.html from data/.
+
+    python3 metrics.py && python3 build.py
+
+Inputs: data/runs.json, data/activities.json and data/strength.json (metrics.py), data/races.json,
+data/observations.json, data/snapshots/coros_*.json (merged into data/health.json here).
+Also writes data/load.json: the 28-day load balance and verdict that /sports-run-review reads.
+
+The pages live in pages/ (one module per page; common = shared data, helpers and the slots plugins fill).
+"""
+
+import sys
+
+sys.dont_write_bytecode = True  # no __pycache__ in build/pages/
+
+import template  # noqa: E402
+from config import MODULES  # noqa: E402
+from pages.common import ROOT  # noqa: E402
+from pages.fitness import fitness  # noqa: E402
+from pages.history import history  # noqa: E402
+from pages.load import load_page  # noqa: E402
+from pages.overview import overview  # noqa: E402
+from pages.plan import plan_page  # noqa: E402
+from pages.races import races_page  # noqa: E402
+from pages.recovery import recovery  # noqa: E402
+from pages.reviews import reviews_page  # noqa: E402
+from pages.strength import strength_page  # noqa: E402
+
+
+def main():
+    template.write_assets(ROOT)
+    # index.html last: it reads data/load.json, written by load_page()
+    pages = (("load.html", load_page), ("recovery.html", recovery), ("fitness.html", fitness), ("strength.html", strength_page), ("races.html", races_page),
+             ("history.html", history), ("plan.html", plan_page), ("reviews.html", reviews_page), ("index.html", overview))
+    for name, fn in pages:
+        if template.MODULE_PAGES.get(name, "") and template.MODULE_PAGES[name] not in MODULES:
+            continue  # that module is off (config.json → modules)
+        (ROOT / name).write_text(fn())
+        print("wrote", name)
+
+
+if __name__ == "__main__":
+    main()

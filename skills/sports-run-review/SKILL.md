@@ -1,0 +1,84 @@
+---
+name: sports-run-review
+description: Review how the running plan is going and adjust it. Modes - weekly check-in (planned vs actual, easy-run discipline, load balance, readiness; adjust the next weeks and push them to the watch), block review (end of a training phase - fitness trends, paces, zones, the next block), race debrief and checkpoints. Use whenever the user asks how training is going, reports pain, illness, missed runs or fixed dates, wants the next sessions on the watch, or finished a race. Also builds the first plan when there is none.
+argument-hint: "[weekly | block | race] [notes, e.g. 'left calf sore', 'away 3-10 May']"
+---
+
+Coach the plan of the project folder. **Read the athlete file first** (`ATHLETE.md`, or `config.json → athlete_file`) (goals, constraints, injuries,
+decisions: they win over everything here), then `docs/coaching.md` (the method: principles, adjustment rules, review
+modes, how a review is recorded), `data/plan.json`, and the **latest entry of `data/reviews.json`** (start from what it
+flagged, changed and said to watch: each `watch_next` item gets answered in this review's `follow_up`).
+`docs/metrics.md` has every definition. Apply the plan's own rules consistently instead of improvising.
+
+## 1. Fresh data and the athlete's input
+
+- Run the `sports-refresh` checklist first, unless it ran today.
+- From the user's message take: pain (where, how bad 0–10, gone by the next morning?), illness, missed or moved
+  sessions, travel, fixed dates (matches, races), how sessions felt. If something decisive is missing, ask **one**
+  short question; otherwise go on and state the assumption.
+
+## 2. No plan yet?
+
+If `data/plan.json` has no weeks, build the first one with the athlete: their goal races (`races.json → goals`), how
+many days a week they can run, their long-run day, other sports and gym days, injuries. Start from what the data says
+(weekly km of the last 12 weeks, easy share, long-run length; pages: history, load, fitness), apply
+`docs/coaching.md` → Principles, and agree it before writing it. Write `weeks` (with `km`, `long_km`, phases),
+`load_targets` if they differ from the defaults, `paces`, `rules`, `intro`; then rebuild.
+
+## 3. Pick the mode
+
+If the user doesn't say, choose by date (phases in `plan.json`, goal dates in `races.json`): **weekly** by default
+(a week or more since the last review), **block** the week a phase ends, **race** when one happened since the last
+review. Several at once (race + block): in that order, one review entry.
+
+## 4. Weekly check-in
+
+For each plan week since the last review, compare the plan with `data/runs.json` (and load sports / gym): volume;
+**easy discipline** (easy and long runs under the easy rule, `runs.json → easy_share`: name them with pace, median HR
+and % ≤ LT1; praise the ones that stayed easy); **load balance** (`data/load.json`: the 28-day verdict, shares vs the
+phase targets, the 7-day mix; with `low_sample` mention it but don't adjust on it alone); **quality** (reps at the
+target pace, HR in range); **long run** drift (≥ 55'); **readiness** (HRV below range 2+ nights, resting HR +5,
+short sleep, illness signs); other sports and gym vs the plan.
+
+Then adjust with `docs/coaching.md` → Adjustment rules and *What to cut first*: suggest the cut with its reason and
+decide it with the athlete. Prefer small changes over rewriting blocks. Edit `data/plan.json` (recompute `km` per
+week; week notes as in `AGENTS.md` → Conventions), rebuild, push the next 1–2 weeks to the watch (below), and add an
+observation only for an event that stands out.
+
+## 5. Block review
+
+Everything in the weekly check-in, plus over the phase (see `docs/coaching.md` → Review modes): trends (pace at 150
+bpm, HR at fixed paces, drift, zone shares, km achieved vs planned); `python3 build/v150_compare.py` and the switch
+rule in `docs/metrics.md`; the next phase's `load_targets`; paces (`plan.json → paces`) if fitness moved; zones
+(`config.json → hr`) after a race or an LT1 drift test, then rerun `metrics.py` and `build.py`; the next block's
+steps, deloads and taper. Push its first 2–4 weeks to the watch. Record outcomes the athlete should remember in the
+athlete file.
+
+## 6. Race debrief
+
+From `runs.json` (`splits`, `best`, `avg_hr`) and the race plan (`races.json → goals[].plan`, `splits`): result vs
+target, pacing (halves, where it faded), HR vs the plan's ceilings, conditions if known. Confirm the race in
+`races.json`. An observation with Result · Pacing · What it says. Update the next targets if the result changes them.
+Checkpoint sessions before a goal race (A / B / C rules in the race plan) are judged in that week's review; once the
+athlete agrees, update `races.json` (target, plan, which `splits` column is the goal) and the race workout.
+
+## 7. Pushing to the watch (COROS)
+
+Read `references/coros-workouts.md` for the workout templates. Always read the schedule for the range first
+(`queryTrainingSchedule`); never duplicate; change an existing workout with `queryScheduledWorkoutDetails` →
+`updateScheduledWorkout` (full replacement). The MCP can't delete or move: rename a dropped workout ("… no run
+today"), create the replacement, and tell the user which ones to delete in the app. Strength can't be created: put leg
+sessions in the description of that day's run. Dates within 90 days. Push only what's been reviewed; anything unusual
+(bulk rewrites, past dates) is confirmed with the user first.
+
+## 8. Report and record
+
+Lead with the verdict in a sentence, then what happened (planned vs actual), flags, what changed and why, what's on
+the watch, what to watch next week. Name runs and dates; quote numbers from the data, never estimates. Not medical
+advice: pain beyond the pain rule → suggest a physio.
+
+Then insert the review at the top of `data/reviews.json` as in `docs/coaching.md` → Recording a review (`weeks` must
+list every week covered), run `python3 build/validate.py data/reviews.json data/plan.json`, and rebuild
+(`cd build && python3 build.py`).
+
+Don't commit anything unless the user asks.

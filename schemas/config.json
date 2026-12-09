@@ -1,0 +1,292 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Athlete settings",
+ "description": "config.json in the project folder (see docs/config.md). Values are metric whatever `units` says.",
+ "type": "object",
+ "required": [
+  "timezone",
+  "hr",
+  "threshold_pace_s_per_km"
+ ],
+ "properties": {
+  "units": {
+   "enum": [
+    "metric",
+    "imperial"
+   ]
+  },
+  "timezone": {
+   "type": "string"
+  },
+  "day_starts_h": {
+   "type": "integer"
+  },
+  "season_start_month": {
+   "type": "integer",
+   "minimum": 1,
+   "maximum": 12
+  },
+  "calendar_from": {
+   "type": "string",
+   "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+  },
+  "modules": {
+   "type": "object",
+   "properties": {
+    "strength": {
+     "enum": [
+      "hevy"
+     ]
+    },
+    "recovery": {
+     "enum": [
+      "coros"
+     ]
+    }
+   },
+   "additionalProperties": false
+  },
+  "hr": {
+   "type": "object",
+   "required": [
+    "rest",
+    "max",
+    "lt1",
+    "lthr",
+    "zones"
+   ],
+   "properties": {
+    "rest": {
+     "type": "integer"
+    },
+    "max": {
+     "type": "integer"
+    },
+    "lt1": {
+     "type": "integer"
+    },
+    "lthr": {
+     "type": "integer"
+    },
+    "note": {
+     "type": "string"
+    },
+    "zones": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "minItems": 2,
+      "maxItems": 2
+     },
+     "minItems": 5,
+     "maxItems": 5
+    },
+    "zones_compare": {
+     "type": "object",
+     "required": [
+      "zones"
+     ],
+     "properties": {
+      "label": {
+       "type": "string"
+      },
+      "note": {
+       "type": "string"
+      },
+      "zones": {
+       "type": "array",
+       "items": {
+        "type": "array",
+        "items": {
+         "type": "integer"
+        },
+        "minItems": 2,
+        "maxItems": 2
+       },
+       "minItems": 5,
+       "maxItems": 5
+      }
+     }
+    }
+   }
+  },
+  "threshold_pace_s_per_km": {
+   "type": "number",
+   "minimum": 150,
+   "maximum": 600
+  },
+  "easy_share": {
+   "type": "number",
+   "minimum": 0,
+   "maximum": 1
+  },
+  "ref_paces": {
+   "type": "array",
+   "items": {
+    "type": "string",
+    "pattern": "^\\d{1,2}:\\d{2}$"
+   }
+  },
+  "rep_trace_from": {
+   "type": "string",
+   "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+  },
+  "run_names": {
+   "type": "object",
+   "propertyNames": {
+    "enum": [
+     "race",
+     "long",
+     "easy",
+     "intervals",
+     "tempo"
+    ]
+   },
+   "additionalProperties": {
+    "type": "string"
+   }
+  },
+  "shoes": {
+   "type": "object",
+   "properties": {
+    "limit_km": {
+     "type": "number"
+    },
+    "warn_km": {
+     "type": "number"
+    }
+   }
+  },
+  "body_weight_kg": {
+   "type": "number"
+  },
+  "short_night_h": {
+   "type": "number"
+  },
+  "sports": {
+   "type": "object",
+   "properties": {
+    "strava": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     }
+    },
+    "coros": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     }
+    },
+    "by_name": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "minItems": 3,
+      "maxItems": 3
+     }
+    },
+    "custom_codes": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "custom_by_name": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "minItems": 2,
+      "maxItems": 2
+     }
+    },
+    "load": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "object",
+      "required": [
+       "name"
+      ],
+      "properties": {
+       "name": {
+        "type": "string"
+       },
+       "play_hr": {
+        "type": "integer"
+       },
+       "play_min_s": {
+        "type": "integer"
+       }
+      }
+     }
+    },
+    "day_logs": {
+     "type": "object",
+     "required": [
+      "source",
+      "sports"
+     ],
+     "properties": {
+      "source": {
+       "type": "string"
+      },
+      "sports": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "calendar": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     }
+    },
+    "notes": {
+     "type": "string"
+    }
+   }
+  },
+  "data_sources": {
+   "type": "string"
+  },
+  "links": {
+   "type": "array",
+   "items": {
+    "type": "array",
+    "items": {
+     "type": "string"
+    },
+    "minItems": 3,
+    "maxItems": 3
+   }
+  },
+  "plugins": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "refresh": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   },
+   "description": "the athlete's extra scripts run by refresh.py, relative to the project folder"
+  },
+  "athlete_file": {
+   "type": "string"
+  }
+ }
+}

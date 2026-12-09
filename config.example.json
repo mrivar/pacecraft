@@ -1,0 +1,25 @@
+{
+  "athlete_file": "ATHLETE.md",
+  "units": "metric",
+  "timezone": "Europe/Berlin",
+  "modules": {"recovery": "coros", "strength": "hevy"},
+  "hr": {
+    "rest": 55,
+    "max": 190,
+    "lt1": 150,
+    "lthr": 172,
+    "zones": [[0, 150], [151, 157], [158, 165], [166, 171], [172, 999]],
+    "note": "How these were estimated (shown under the zone table)."
+  },
+  "threshold_pace_s_per_km": 300,
+  "easy_share": 0.80,
+  "season_start_month": 9,
+  "shoes": {"limit_km": 700, "warn_km": 600},
+  "body_weight_kg": 70,
+  "sports": {
+    "load": {"1003": {"name": "football", "play_hr": 150, "play_min_s": 60}},
+    "calendar": {"climbing": "Cl"}
+  },
+  "data_sources": "Strava export + Strava MCP + COROS MCP + Hevy API",
+  "plugins": []
+}

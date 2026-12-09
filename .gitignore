@@ -1,0 +1,17 @@
+# Your own project lives in the repo root unless you set SPORTS_ROOT: keep it out of git
+/config.json
+/ATHLETE.md
+/data/
+/plugins/
+/archive/
+/*.html
+/assets/
+# the demo's generated files (demo/make_demo.py rebuilds them)
+/demo/data/
+/demo/export/
+/demo/cache/
+/demo/*.html
+/demo/assets/
+__pycache__/
+.env
+.claude/settings.local.json

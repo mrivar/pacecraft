@@ -1,0 +1,62 @@
+"""The athlete's settings: ../config.json (see config.example.json for every key).
+
+Everything personal that the metrics and pages depend on (heart-rate zones, thresholds, timezone, how runs are named)
+is read from there, so the engine itself holds no athlete-specific numbers. Values are exposed as module constants.
+"""
+
+import json
+import os
+import re
+import sys
+from datetime import date
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+# The project folder: config.json, data/ and the generated pages. The engine (this folder) can live elsewhere: SPORTS_ROOT.
+ROOT = Path(os.environ.get("SPORTS_ROOT") or Path(__file__).resolve().parent.parent).resolve()
+_PATH = Path(os.environ.get("SPORTS_CONFIG") or ROOT / "config.json")  # SPORTS_CONFIG: another config (tests, demo)
+if not _PATH.exists():
+    sys.exit(f"{_PATH} is missing: copy config.example.json to config.json and fill it in")
+CFG = json.loads(_PATH.read_text())
+
+UNITS = CFG.get("units", "metric")  # metric | imperial: only how numbers are shown; data and this config stay metric
+IMPERIAL = UNITS == "imperial"
+KM_PER_UNIT = 1.609344 if IMPERIAL else 1  # km in one displayed distance unit
+DIST_U, PACE_U = ("mi", "/mi") if IMPERIAL else ("km", "/km")
+FT_PER_M = 3.28084 if IMPERIAL else 1  # displayed elevation unit per metre
+ELEV_U = "ft" if IMPERIAL else "m"
+LB_PER_KG = 2.20462 if IMPERIAL else 1  # displayed weight unit per kg (Hevy logs kg)
+WEIGHT_U = "lb" if IMPERIAL else "kg"
+LOCAL_TZ = ZoneInfo(CFG["timezone"])
+DAY_STARTS_H = CFG.get("day_starts_h", 4)  # sessions started before this hour count as the previous day
+SEASON_START = CFG.get("season_start_month", 9)  # running seasons run from this month to the one before it
+CAL_FROM = date.fromisoformat(CFG["calendar_from"]) if CFG.get("calendar_from") else None
+
+_hr = CFG["hr"]
+HR_REST, HR_MAX = _hr["rest"], _hr["max"]
+LT1, LTHR = _hr["lt1"], _hr["lthr"]
+ZONES = [tuple(z) for z in _hr["zones"]]
+_cmp = _hr.get("zones_compare") or {}
+ZONES_COMPARE = [tuple(z) for z in _cmp.get("zones", [])]
+ZONES_COMPARE_LABEL = _cmp.get("label", "")
+ZONES_COMPARE_NOTE = _cmp.get("note", "a second set kept for comparison")
+ZONES_NOTE = _hr.get("note", "")  # how the zones were estimated (HTML, shown under the Zone definitions table)
+
+THRESHOLD_SPEED = 1000 / CFG["threshold_pace_s_per_km"]  # m/s
+EASY_SHARE = CFG.get("easy_share", 0.80)  # share of HR time at or below LT1 for an easy run to count as easy
+REF_PACES = CFG.get("ref_paces", ["7:00", "6:30", "6:00", "5:30", "5:00", "4:30", "4:00"])
+REP_TRACE_FROM = CFG.get("rep_trace_from", "2000-01-01")
+
+# How the athlete names runs: a run's type comes from its name first (then heart rate decides easy vs steady)
+_NAME_DEFAULTS = {"race": r"\brace\b|^\s*\d+(?:[.,]\d+)?K\s", "long": r"\blong\b", "easy": r"easy|recovery|z2|shakeout|strides",
+                  "intervals": r"repeat|interval|sprint|fartlek|\d+\s?x\s?\d+|hills", "tempo": r"tempo|threshold|progressive"}
+RUN_NAME_RULES = {k: re.compile(CFG.get("run_names", {}).get(k, v), re.I) for k, v in _NAME_DEFAULTS.items()}
+
+SHOE_LIMIT_KM = CFG.get("shoes", {}).get("limit_km", 700)
+SHOE_WARN_KM = CFG.get("shoes", {}).get("warn_km", 600)
+BODYWEIGHT_KG = CFG.get("body_weight_kg")
+SHORT_NIGHT_H = CFG.get("short_night_h", 6)
+MODULES = CFG.get("modules", {})  # optional parts and their source: {"strength": "hevy", "recovery": "coros"}; missing = off
+SPORTS = CFG.get("sports", {})  # other sports: how watch recordings map to sports, which count as load, day logs, calendar
+DAY_LOG_SOURCE = SPORTS.get("day_logs", {}).get("source", "a log")  # the app the day logs come from, as the pages name it
+CALENDAR_SPORTS = SPORTS.get("calendar", {})  # other sports shown on the overview calendar: {sport: abbreviation}

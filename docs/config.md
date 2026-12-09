@@ -1,0 +1,45 @@
+# config.json
+
+The athlete's settings, in the project folder. Read by `build/config.py` into constants; the engine holds no athlete
+numbers. Schema: [`schemas/config.json`](../schemas/config.json). **Every value is metric** (km, seconds per km,
+metres, kg) whatever `units` says: units only change how numbers are shown.
+
+Only `timezone`, `hr` and `threshold_pace_s_per_km` are required. With nothing else the pages build from runs alone.
+
+| Key | What | Default |
+|---|---|---|
+| `athlete_file` | the athlete's notes the agent reads first (context, constraints, decisions) | `ATHLETE.md` |
+| `units` | `metric` or `imperial`: how distances, paces, elevation and weights are shown (text, tables, chart ticks). Trail measures (effort-km/h, m/km, climb VAM) stay metric | `metric` |
+| `timezone` | IANA name, e.g. `Europe/Berlin`: local dates and times | required |
+| `day_starts_h` | a gym or other-sports session started before this hour counts as the previous day (as sleep is dated by the wake-up day); runs keep Strava's date | 4 |
+| `season_start_month` | running seasons run from this month to the one before it (`2025/26`); every per-year analysis can be grouped by season or calendar year | 9 |
+| `calendar_from` | first month of the overview calendar (ISO date) | two seasons back |
+| `modules` | optional parts and their source: `{"strength": "hevy", "recovery": "coros"}`. A module left out is off: its page isn't built nor in the header, and metrics.py skips it | none |
+| `hr.rest`, `hr.max` | HR reserve for the TRIMP load | required |
+| `hr.lt1`, `hr.lthr` | aerobic threshold (LT1: easy = at or below it) and lactate-threshold HR: they split the load buckets | required |
+| `hr.zones` | five zones as `[low, high]` bpm pairs | required |
+| `hr.zones_compare` | optional second set kept for comparison: `{label, note, zones}` | none |
+| `hr.note` | how the zones were estimated (HTML, under the Zone definitions table) | none |
+| `threshold_pace_s_per_km` | threshold pace: the anaerobic pace rule | required |
+| `easy_share` | share of a run's HR time at or below LT1 for it to count as easy | 0.80 |
+| `ref_paces` | the paces of the "HR at fixed paces" chart, `"m:ss"` per km | 7:00 … 4:00 |
+| `rep_trace_from` | quality runs and races from this date keep a `rep_trace` (for the weekly score) | everything |
+| `run_names` | regular expressions (case-insensitive) for `race`, `long`, `easy`, `intervals`, `tempo` in run names; see [metrics.md](metrics.md) → Run type | English defaults |
+| `shoes.limit_km`, `shoes.warn_km` | replace a running shoe around here; amber from `warn_km` | 700, 600 |
+| `body_weight_kg` | bodyweight lifts (pull-ups) count this plus any added weight | none |
+| `short_night_h` | a night under this many hours makes the morning's readiness at least amber | 6 |
+| `sports.strava` | Strava export activity type → sport (`"Weight Training": "strength"`) | common types |
+| `sports.coros` | COROS sport code (as a string key) → sport | none |
+| `sports.by_name` | `[[sport, regex, sport]]`: a sport refined by the activity's name (a Workout named boxing → boxing) | none |
+| `sports.custom_codes`, `sports.custom_by_name` | COROS custom modes say nothing about the sport: `[[regex, sport]]` on the mode's name decides | none |
+| `sports.load` | `{COROS code: {name, play_hr, play_min_s}}`: HR sports counted in the load balance next to runs (e.g. football). With `play_hr`, minutes played are read from HR (see [metrics.md](metrics.md)) | none |
+| `sports.day_logs` | `{source, sports}`: sports whose session days come from an app (snapshots `<sport>_<date>.json`), e.g. a habit tracker | none |
+| `sports.calendar` | `{sport: abbreviation}`: other sports shown on the overview calendar | none |
+| `data_sources` | the footer line naming where the data comes from | none |
+| `links` | `[[href, title, description]]`: the athlete's own extra pages on the overview's Pages cards | none |
+| `refresh` | the athlete's extra scripts run by `build/refresh.py` before extract (paths relative to the project folder) | none |
+| `plugins` | personal plugins (paths relative to the project folder); see [plugins.md](plugins.md) | none |
+
+Environment: `STRAVA_EXPORT_DIR` (the unzipped Strava bulk export), `SPORTS_CACHE_DIR` (stream and FIT cache, outside
+the project), `HEVY_API_KEY` (strength module), `SPORTS_ROOT` (run the engine on another project folder),
+`SPORTS_CONFIG` (another config file, e.g. for tests). Never hardcode paths: if one is missing, ask the user.

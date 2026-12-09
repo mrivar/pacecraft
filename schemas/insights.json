@@ -1,0 +1,47 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Insights",
+ "description": "data/insights.json: commentary boxes shown at a page's slots.",
+ "type": "object",
+ "required": [
+  "entries"
+ ],
+ "properties": {
+  "entries": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "page",
+     "slot",
+     "title",
+     "html"
+    ],
+    "properties": {
+     "page": {
+      "type": "string",
+      "pattern": "\\.html$"
+     },
+     "slot": {
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "note",
+       "tip",
+       "warn",
+       "abs",
+       "crit"
+      ]
+     },
+     "title": {
+      "type": "string"
+     },
+     "html": {
+      "type": "string"
+     }
+    }
+   }
+  }
+ }
+}

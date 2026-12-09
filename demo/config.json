@@ -1,0 +1,14 @@
+{
+  "athlete_file": "ATHLETE.md",
+  "units": "metric",
+  "timezone": "Europe/London",
+  "modules": {"recovery": "coros"},
+  "hr": {
+    "rest": 52, "max": 190, "lt1": 150, "lthr": 172,
+    "zones": [[0, 150], [151, 157], [158, 165], [166, 171], [172, 999]],
+    "note": "Demo values: LT1 ≈ 87% of LTHR."
+  },
+  "threshold_pace_s_per_km": 300,
+  "ref_paces": ["7:00", "6:30", "6:00", "5:30", "5:00", "4:30"],
+  "data_sources": "synthetic demo data"
+}

@@ -1,0 +1,106 @@
+# Agent instructions: running analysis pages and coaching
+
+This project turns an athlete's own data (Strava runs, optionally watch physiology and gym logs) into self-contained
+HTML pages, and keeps a training plan that an AI agent reviews and adjusts with the athlete. It works with any agent
+that can read files, run Python and call MCP servers.
+
+**Read the athlete file first** (`ATHLETE.md` in the project folder, or the name in `config.json → athlete_file`). It holds their context: goals, constraints, injuries,
+decisions and the reasons for them, their accounts and habits. Where it differs from these generic instructions, it
+wins. Then use the docs below as needed.
+
+| Doc | What |
+|---|---|
+| [docs/pages.md](docs/pages.md) | what each page shows |
+| [docs/metrics.md](docs/metrics.md) | how every number is computed (run types, pace at 150 bpm, drift, load buckets, weekly score, race rating…) |
+| [docs/config.md](docs/config.md) | `config.json`: the athlete's settings, modules, environment variables |
+| [docs/data.md](docs/data.md) | every data file and snapshot, who writes it, its format |
+| [docs/sources.md](docs/sources.md) | Strava, COROS, Hevy and their quirks |
+| [docs/plugins.md](docs/plugins.md) | personal content: insights, slots, plugins |
+| [docs/coaching.md](docs/coaching.md) | the coaching method the review skills follow |
+
+## Principles
+
+- **The agent pulls data and decides; scripts do everything else.** Only MCP servers need an agent: it writes their
+  results as snapshot JSON files (formats in `schemas/`), then runs `build/refresh.py`.
+- **Nothing about the athlete lives in the engine** (`build/`): settings in `config.json`, everything else in `data/`
+  and personal plugins.
+- **Stdlib Python 3.12, no packages; pages without external dependencies** (no CDN, no JS libraries).
+- Generated files (`*.html`, `assets/`, `data/runs.json`, `activities.json`, `strength.json`, `load.json`,
+  `health.json`, `v150_*.json`) are never edited by hand.
+- Ask before anything that writes to the athlete's accounts (watch calendar, Hevy routines): propose, discuss, then
+  send once they say yes.
+
+## Layout
+
+```
+AGENTS.md            this file          ATHLETE.md  the athlete's context (config.json → athlete_file)
+config.json          the athlete's settings (docs/config.md)
+data/                inputs and generated data (docs/data.md); data/snapshots/ = raw pulls
+plugins/             the athlete's personal plugins (docs/plugins.md)
+schemas/             JSON Schemas of every file an agent or the athlete writes
+docs/                the docs above
+skills/              procedures for refresh, run review, strength review (any agent)
+build/
+  refresh.py         after the MCP pulls: validate → Hevy → extra scripts → extract → metrics → build
+  validate.py        inputs against schemas/
+  check_same.py      regression check: outputs vs a saved folder or a git commit
+  extract.py         Strava export + watch FIT files → per-run streams in $SPORTS_CACHE_DIR
+  metrics.py         streams + snapshots → data/runs.json, activities.json, strength.json
+  build.py           data/ → the pages (runs the modules in build/pages/), data/load.json, health.json
+  pages/             common (data, helpers, slots, plugins), weeks, one module per page
+  config.py          config.json → constants          template.py  header, CSS, chart library
+  hevy.py            Hevy API → cache                  fit_lite.py  stdlib FIT decoder
+  strava_export.py   activity files of the Strava archive (activities.zip or the unzipped activities/ folder)
+  fit_set_sport.py   change a FIT file's sport        scan_personal.py  personal-data check before publishing
+  v150_compare.py, climb_fit.py   test benches for model choices (docs/metrics.md)
+```
+
+`SPORTS_ROOT=<project folder>` runs the engine on a project folder kept elsewhere.
+
+## Refresh ("update the pages")
+
+1. **New runs:** Strava `list_activities(range_start = 30 days back, include_tags=true)`, keep `sport_type == "Run"` →
+   `data/snapshots/strava_runs_<today>.json`. 30 days, not just since the last snapshot: renamed or re-tagged runs are
+   re-sent. Names verbatim. Shoes changed → `get_gear` → `strava_gear_<today>.json`.
+2. **Their FIT files** (recovery module, COROS): `querySportRecords` → match by start time → one
+   `queryActivityFitFileDownloadUrls(labelId, sportType)` per run → `curl` into `$SPORTS_CACHE_DIR/fit/<strava_id>.fit`
+   (50 a day).
+3. **Training effect + load sports:** `getActivityDetail` per new run and load-sport session →
+   `coros_te_<today>.json`; load-sport FIT → `fit_other/`.
+4. **Gym HR + other sports:** `querySportRecords` for strength and other sports → `coros_other_<today>.json`; strength
+   FIT → `fit_strength/`, climbing FIT → `fit_climb/`; Strava `search_activities` for their names and ids →
+   `strava_other_<today>.json`.
+5. **Health:** daily health, resting HR, HRV (7-day chunks, assessment only), training load (last 30 days only: pull
+   at least monthly), fitness overview → `coros_<today>.json`. Missing values omitted, never 0.
+6. `cd build && python3 refresh.py`. A snapshot that fails its schema stops it before anything is built.
+7. New races (`races.json` entries with `confirmed: false`): ask the athlete.
+8. **Look at the pages:** render each in headless Chrome (light, dark, ~390 px wide) and look at the screenshots: most
+   defects are visual (axis ticks, label collisions, empty charts).
+
+The detailed checklist is `skills/sports-refresh/SKILL.md`; the athlete file may add steps.
+
+## Changing the engine
+
+Before a change, `python3 build/check_same.py --save <folder>`; after it, rebuild and
+`python3 build/check_same.py --against <folder>`: every difference must be one you meant. Then look at the pages.
+Also build with the athlete's plugins off (`SPORTS_CONFIG`) and in imperial units when the change touches text or
+numbers.
+
+## Conventions
+
+- **Texts on the pages:** generic explanations live in the page modules; anything about the athlete goes in data or
+  a plugin (docs/plugins.md). Any sentence quoting data is computed, not typed.
+- **Chart tooltips for single activities:** title = the activity's name, line under it = date · distance · pace
+  (`run_sub()` / `when_txt()`), then the value with its label. Races show date · finish time, gym sessions date ·
+  minutes. Daily and weekly series keep the date as title.
+- **Charts** follow the dataviz rules: one axis per chart, thin marks, a validated palette, legends and direct
+  labels, tooltips, light and dark.
+- **Week notes** (`plan.json → weeks[].note`, shown under the week): only what the week's grid can't show:
+  conditions and fallbacks, cues that don't fit the session text, and decisions with a short reason. When the reason
+  comes from a review, set `note_review` to that review's date. Leave out what the grid already says. Labels like
+  peak / taper / recovery go in `label`; race-day pacing in `races.json → goals[].plan`. Plain sentences that read on
+  their own.
+- **Late-night sessions** (gym, other sports) started before `day_starts_h` count as the previous day, like sleep and
+  HRV, dated by the wake-up day.
+- **Sources** on every page for formulas and thresholds from outside, checked before they're added.
+- Don't commit or push unless asked.

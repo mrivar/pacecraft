@@ -1,0 +1,67 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "COROS other sports snapshot",
+ "description": "data/snapshots/coros_other_<date>.json: strength and other-sport records with average HR (querySportRecords).",
+ "type": "object",
+ "required": [
+  "source",
+  "fetched",
+  "activities"
+ ],
+ "properties": {
+  "source": {
+   "type": "string"
+  },
+  "fetched": {
+   "type": "string",
+   "pattern": "^\\d{4}-\\d{2}-\\d{2}",
+   "description": "date of the pull (a time may follow)"
+  },
+  "notes": {
+   "type": "string"
+  },
+  "activities": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "label_id",
+     "sport",
+     "start_ts"
+    ],
+    "properties": {
+     "label_id": {
+      "type": "string"
+     },
+     "sport": {
+      "type": "integer"
+     },
+     "start_ts": {
+      "type": "integer"
+     },
+     "end_ts": {
+      "type": "integer"
+     },
+     "avg_hr": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "sets": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "name": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    }
+   }
+  }
+ }
+}

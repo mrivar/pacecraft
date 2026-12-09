@@ -1,0 +1,42 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Run type overrides",
+ "description": "data/run_types.json: hand overrides of a run's type, by Strava id.",
+ "type": "object",
+ "required": [
+  "runs"
+ ],
+ "properties": {
+  "runs": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "required": [
+     "type"
+    ],
+    "properties": {
+     "type": {
+      "enum": [
+       "easy",
+       "steady",
+       "long",
+       "tempo",
+       "intervals",
+       "race"
+      ]
+     },
+     "date": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+     },
+     "name": {
+      "type": "string"
+     },
+     "note": {
+      "type": "string"
+     }
+    }
+   }
+  }
+ }
+}

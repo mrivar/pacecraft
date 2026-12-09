@@ -1,0 +1,162 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "COROS daily health snapshot",
+ "description": "data/snapshots/coros_<date>.json: daily HRV (assessment only), resting HR, sleep, stress, steps, training load, and the fitness overview. Missing values are omitted, never 0.",
+ "type": "object",
+ "required": [
+  "source",
+  "fetched",
+  "days"
+ ],
+ "properties": {
+  "source": {
+   "type": "string"
+  },
+  "fetched": {
+   "type": "string",
+   "pattern": "^\\d{4}-\\d{2}-\\d{2}",
+   "description": "date of the pull (a time may follow)"
+  },
+  "notes": {
+   "type": "string"
+  },
+  "days": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "date"
+    ],
+    "properties": {
+     "date": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "description": "wake-up day"
+     },
+     "hrv": {
+      "type": [
+       "integer",
+       "number"
+      ]
+     },
+     "hrv_lo": {
+      "type": [
+       "integer",
+       "number"
+      ]
+     },
+     "hrv_hi": {
+      "type": [
+       "integer",
+       "number"
+      ]
+     },
+     "hrv_base": {
+      "type": [
+       "integer",
+       "number"
+      ]
+     },
+     "rhr": {
+      "type": [
+       "integer",
+       "number"
+      ]
+     },
+     "steps": {
+      "type": [
+       "integer",
+       "number"
+      ]
+     },
+     "stress": {
+      "type": [
+       "integer",
+       "number"
+      ]
+     },
+     "sleep_min": {
+      "type": [
+       "integer",
+       "number"
+      ]
+     },
+     "deep_min": {
+      "type": [
+       "integer",
+       "number"
+      ]
+     },
+     "light_min": {
+      "type": [
+       "integer",
+       "number"
+      ]
+     },
+     "rem_min": {
+      "type": [
+       "integer",
+       "number"
+      ]
+     },
+     "awake_min": {
+      "type": [
+       "integer",
+       "number"
+      ]
+     },
+     "sleep_hr": {
+      "type": [
+       "integer",
+       "number"
+      ]
+     },
+     "sleep_score": {
+      "type": [
+       "integer",
+       "number"
+      ]
+     },
+     "load_short": {
+      "type": [
+       "integer",
+       "number"
+      ]
+     },
+     "load_long": {
+      "type": [
+       "integer",
+       "number"
+      ]
+     }
+    }
+   }
+  },
+  "fitness": {
+   "type": "object",
+   "properties": {
+    "vo2max": {
+     "type": "number"
+    },
+    "running_level": {
+     "type": "number"
+    },
+    "threshold_pace": {
+     "type": "string"
+    },
+    "pred_5k": {
+     "type": "string"
+    },
+    "pred_10k": {
+     "type": "string"
+    },
+    "pred_hm": {
+     "type": "string"
+    },
+    "pred_m": {
+     "type": "string"
+    }
+   }
+  }
+ }
+}

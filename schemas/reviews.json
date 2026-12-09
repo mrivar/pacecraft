@@ -1,0 +1,206 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Training reviews",
+ "description": "data/reviews.json: one entry per run review, newest first.",
+ "type": "object",
+ "required": [
+  "entries"
+ ],
+ "properties": {
+  "entries": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "date",
+     "mode",
+     "weeks",
+     "verdict",
+     "volume"
+    ],
+    "properties": {
+     "date": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+     },
+     "mode": {
+      "type": "string",
+      "pattern": "^(weekly|block|race|marathon decision)( \\+ (weekly|block|race|marathon decision))*$"
+     },
+     "weeks": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+      }
+     },
+     "verdict": {
+      "type": "string"
+     },
+     "volume": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "week",
+        "planned_km",
+        "actual_km",
+        "planned_runs",
+        "actual_runs"
+       ],
+       "properties": {
+        "week": {
+         "type": "string",
+         "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "planned_km": {
+         "type": "number"
+        },
+        "actual_km": {
+         "type": "number"
+        },
+        "planned_runs": {
+         "type": "integer"
+        },
+        "actual_runs": {
+         "type": "integer"
+        }
+       }
+      }
+     },
+     "load_balance": {
+      "type": "object",
+      "required": [
+       "low",
+       "high",
+       "anaerobic",
+       "status"
+      ],
+      "properties": {
+       "low": {
+        "type": "number"
+       },
+       "high": {
+        "type": "number"
+       },
+       "anaerobic": {
+        "type": "number"
+       },
+       "low_sample": {
+        "type": "boolean"
+       },
+       "status": {
+        "type": "object",
+        "additionalProperties": {
+         "enum": [
+          "ok",
+          "short",
+          "over"
+         ]
+        }
+       }
+      }
+     },
+     "readiness": {
+      "type": "string"
+     },
+     "wins": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "t",
+        "d"
+       ],
+       "properties": {
+        "t": {
+         "type": "string"
+        },
+        "d": {
+         "type": "string"
+        },
+        "more": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "flags": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "t",
+        "d"
+       ],
+       "properties": {
+        "t": {
+         "type": "string"
+        },
+        "d": {
+         "type": "string"
+        },
+        "more": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "notes": {
+      "type": "object",
+      "properties": {
+       "other": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "changes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "coros": {
+      "type": "string"
+     },
+     "watch_next": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "follow_up": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "item",
+        "status",
+        "outcome"
+       ],
+       "properties": {
+        "item": {
+         "type": "string"
+        },
+        "status": {
+         "enum": [
+          "done",
+          "partly",
+          "not",
+          "n/a"
+         ]
+        },
+        "outcome": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

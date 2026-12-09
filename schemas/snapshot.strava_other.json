@@ -1,0 +1,51 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Strava other activities snapshot",
+ "description": "data/snapshots/strava_other_<date>.json: names and Strava ids of non-run activities (climbing, swim, gym…), put on the watch records starting within 3 min.",
+ "type": "object",
+ "required": [
+  "source",
+  "fetched",
+  "activities"
+ ],
+ "properties": {
+  "source": {
+   "type": "string"
+  },
+  "fetched": {
+   "type": "string",
+   "pattern": "^\\d{4}-\\d{2}-\\d{2}",
+   "description": "date of the pull (a time may follow)"
+  },
+  "notes": {
+   "type": "string"
+  },
+  "activities": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "sport_type",
+     "start_local"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "sport_type": {
+      "type": "string"
+     },
+     "start_local": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2})?"
+     }
+    }
+   }
+  }
+ }
+}

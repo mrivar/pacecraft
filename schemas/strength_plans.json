@@ -1,0 +1,106 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Strength plans",
+ "description": "data/strength_plans.json: every version of the strength plan, oldest first; a change is a new full entry.",
+ "type": "object",
+ "required": [
+  "plans"
+ ],
+ "properties": {
+  "order": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "plans": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "date",
+     "summary",
+     "routines"
+    ],
+    "properties": {
+     "date": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+     },
+     "summary": {
+      "type": "string"
+     },
+     "priorities": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "week": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "rules": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "changes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "routines": {
+      "type": "array",
+      "items": {
+       "type": "array",
+       "prefixItems": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "string"
+        },
+        {
+         "type": "array",
+         "items": {
+          "type": "array",
+          "items": {
+           "anyOf": [
+            {
+             "type": "string"
+            },
+            {
+             "type": "object",
+             "required": [
+              "html"
+             ],
+             "properties": {
+              "html": {
+               "type": "string"
+              }
+             }
+            }
+           ]
+          },
+          "minItems": 3,
+          "maxItems": 3
+         }
+        }
+       ],
+       "minItems": 3,
+       "maxItems": 3
+      }
+     },
+     "why": {
+      "type": "array"
+     }
+    }
+   }
+  }
+ }
+}

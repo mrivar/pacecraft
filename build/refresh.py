@@ -1,0 +1,62 @@
+"""Everything after the agent's MCP pulls, in one command:
+
+    python3 refresh.py                   # validate → Hevy → extra steps → extract → metrics → build
+    python3 refresh.py --against REF     # then compare the outputs with a reference (check_same.py)
+
+Only the Strava and COROS MCPs need an agent: it writes their snapshots into data/snapshots/ (formats in ../schemas/),
+then runs this. Steps:
+1. validate.py: every input file against its schema; stops here if one is broken.
+2. hevy.py, when config.json → modules.strength is "hevy" and HEVY_API_KEY is set (plain HTTP). If the pull fails,
+   the last cached one is used.
+3. config.json → refresh: the athlete's own extra scripts (e.g. a habit tracker's API), paths relative to the project
+   folder; a failure is reported and the refresh goes on.
+4. extract.py, metrics.py, build.py.
+Works on SPORTS_ROOT (or this engine's project folder).
+"""
+
+import argparse
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+from config import CFG, MODULES, ROOT  # noqa: E402
+
+HERE = Path(__file__).resolve().parent
+
+
+def run(label, cmd, must=True):
+    print(f"── {label}", flush=True)
+    # the steps run from build/: relative folders in the environment are made absolute against where refresh.py was started
+    env = {**os.environ, "SPORTS_ROOT": str(ROOT), "PYTHONDONTWRITEBYTECODE": "1",
+           **{k: str(Path(os.environ[k]).resolve()) for k in ("STRAVA_EXPORT_DIR", "SPORTS_CACHE_DIR") if os.environ.get(k)}}
+    r = subprocess.run([sys.executable, *cmd], cwd=HERE, env=env)
+    if r.returncode and must:
+        sys.exit(f"{label} failed (exit {r.returncode}); stopping")
+    if r.returncode:
+        print(f"   {label} failed (exit {r.returncode}); going on with the last data")
+    return r.returncode == 0
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--against", metavar="COMMIT_OR_FOLDER", help="after building, compare the outputs with this reference")
+    args = ap.parse_args()
+    run("validate", ["validate.py"])
+    if MODULES.get("strength") == "hevy":
+        if os.environ.get("HEVY_API_KEY"):
+            run("hevy", ["hevy.py"], must=False)
+        else:
+            print("── hevy: HEVY_API_KEY not set, using the last cached pull")
+    for script in CFG.get("refresh", []):
+        run(script, [str(ROOT / script)], must=False)
+    run("extract", ["extract.py"])
+    run("metrics", ["metrics.py"])
+    run("build", ["build.py"])
+    if args.against:
+        run("check", ["check_same.py", "--against", args.against], must=False)
+
+
+if __name__ == "__main__":
+    main()
