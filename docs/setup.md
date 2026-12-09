@@ -39,8 +39,9 @@ For each connection the agent checks it works (a cheap MCP call, the key, the fo
 
 With the archive in place the agent runs `build/extract.py` and estimates, showing the evidence: max HR (sustained
 30 s peaks in hard efforts), LTHR (last 20 min of a hard 10K, or ~95% of a half's average), LT1 (~85–87% of LTHR, the
-least certain), zones anchored on LTHR, threshold pace (watch, or 10K pace + ~5 s/km). The athlete confirms or
-corrects. → `config.json → hr`, `threshold_pace_s_per_km`; the evidence → `config.json → hr.note` and `ATHLETE.md`.
+least certain), zones anchored on LTHR, threshold pace (watch, or 10K pace + ~5 s/km), and the reference HR for the
+"pace at N bpm" fitness trend (LT1 − 5, rounded down to 5; a fixed choice, kept for good). The athlete confirms or
+corrects. → `config.json → hr` (with `hr.ref`), `threshold_pace_s_per_km`; the evidence → `config.json → hr.note` and `ATHLETE.md`.
 
 ## 5. Goals
 

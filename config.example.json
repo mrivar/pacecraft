@@ -8,6 +8,7 @@
     "max": 190,
     "lt1": 150,
     "lthr": 172,
+    "ref": 145,
     "zones": [[0, 150], [151, 157], [158, 165], [166, 171], [172, 999]],
     "note": "How these were estimated (shown under the zone table)."
   },

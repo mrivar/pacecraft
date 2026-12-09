@@ -9,8 +9,9 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 from html import escape
 
-from config import ATHLETE_FILE, CFG, DRIFT_FROM, MODULES, RECENT_FROM, ROOT, TRIMP_A, TRIMP_B, DIST_U, EASY_SHARE, ELEV_U, FT_PER_M, IMPERIAL, KM_PER_UNIT, LB_PER_KG, LT1, LTHR, PACE_U, SEASON_START, SHOE_LIMIT_KM, SHOE_WARN_KM, WEIGHT_U, ZONES, ZONES_COMPARE
+from config import ATHLETE_FILE, CFG, REF_HR, DRIFT_FROM, MODULES, RECENT_FROM, ROOT, TRIMP_A, TRIMP_B, DIST_U, EASY_SHARE, ELEV_U, FT_PER_M, IMPERIAL, KM_PER_UNIT, LB_PER_KG, LT1, LTHR, PACE_U, SEASON_START, SHOE_LIMIT_KM, SHOE_WARN_KM, WEIGHT_U, ZONES, ZONES_COMPARE
 import template
+from metrics import PLAY_HR
 
 
 DATA = ROOT / "data"
@@ -83,7 +84,7 @@ PHASES = _Phases({k: (v["name"], v["desc"]) for k, v in PLAN["phases"].items()} 
 # leg day A per phase: (heavy sets, reps, RIR = reps in reserve); a light A is 2 sets of the same reps at the last heavy weights, 3+ RIR
 LEG_RX = {k: (v["sets"], v["reps"], v["rir"]) for k, v in PLAN.get("leg_rx", {}).items()}
 LEG_ROUTINES = PLAN.get("leg_routines", [])  # same shape as the routines in strength_plans.json, plus intro / after (HTML)
-# pace at 150 bpm to aim for (plan.json → aims.v150 {pace_s, warn_s, by}): good at or under pace_s, amber to warn_s
+# pace at the reference HR to aim for (plan.json → aims.v150 {pace_s, warn_s, by}): good at or under pace_s, amber to warn_s
 _aim = PLAN.get("aims", {}).get("v150") or {}
 V150_AIM, V150_WARN, V150_BY = _aim.get("pace_s"), _aim.get("warn_s", (_aim.get("pace_s") or 0) + 20), _aim.get("by", "")
 CHECKPOINTS = PLAN.get("checkpoints", [])  # [{date, name}]: dated decisions shown with the race countdowns
@@ -351,10 +352,10 @@ PAGE_SOURCES = {
         [(f"Bucket rules (HR ≤ {LT1}, {LT1}–{LTHR}, the pace rule for anaerobic)", f"own thresholds from your races and runs (Zones in {ATHLETE_FILE})"),
          ("Max HR, LTHR and LT1 (≈ 85% of LTHR)", "estimated from your own races; LT1 is the least certain"),
          *([("Scaling TRIMP to COROS units", "median COROS / TRIMP ratio over your own activities")] if MODULES.get("recovery") == "coros" else []),
-         *([("Minutes played in football", "own method: HR ≥ 150 bpm on a 30 s median")] if FOOTBALL else [])]),
+         *([("Minutes played in football", f"own method: HR ≥ {PLAY_HR} bpm on a 30 s median")] if FOOTBALL else [])]),
     "fitness.html": (
         [("Drift (aerobic decoupling) under 5% = aerobic endurance is sound", ["friel_drift"])],
-        [("Pace at 150 bpm", "own method: steady segments moved onto 150 bpm along your between-run HR/speed slope"),
+        [(f"Pace at {REF_HR} bpm", f"own method: steady segments moved onto {REF_HR} bpm along your between-run HR/speed slope"),
          ("Heart rate at fixed paces", "own method, same slope; ±4.5% pace windows"),
          ("Recovery between reps", "own rule of thumb: HR drop 60 s after each rep while jogging; a 6+ bpm smaller drop on the last rep with a similar jog = fading")]),
     "races.html": (
@@ -362,7 +363,7 @@ PAGE_SOURCES = {
         [("Your own exponent", "fitted to your best efforts"),
          ("Typical marathon build-ups (50–70 km a week, several 28–32 km runs)", "common coaching practice, not a single study"),
          ("Effort-km (1 km per 100 m of climbing)", "a common trail rule of thumb; a personal factor could not be fitted yet"),
-         ("Effort-km/h at HR 170", "own method: shifted along your between-run HR/speed slope, as pace at 150 bpm"),
+         ("Effort-km/h at HR 170", f"own method: shifted along your between-run HR/speed slope, as pace at {REF_HR} bpm"),
          ("Race rating and the controlled-race time estimate", "own method; weights and thresholds set by hand (2026-11-15), explained under All races")]),
     "recovery.html": (
         [("Resting HR as a daily monitoring tool, read against your own normal", ["buchheit"]),
@@ -495,7 +496,7 @@ V150_TYPES = ("easy", "steady", "long")  # intervals/tempo only get steady pairs
 
 
 def v150_points():
-    """(ms, sec/km, run) of pace at 150 bpm on easy, steady and long runs, from config.json → recent_from."""
+    """(ms, sec/km, run) of pace at the reference HR on easy, steady and long runs, from config.json → recent_from."""
     return [(ms(r["start_local"]), 1000 / r["v150"], r) for r in RUNS if r.get("v150") and r["type"] in V150_TYPES and 2.0 < r["v150"] < 5
             and r["start_local"] >= RECENT]
 
@@ -506,7 +507,7 @@ def when_txt(d) -> str:
 
 
 def run_sub(r) -> str:
-    """Line under a run's name in chart tooltips: date · km · pace (the pace-at-150 style, used by every per-run chart)."""
+    """Line under a run's name in chart tooltips: date · km · pace (the pace-at-reference-HR style, used by every per-run chart)."""
     km = (r.get("distance") or 0) / 1000
     parts = [when_txt(r["start_local"])]
     if km:
@@ -517,15 +518,15 @@ def run_sub(r) -> str:
 
 
 def v150_point(x, y, r):
-    """Chart point for pace at 150 bpm; the tooltip shows the run name with its date, distance and pace underneath."""
-    pt = {"x": x, "y": round(y), "title": r["name"], "sub": run_sub(r), "label": "pace at 150 bpm"}
+    """Chart point for pace at the reference HR; the tooltip shows the run name with its date, distance and pace underneath."""
+    pt = {"x": x, "y": round(y), "title": r["name"], "sub": run_sub(r), "label": f"pace at {REF_HR} bpm"}
     if r.get("v150_rough"):
-        pt["label"] = "pace at 150 bpm, rough"
-        pt["extra"] = [{"value": f'{r.get("v150_min", "?")} min', "label": "steady near 150 bpm (10+ is reliable)"}]
+        pt["label"] = f"pace at {REF_HR} bpm, rough"
+        pt["extra"] = [{"value": f'{r.get("v150_min", "?")} min', "label": f"steady near {REF_HR} bpm (10+ is reliable)"}]
     return pt
 
 
-# "now" for pace at 150 bpm (the overview line, tiles and reviews): median of the last 60 days' easy/long runs, at least
+# "now" for pace at the reference HR (the overview line, tiles and reviews): median of the last 60 days' easy/long runs, at least
 # V150_MIN; with only V150_ROUGH it is still shown, marked ≈ (one run's value is ±30 s/km, so a median of 3 is ±20 s)
 V150_DAYS, V150_MIN, V150_ROUGH = 60, 4, 3
 
@@ -546,13 +547,13 @@ def v150_rough(monday):
 
 
 def v150_txt(monday, y):
-    """A week's pace at 150 bpm, with ≈ and a tooltip when it is rough."""
+    """A week's pace at the reference HR, with ≈ and a tooltip when it is rough."""
     return (f'<span class="rough" title="Rough: under {V150_MIN} easy runs in the {V150_DAYS} days">≈ {pace(y)}</span>'
             if v150_rough(monday) else pace(y))
 
 
 def v150_weekly():
-    """{Monday: sec/km} pace at 150 bpm as the overview showed it at the end of each week (v150_at on its Sunday; rebuilt on
+    """{Monday: sec/km} pace at the reference HR as the overview showed it at the end of each week (v150_at on its Sunday; rebuilt on
     2026-10-28 when the method changed to easy/long runs only). Kept in data/v150_weekly.json; a week is frozen once the data reaches the Monday after it, so later re-estimates
     of single runs don't rewrite what it was. Weeks not in the file yet are filled from the current runs."""
     f = DATA / "v150_weekly.json"

@@ -4,7 +4,7 @@
   "timezone": "Europe/London",
   "modules": {"recovery": "coros"},
   "hr": {
-    "rest": 52, "max": 190, "lt1": 150, "lthr": 172,
+    "rest": 52, "max": 190, "lt1": 150, "lthr": 172, "ref": 150,
     "zones": [[0, 150], [151, 157], [158, 165], [166, 171], [172, 999]],
     "note": "Demo values: LT1 ≈ 87% of LTHR."
   },

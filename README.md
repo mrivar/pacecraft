@@ -16,7 +16,7 @@ Your data stays on your machine.
 | **Plan** | What's next? The plan week by week, how each block went, paces and zones, the rules it follows |
 | **Reviews** | What did the coach say? Every weekly review (score, easy-run discipline, load mix, what changed and why) and your observations (pain, illness, tests) |
 | **Load** | Am I training the right way? A 28-day low aerobic / high aerobic / anaerobic balance against the phase's target, time per heart-rate zone |
-| **Fitness** | Am I getting fitter? Pace at 150 bpm over time, heart rate at fixed paces, drift on long runs, recovery between reps |
+| **Fitness** | Am I getting fitter? Pace at a fixed easy heart rate (yours, e.g. 150 bpm) over time, heart rate at fixed paces, drift on long runs, recovery between reps |
 | **Races** | What can I run? Goal races with race-day plans, pace vs distance, PRs, build-ups, trail races |
 | **History** | What have I done? Volume by week, season and year, breaks, shoes |
 | **Recovery** *(optional)* | Am I absorbing it? HRV, resting HR and sleep against your own baseline (COROS watch) |
@@ -29,7 +29,7 @@ Your data stays on your machine.
 </tr>
 <tr>
 <td><img src="docs/img/load.png" alt="Load page: the 28-day load mix against the phase's target and a verdict"></td>
-<td><img src="docs/img/fitness.png" alt="Fitness page: pace at 150 bpm over a year, getting faster"></td>
+<td><img src="docs/img/fitness.png" alt="Fitness page: pace at a fixed heart rate over a year, getting faster"></td>
 </tr>
 <tr>
 <td><img src="docs/img/races.png" alt="Races page: next race with a pacing plan, bests, and race pace by distance"></td>

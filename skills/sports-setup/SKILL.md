@@ -33,7 +33,11 @@ the athlete knows, else rough placeholders such as max 190, LTHR 170, LT1 148, t
 - **LTHR:** the average of the last 20 min of a hard 10K, or ~95% of a hard half marathon's average; **LT1** ≈ 85–87%
   of LTHR (the least certain value: say so); resting HR from the watch (COROS `queryRestingHeartRate`) or ask;
 - **zones** anchored on LTHR (Friel's running zones) with Z1 ending at LT1;
-- **threshold pace:** from the watch (COROS fitness overview) or a recent 10K pace + ~5 s/km.
+- **threshold pace:** from the watch (COROS fitness overview) or a recent 10K pace + ~5 s/km;
+- **reference HR** for the aerobic-fitness trend (`hr.ref`, "pace at N bpm"): propose LT1 − 5 rounded down to a
+  multiple of 5 and explain it in one line: a fixed, easy heart rate whose pace is followed over months; the exact
+  number is a choice, not a research value; it must stay fixed (docs/metrics.md → `v150`). Check the athlete's easy
+  runs have steady minutes within ±15 bpm of it; if most of their easy running sits well below, go lower.
 Show the numbers with the evidence and let the user correct them. Then rewrite `config.json` (validate it:
 `python3 build/validate.py config.json`), with `modules` for what they use and `sports` for other sports (see
 `config.example.json`).

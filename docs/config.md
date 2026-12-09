@@ -14,12 +14,13 @@ Only `timezone`, `hr` and `threshold_pace_s_per_km` are required. With nothing e
 | `timezone` | IANA name, e.g. `Europe/Berlin`: local dates and times | required |
 | `day_starts_h` | a gym or other-sports session started before this hour counts as the previous day (as sleep is dated by the wake-up day); runs keep Strava's date | 4 |
 | `season_start_month` | running seasons run from this month to the one before it (`2025/26`); every per-year analysis can be grouped by season or calendar year | 9 |
-| `recent_from` | where the "recent" views start (ISO date): pace at 150 bpm, the long windows on Load, monthly mixes, trail efforts, breaks and long runs on History. Set it when older heart-rate or GPS data is too noisy to read (an old watch, a chest strap bought later) | the first run's month |
+| `recent_from` | where the "recent" views start (ISO date): pace at the reference HR, the long windows on Load, monthly mixes, trail efforts, breaks and long runs on History. Set it when older heart-rate or GPS data is too noisy to read (an old watch, a chest strap bought later) | the first run's month |
 | `drift_from` | first day of the drift chart on Fitness (ISO date) | `recent_from` |
 | `calendar_from` | first month of the overview calendar (ISO date) | two seasons back |
 | `modules` | optional parts and their source: `{"strength": "hevy", "recovery": "coros"}`. A module left out is off: its page isn't built nor in the header, and metrics.py skips it | none |
 | `hr.rest`, `hr.max` | HR reserve for the TRIMP load | required |
 | `hr.lt1`, `hr.lthr` | aerobic threshold (LT1: easy = at or below it) and lactate-threshold HR: they split the load buckets | required |
+| `hr.ref` | the reference HR of "pace at N bpm", the aerobic-fitness trend (docs/metrics.md). Pick it once: changing it later re-computes every run, but frozen weekly values (`data/v150_weekly.json`) and a pace aim in `plan.json → aims.v150` stay at the old one | LT1 − 5, rounded down to a multiple of 5 |
 | `hr.zones` | five zones as `[low, high]` bpm pairs | required |
 | `hr.zones_compare` | optional second set kept for comparison: `{label, note, zones}` | none |
 | `hr.note` | how the zones were estimated (HTML, under the Zone definitions table) | none |

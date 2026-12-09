@@ -26,20 +26,26 @@ file, not here.
 - **`hr_at_pace`:** median HR of steady pairs within ±4.5% of each reference pace (`config.json → ref_paces`;
   ≥ 8 pairs = 2 min), each pair's HR moved onto the reference pace along the pooled between-run slope (as `v150`).
   ±4.5% tiles 30 s pace steps, so no pace falls between windows. On HR-capped easy runs every slow pace reads near the
-  cap: there, pace at 150 bpm is the more useful number.
-- **`v150` / pace at 150 bpm:** median speed of steady pairs with HR 135–165, shifted to 150 bpm along the
-  **between-run** HR/speed slope (≈ 28–30 bpm per m/s, demeaned per year; `runs.json → hr_speed_slope`). The
+  cap: there, pace at the reference HR is the more useful number.
+- **`v150` / pace at the reference HR** ("pace at 150 bpm" when `hr.ref` is 150; the field keeps the name `v150`
+  whatever the value): how fast you run at a fixed, easy heart rate. Faster at the same HR = a better aerobic engine.
+  It is a common way to follow aerobic fitness (the idea behind heart-rate tests such as Maffetone's MAF test, or the
+  "efficiency factor" of speed per beat); the reference HR itself is a personal choice, not a research value:
+  `config.json → hr.ref`, by default LT1 − 5 rounded down to a multiple of 5, so that easy runs give many steady
+  minutes near it. Any value inside your easy range works; what matters is keeping it fixed, so the trend compares
+  like with like. **How:** median speed of steady pairs with HR within ±15 bpm of the reference (`REF_BAND`), each
+  shifted onto it along the **between-run** HR/speed slope (≈ 28–30 bpm per m/s, demeaned per year; `runs.json → hr_speed_slope`). The
   within-run slope is flattened by noise, so it isn't used. Plotted from `config.json → recent_from` (set it when
   older phone / optical HR is noisy). **Which runs:** easy, steady and long only (`V150_TYPES` in build/pages/common.py): in interval and tempo
   sessions the steady points are jogs right after hard reps, where HR is still high, so they read too slow. Under
-  10 min of steady running near 150 bpm a run's value is marked rough (≈, `v150_rough`).
+  10 min of steady running near the reference HR a run's value is marked rough (≈, `v150_rough`).
   **"Now"** (`v150_at()`): the plain median of the last 60 days' runs, at least 4 (`V150_MIN`); with only 3
   (`V150_ROUGH`) it is still shown, marked ≈. One run's value scatters ~±30 s/km, so week-to-week changes of a few
   seconds are noise. `data/v150_weekly.json` freezes the value at the end of each week once the data reaches the next
-  Monday (delete an entry to recompute it): that is "pace at 150 bpm now" everywhere (overview, Fitness, reviews).
+  Monday (delete an entry to recompute it): that is "pace at the reference HR now" everywhere (overview, Fitness, reviews).
   The overview line uses the same definition with one point per run (`v150_trailing()`); the Fitness line is a
   centred 4-month rolling median (history without lag).
-- **Pace at 150 bpm models:** `python3 build/v150_compare.py [--since DATE]` scores every model in its `MODELS` on
+- **Pace at the reference HR, models:** `python3 build/v150_compare.py [--since DATE]` scores every model in its `MODELS` on
   the history: forecast error (each run vs the model's value the day before), weekly jump, distance to the hindsight
   line, and coverage. Switch models only when one beats the current one on forecast error without lagging or covering
   less. Per-point values for the pooled model are in `data/v150_pairs.json` (written by metrics.py).

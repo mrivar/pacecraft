@@ -7,6 +7,7 @@ from datetime import date, timedelta
 from html import escape
 
 from config import CALENDAR_SPORTS, CAL_FROM, CFG, EASY_SHARE, LT1, MODULES, SEASON_START, SHORT_NIGHT_H
+from config import REF_HR
 from .common import CHECKPOINTS, RECENT, RECENT_TXT, DATA, DAYS, DAY_NAMES, DIST_U, FOOTBALL, HEALTH, OTHER, OTHER_SPORTS, PACE_U, PHASES, PLAN, RACES_DOC, REVIEWS, RUNS, RUNS_PLUS, STRENGTH, UPDATED, V150_AIM, V150_BY, box, card, day, dist_txt, fdate, ms, pace, page, period_of, period_start, rolling_median, v150_cls, v150_hlines, v150_now, v150_point, v150_points, v150_trailing, v150_weekly, weekly_km, win_panes, win_toggle
 from .load import BUCKETS, LB_PANES, mix_bars, mix_cls, mix_txt
 from .races import race_plan_box
@@ -295,11 +296,11 @@ def overview():
     if t:
         cls = "good" if e / t >= .8 else "warn" if e / t >= .6 else "bad"
         tl.append(("Easy runs really easy", cls, f"{e} of {t}", f"easy and long runs with ≥ {EASY_SHARE:.0%} of the time ≤ {LT1}, last 28 days"))
-    # pace at 150 bpm: median of the last 60 days, from the weekly history (as on Fitness and Reviews)
+    # pace at the reference HR: median of the last 60 days, from the weekly history (as on Fitness and Reviews)
     v = [(x, y) for x, y, _ in v150_points()]
     hist = v150_weekly()
     if (now := v150_now(hist)) is not None:
-        tl.append(("Pace at 150 bpm", v150_cls(now), f"{pace(now)}{PACE_U}", f"last 60 days · last run {pace(v[-1][1])}" + (f" · {V150_BY} aim ≈ {pace(V150_AIM)}" if V150_AIM else "")))
+        tl.append((f"Pace at {REF_HR} bpm", v150_cls(now), f"{pace(now)}{PACE_U}", f"last 60 days · last run {pace(v[-1][1])}" + (f" · {V150_BY} aim ≈ {pace(V150_AIM)}" if V150_AIM else "")))
     # load balance
     l28 = lb["last_28d"]
     tg = lb["targets"]
@@ -360,7 +361,7 @@ def overview():
                   + ("<p><b>What to watch</b></p>" + ul(r["watch_next"]) if r.get("watch_next") else "")
                   + f'<p><a href="reviews.html#r-{r["date"]}">Full review</a> · <a href="reviews.html">all reviews</a></p>')
 
-    # trends: weekly km (last 12 weeks, plan where it exists) and pace at 150 bpm (this season)
+    # trends: weekly km (last 12 weeks, plan where it exists) and pace at the reference HR (this season)
     wk = weekly_km()
     mons = [monday - timedelta(weeks=i) for i in range(11, -1, -1)]
     km_act = [{"x": ms(m.isoformat()), "y": round(wk[m][0], 1) if m in wk else 0, "title": "Week of " + m.strftime("%-d %b"), "label": "ran"} for m in mons]
@@ -383,7 +384,7 @@ def overview():
              ("reviews.html", "Reviews", "Every training review: what happened, what changed and whether it worked."),
              ("load.html", "Load", "Load balance vs the phase target, weekly and monthly load, time per HR zone."),
              *([("recovery.html", "Recovery", "HRV, resting HR, sleep, readiness vs how runs went, observations.")] if "recovery" in MODULES else []),
-             ("fitness.html", "Fitness", "Pace at 150 bpm, HR at fixed paces, drift on long runs."),
+             ("fitness.html", "Fitness", f"Pace at {REF_HR} bpm, HR at fixed paces, drift on long runs."),
              ("races.html", "Races", "Next races and race plans, endurance curve, results, PRs, build-ups."),
              ("history.html", "History", "Volume by week, season and month, breaks and shoes."),
              *[tuple(x) for x in CFG.get("links", [])]]  # config.json → links: [href, title, description] of the athlete's own pages
@@ -400,7 +401,7 @@ def overview():
 {mix}
 <div class="grid two">
 {card("c-km", f"Weekly {DIST_U}, last 12 weeks", "Line = what you ran" + (f"; dots = the plan (from {date.fromisoformat(PLAN['weeks'][0]['start']).strftime('%-d %b')})" if PLAN["weeks"] else "") + ".")}
-{card("c-v150", "Pace at 150 bpm", "Each dot is an easy or long run; the line is the median of the previous 60 days, updated at each run" + (f" (<b>now {pace(v_roll[-1]['y'])}</b>)" if v_roll else "") + ". Faint: the rolling median from <a href=\"fitness.html\">Fitness</a>. Faster is up.")}
+{card("c-v150", f"Pace at {REF_HR} bpm", "Each dot is an easy or long run; the line is the median of the previous 60 days, updated at each run" + (f" (<b>now {pace(v_roll[-1]['y'])}</b>)" if v_roll else "") + ". Faint: the rolling median from <a href=\"fitness.html\">Fitness</a>. Faster is up.")}
 </div>
 <h2>Pages</h2>
 {links}

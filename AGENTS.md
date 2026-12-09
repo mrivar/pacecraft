@@ -11,7 +11,7 @@ wins. Then use the docs below as needed.
 | Doc | What |
 |---|---|
 | [docs/pages.md](docs/pages.md) | what each page shows |
-| [docs/metrics.md](docs/metrics.md) | how every number is computed (run types, pace at 150 bpm, drift, load buckets, weekly score, race rating…) |
+| [docs/metrics.md](docs/metrics.md) | how every number is computed (run types, pace at the reference HR, drift, load buckets, weekly score, race rating…) |
 | [docs/config.md](docs/config.md) | `config.json`: the athlete's settings, modules, environment variables |
 | [docs/data.md](docs/data.md) | every data file and snapshot, who writes it, its format |
 | [docs/sources.md](docs/sources.md) | Strava, COROS, Hevy and their quirks |

@@ -4,6 +4,7 @@ from datetime import date, timedelta
 from html import escape
 
 
+from metrics import PLAY_HR
 from .common import DAYS, LEG_RX, OTHER, PLAN, RACES_DOC, RUNS, STRENGTH, day, dist_txt
 
 
@@ -41,7 +42,7 @@ def day_done(dd, planned, today):
     out = "".join(f'<span class="done"><i>{dist_txt((r.get("distance") or 0) / 1000, ".1f")}</i> · <i>{r.get("hr_med") or "–"} bpm</i></span>' for r in done)
     for a in football:
         played = f" · {a['played'] / 60:.0f}' played" if a.get("played") else ""
-        tip = (f' title="Estimated from HR: time with HR ≥ 150 bpm, out of {a["duration"] / 60:.0f}\' recorded"'
+        tip = (f' title="Estimated from HR: time with HR ≥ {PLAY_HR} bpm, out of {a["duration"] / 60:.0f}\' recorded"'
                if a.get("played") else "")
         out += f'<span class="done"{tip}>Football{played}</span>'
     out += "".join(f'<span class="done" title="{escape(x["title"])}">Legs · {x["leg_sets"]} sets</span>' for x in STRENGTH if x["leg"] and x["date"] == dd.isoformat())

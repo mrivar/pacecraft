@@ -39,7 +39,7 @@ Quote numbers; name sessions by date and routine.
 5. **Rests and set times** (watch FIT files, strength.html → Effort and heart rate): median rest per movement (heavy
    compound sets want 2–3', accessories under 90 s is fine); list the sets *probably missing in Hevy*.
 6. **Fit with running** (injury-proofing first): leg work within 48 h before a long run or quality session (shouldn't
-   happen); the run after a leg day (HR residual, pace at 150 bpm) and HRV the next morning; other sports in the window
+   happen); the run after a leg day (HR residual, pace at the reference HR) and HRV the next morning; other sports in the window
    as extra load (`strength.json → other_sports`); any pain score the athlete tracks.
 
 ## 3. Decide

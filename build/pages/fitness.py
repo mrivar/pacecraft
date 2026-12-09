@@ -1,4 +1,4 @@
-"""fitness.html: pace at 150 bpm, heart rate at fixed paces, drift, recovery between reps."""
+"""fitness.html: pace at the reference HR, heart rate at fixed paces, drift, recovery between reps."""
 
 import statistics as st
 from collections import defaultdict
@@ -7,6 +7,7 @@ from html import escape
 
 from config import LT1, RECENT_FROM, SEASON_START
 from metrics import HRR_S, REP_HRR_SKIP
+from config import REF_HR
 from .common import DRIFT, HEALTH, PACE_U, PERIODS, RUNS, RUNS_DOC, SERIES, UPDATED, V150_AIM, V150_BY, box, breaks, by_period, card, day, details, dist_txt, dur, fdate, ms, pace, page, period_keys, period_of, period_start, RECENT_D, RECENT_TXT, rolling_median, run_sub, since_txt, slot, table, tiles, v150_hlines, v150_now, v150_point, v150_points, v150_weekly
 
 
@@ -140,7 +141,7 @@ def fitness():
     end = date.fromisoformat(UPDATED)
     fit = HEALTH["fitness"] or {}
 
-    # pace at 150 bpm
+    # pace at the reference HR
     v150 = v150_points()
     v150_pts = [v150_point(x, y, r) for x, y, r in v150]
     roll = [{"x": x, "y": y} for x, y in rolling_median([(x, y) for x, y, _ in v150], days=120, min_n=4)]
@@ -151,7 +152,7 @@ def fitness():
         return st.median(vals) if len(vals) >= 3 else None
     pnow = period_median((end - timedelta(days=365)).isoformat(), "2100")
 
-    # HR at fixed paces and pace at 150 bpm, by season or year
+    # HR at fixed paces and pace at the reference HR, by season or year
     CURVE_SOLID_RUNS = 4  # cells with 2-3 runs are drawn hollow: at 4:00 they were race surges and 1 km reps (Dec 2026)
     ref = RUNS_DOC["ref_paces"]
     psec = {p: int(p.split(":")[0]) * 60 + int(p.split(":")[1]) for p in ref}
@@ -177,7 +178,7 @@ def fitness():
         k, p, h7, word = aero_best[mode]
         if not k:
             return ""
-        return f"{k} was your best aerobic {word}: pace at 150 bpm ≈ {pace(p)}{PACE_U}" + (f" and 7:00/km cost about {h7:.0f} bpm" if h7 else "") + "."
+        return f"{k} was your best aerobic {word}: pace at {REF_HR} bpm ≈ {pace(p)}{PACE_U}" + (f" and 7:00/km cost about {h7:.0f} bpm" if h7 else "") + "."
 
     # decoupling of steady runs ≥ 55 min
     dec_runs = [r for r in RUNS if r.get("decoupling") is not None and not r.get("decoupling_rough") and (r.get("moving_time") or 0) >= 55 * 60
@@ -193,19 +194,19 @@ def fitness():
 <p class="lede">Is the engine getting better? Pace at a fixed heart rate, heart rate at fixed paces, and how much long runs drift.
 These move slowly, so read the trend over weeks, not single runs. Race times, PRs{" and COROS's predictions" if fit else ""} are on <a href="races.html">Races</a>.</p>
 {tiles([
-    ("Pace at 150 bpm", f"{pace(roll_now)}{PACE_U}" if roll_now else "–", "median of the last 60 days' easy runs" + (f" · aim ≈ {pace(V150_AIM)} by {V150_BY}" if V150_AIM else "")),
-    ("Last 12 months", f"{pace(pnow)}{PACE_U}" if pnow else "–", "median pace at 150 bpm"),
+    (f"Pace at {REF_HR} bpm", f"{pace(roll_now)}{PACE_U}" if roll_now else "–", "median of the last 60 days' easy runs" + (f" · aim ≈ {pace(V150_AIM)} by {V150_BY}" if V150_AIM else "")),
+    ("Last 12 months", f"{pace(pnow)}{PACE_U}" if pnow else "–", f"median pace at {REF_HR} bpm"),
     ("Best aerobic " + by_period(lambda m: m, "span"), by_period(lambda m: f"{pace(aero_best[m][1])}{PACE_U}" if aero_best[m][0] else "–", "span"),
-     by_period(lambda m: f"{aero_best[m][0]} · pace at 150 bpm", "span")),
+     by_period(lambda m: f"{aero_best[m][0]} · pace at {REF_HR} bpm", "span")),
     ("Drift, last long run", f"{last_dec['decoupling']:.1f}%" if last_dec else "–",
      f"{last_dec['start_local'][:10]} · under 5% = aerobic" if last_dec else "no steady run of 55'+ yet"),
     *([("COROS VO₂max", str(fit.get("vo2max", "–")), f"threshold pace {fit.get('threshold_pace', '–')}/km")] if fit else []),
 ])}
 
-<h2>Pace at 150 bpm</h2>
-<p class="sub">Pace you run at 150 bpm, estimated from steady segments of every easy or long run (flat, constant pace, after an 8-min warm-up), adjusted along your HR/speed slope of {RUNS_DOC['hr_speed_slope']:.0f} bpm per m/s.
+<h2>Pace at {REF_HR} bpm</h2>
+<p class="sub">Pace you run at {REF_HR} bpm, estimated from steady segments of every easy or long run (flat, constant pace, after an 8-min warm-up), adjusted along your HR/speed slope of {RUNS_DOC['hr_speed_slope']:.0f} bpm per m/s.
 Faster pace at the same HR = better aerobic fitness.{slot("fitness.html", "v150-sub", ctx)}</p>
-{card("c-v150", "Pace at 150 bpm over time", f"Since {RECENT_TXT}" + (" (earlier years have too few steady segments)" if RECENT_FROM else "") + ". Each dot is one easy or long run (intervals and tempo runs read too slow: their steady minutes are jogs after hard reps); the line is a 4-month rolling median, centred on each date" + (f" (last 60 days: <b>{pace(roll_now)}</b>)" if roll_now else "") + ". Shaded = breaks of 5+ weeks without running. Faster is up.")}
+{card("c-v150", f"Pace at {REF_HR} bpm over time", f"Since {RECENT_TXT}" + (" (earlier years have too few steady segments)" if RECENT_FROM else "") + ". Each dot is one easy or long run (intervals and tempo runs read too slow: their steady minutes are jogs after hard reps); the line is a 4-month rolling median, centred on each date" + (f" (last 60 days: <b>{pace(roll_now)}</b>)" if roll_now else "") + ". Shaded = breaks of 5+ weeks without running. Faster is up.")}
 {box("note", "Reading it", f'''<p>{by_period(best_txt, "span")} Over the last 12 months it's ≈ {pace(pnow)}{PACE_U}.</p>{slot("fitness.html", "v150-reading", ctx)}''')}
 
 <h2>Heart rate at fixed paces</h2>
@@ -219,7 +220,7 @@ Faster pace at the same HR = better aerobic fitness.{slot("fitness.html", "v150-
 {rep_hrr_section()}
 """
     script = r"""
-lineChart($('#c-v150'),{height:300,x:{type:'time'},y:{fmt:'pace',invert:true,title:'min/km at 150 bpm'},bands:DATA.gaps,hlines:$AIM,
+lineChart($('#c-v150'),{height:300,x:{type:'time'},y:{fmt:'pace',invert:true,title:'min/km at $REF bpm'},bands:DATA.gaps,hlines:$AIM,
   series:[{name:'Run',color:'var(--s1)',points:DATA.v150,line:false,dots:true,r:3.5,dotOpacity:.55},
           {name:'Rolling median',color:'var(--s2)',points:DATA.roll,gap:120*86400000,noTip:true}]});
 onPeriod(p=>fresh($('#c-curves'),h=>lineChart(h,{height:280,x:{fmt:'pace',ticks:[420,390,360,330,300,270,240],min:425,max:235},y:{fmt:'bpm',title:'bpm'},
@@ -227,5 +228,5 @@ onPeriod(p=>fresh($('#c-curves'),h=>lineChart(h,{height:280,x:{fmt:'pace',ticks:
 lineChart($('#c-dec'),{height:240,x:{type:'time'},y:{fmt:'pct1',title:'drift'},series:[{name:'Steady run',color:'var(--s1)',points:DATA.dec,line:false,dots:true}],
   hlines:[{y:5,text:'5% guideline'},{y:0,text:''}]});
 if($('#c-hrr'))lineChart($('#c-hrr'),{height:240,x:{type:'time'},y:{title:'bpm drop in 60 s'},series:DATA.hrr});
-""".replace("$AIM", v150_hlines()).replace("$LT1", str(LT1))
-    return page("fitness.html", "Aerobic fitness", "Pace at 150 bpm, heart rate at fixed paces and drift on long runs over time.", body, data, script, UPDATED, periods=True)
+""".replace("$REF", str(REF_HR)).replace("$AIM", v150_hlines()).replace("$LT1", str(LT1))
+    return page("fitness.html", "Aerobic fitness", f"Pace at {REF_HR} bpm, heart rate at fixed paces and drift on long runs over time.", body, data, script, UPDATED, periods=True)

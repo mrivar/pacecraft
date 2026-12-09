@@ -47,8 +47,8 @@ observation only for an event that stands out.
 
 ## 5. Block review
 
-Everything in the weekly check-in, plus over the phase (see `docs/coaching.md` → Review modes): trends (pace at 150
-bpm, HR at fixed paces, drift, zone shares, km achieved vs planned); `python3 build/v150_compare.py` and the switch
+Everything in the weekly check-in, plus over the phase (see `docs/coaching.md` → Review modes): trends (pace at the reference
+HR, HR at fixed paces, drift, zone shares, km achieved vs planned); `python3 build/v150_compare.py` and the switch
 rule in `docs/metrics.md`; the next phase's `load_targets`; paces (`plan.json → paces`) if fitness moved; zones
 (`config.json → hr`) after a race or an LT1 drift test, then rerun `metrics.py` and `build.py`; the next block's
 steps, deloads and taper. Push its first 2–4 weeks to the watch. Record outcomes the athlete should remember in the

@@ -7,6 +7,7 @@ from datetime import date, timedelta
 from html import escape
 
 from config import EASY_SHARE, LT1
+from config import REF_HR
 from .common import RUNS_PLUS, DAYS, DAY_NAMES, DIST_U, FOOTBALL, HEALTH, LB_PER_KG, LEG_ROUTINES, LEG_RX, OTHER, PHASES, PLAN, RACES_DOC, REVIEWS, RUNS, SERIES, STRENGTH, UPDATED, box, card, day, dist_txt, fdate, ms, page, score_badge, slot, table, v150_txt, v150_weekly, weekly_km, wt_txt
 from .load import load_events, mix_bars
 from .strength import routine_html
@@ -125,7 +126,7 @@ def block_went(key, label, rng, ws, this_monday, end):
     mix = mix_bars(PLAN["load_targets"][key], [100 * x / sum(split) for x in split]) if sum(split) else ""
     hist = v150_weekly()
     v = [(w["start"], hist[w["start"]]) for w in done_w if hist.get(w["start"])]
-    v150 = (f' · pace at 150 bpm {v150_txt(v[0][0], v[0][1])} → {v150_txt(v[-1][0], v[-1][1])}' if len(v) > 1 else "")
+    v150 = (f' · pace at {REF_HR} bpm {v150_txt(v[0][0], v[0][1])} → {v150_txt(v[-1][0], v[-1][1])}' if len(v) > 1 else "")
     revs = [r for r in REVIEWS if any(x in r["weeks"] for x in (w["start"] for w in ws))]
     scores = [review_score(r["weeks"], date.fromisoformat(r["date"])) for r in revs]
     scores = [s["score"] if isinstance(s, dict) else s for s in scores]
@@ -277,7 +278,7 @@ def plan_page():
 {phase_html}
 <h2>How the blocks went</h2>
 <p class="sub">Each block so far against its plan: {DIST_U} and runs, quality sessions, easy runs that stayed easy (≥ {round(EASY_SHARE * 100)}% of the time ≤ {LT1}),
-the block's load mix against its targets ({RUNS_PLUS}), pace at 150 bpm from the first to the last week, and the reviews that covered it.</p>
+the block's load mix against its targets ({RUNS_PLUS}), pace at {REF_HR} bpm from the first to the last week, and the reviews that covered it.</p>
 {went_html}
 </section>
 <section data-tab="how" hidden>

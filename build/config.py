@@ -50,6 +50,10 @@ CAL_FROM = date.fromisoformat(CFG["calendar_from"]) if CFG.get("calendar_from") 
 _hr = CFG["hr"]
 HR_REST, HR_MAX = _hr["rest"], _hr["max"]
 LT1, LTHR = _hr["lt1"], _hr["lthr"]
+# "Pace at REF_HR bpm": the aerobic-fitness trend, from steady running within REF_BAND of it. A round number a little
+# under LT1 (default: LT1 − 5, rounded down to 5), so easy runs give plenty of steady minutes near it. Pick it once.
+REF_HR = _hr.get("ref") or 5 * ((LT1 - 5) // 5)
+REF_BAND = 15
 ZONES = [tuple(z) for z in _hr["zones"]]
 _cmp = _hr.get("zones_compare") or {}
 ZONES_COMPARE = [tuple(z) for z in _cmp.get("zones", [])]

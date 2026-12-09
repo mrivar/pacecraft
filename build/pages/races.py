@@ -8,6 +8,7 @@ from datetime import date, timedelta
 from html import escape
 
 
+from config import REF_HR
 from .common import RECENT, CLIMB_GRADE, CLIMB_SEG, DAYS, DIST_U, D_KM, ELEV_U, HEALTH, PACE_U, PERIODS, PLAN, RACES_DOC, RUNS, RUNS_DOC, UPDATED, best_efforts, box, by_period, card, day, dist_txt, dur, elev_txt, km_in_window, ms, pace, page, parse_time, parts_txt, period_keys, period_of, race_distance, rich, score_badge, slot, table, tiles, when_txt
 
 
@@ -234,7 +235,7 @@ Week-by-week training is on <a href="plan.html">Plan</a>.</p>
 <h2>Trail races</h2>
 <p class="sub">Trail times can't be compared directly: courses differ in climbing and terrain. "Effort-km per hour" (distance + 1 km per {TRAIL_CLIMB_M} m of climbing)
 makes them roughly comparable, and <b>at HR {TRAIL_REF_HR}</b> it also takes out how hard each one was run: the same shift along your HR/speed slope
-({SLOPE:.0f} bpm per m/s) that pace at 150 bpm uses. That last column is the one to follow for progress. Hilly training runs (≥ {HILL_M_PER_KM} m/km, {dist_txt(HILL_MIN_KM, "g")} or more, no interval sessions) add points between races;
+({SLOPE:.0f} bpm per m/s) that pace at {REF_HR} bpm uses. That last column is the one to follow for progress. Hilly training runs (≥ {HILL_M_PER_KM} m/km, {dist_txt(HILL_MIN_KM, "g")} or more, no interval sessions) add points between races;
 they are shorter and further from {TRAIL_REF_HR} bpm, so they read higher and noisier. <b>Climb VAM</b> is metres gained per hour on the climbs only ({CLIMB_SEG} m stretches rising ≥ {CLIMB_GRADE:.0%}, hover for the metres and minutes): how fast you go up, apart from the flats and descents.
 It also rises with steepness (on steep ground you gain more height per minute even walking), so read it next to m/km. Strava's grade-adjusted pace (GAP) is shown where Strava's export has it.</p>
 <div class="card" id="trail-charts"><h3>Trail progress</h3>

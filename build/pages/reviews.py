@@ -8,6 +8,7 @@ from datetime import date, timedelta
 from html import escape
 
 from config import EASY_SHARE, LT1, LTHR
+from config import REF_HR
 from .common import CLIMB_GRADE, CLIMB_SEG, DATA, DAYS, DIST_U, FOOTBALL, OBS, OBS_BODY_TAGS, OTHER, PHASES, PLAN, REVIEWS, RUNS, UPDATED, V150_AIM, V150_BY, V150_DAYS, V150_MIN, V150_ROUGH, V150_TYPES, V150_WARN, box, day, dist_txt, fdate, pace, page, parts_txt, points, rich, score_badge, score_cls, table, v150_cls, v150_delta, v150_review, v150_txt, v150_weekly, weekly_km
 from .load import BUCKETS, BUCKET_I, BUCKET_NAME, lb_bullet, mix_cell, phase_on
 from .fitness import rep_hrr_cell
@@ -30,12 +31,12 @@ def easy_runs(start: date, end: date):
 
 
 def run_v150_cell(x):
-    """A run's own pace at 150 bpm for the runs table; ≈ and a tooltip when it rests on little steady running near 150 bpm."""
+    """A run's own pace at the reference HR for the runs table; ≈ and a tooltip when it rests on little steady running near it."""
     v = x.get("v150") if x["type"] in V150_TYPES and 2.0 < (x.get("v150") or 0) < 5 else None
     if not v:
         return "–"
     if x.get("v150_rough"):
-        return (f'<span class="rough" title="Rough: only {x.get("v150_min", "?")} min of steady running near 150 bpm '
+        return (f'<span class="rough" title="Rough: only {x.get("v150_min", "?")} min of steady running near {REF_HR} bpm '
                 f'(10+ is reliable), so this can be noise">≈ {pace(1000 / v)}</span>')
     return pace(1000 / v)
 
@@ -78,9 +79,9 @@ def review_runs(r):
             rows.append([d, escape(x["name"]), dist_txt(km, ".1f", False), pc, run_v150_cell(x), hr or "–",
                          f'{100 * x["easy_share"]:.0f}%' if x.get("easy_share") is not None else "–", drift_cell(x), verdict])
     # the full explanation of these columns is written once on the page (READING_LEGEND); headers link to it
-    return hint_th(table(["Date", "Activity", DIST_U, "Pace", "Pace @150", "Median HR", f"≤ {LT1}", "Drift", ""], rows, num_cols=(2, 3, 4, 5, 6, 7)), {
+    return hint_th(table(["Date", "Activity", DIST_U, "Pace", f"Pace @{REF_HR}", "Median HR", f"≤ {LT1}", "Drift", ""], rows, num_cols=(2, 3, 4, 5, 6, 7)), {
         f"≤ {LT1}": ("runs-legend", f"share of running time at or below LT1 ({LT1} bpm), strides left out"),
-        "Pace @150": ("runs-legend", "this run's own pace at 150 bpm (easy, steady and long runs only); ≈ = rough, under 10 min of steady running near 150 bpm"),
+        f"Pace @{REF_HR}": ("runs-legend", f"this run's own pace at {REF_HR} bpm (easy, steady and long runs only); ≈ = rough, under 10 min of steady running near {REF_HR} bpm"),
         "Drift": ("runs-legend", "HR creeping up at the same pace; under 5% = aerobic. ≈ = rough (short run)")})
 
 
@@ -109,11 +110,11 @@ def drift_fold():
             '1.05 means each beat moved you 1.05 m. <b>Drift</b> = how much of that the second half lost: (1st − 2nd) ÷ 1st × 100. '
             'It shows up as HR rising at the same pace or, when you hold an HR cap, as the pace slowing at the same HR: both count the same.</p>'
             + table(["Date", "Run", "1st half: pace @ HR → m/beat", "2nd half", "Drift"], rows, num_cols=(4,))
-            + '<p>Efficiency going up from run to run is the same progress that pace at 150 bpm shows, from another angle.</p></details>')
+            + f'<p>Efficiency going up from run to run is the same progress that pace at {REF_HR} bpm shows, from another angle.</p></details>')
 
 
 RUNS_LEGEND = (f'<div id="runs-legend" data-toc="Runs tables"><b>Runs tables</b><ul>'
-               f'<li><b>Pace @150</b>: this run\'s own pace at 150 bpm, from its steady segments (as on the Fitness chart). Only easy, steady and long runs: '
+               f'<li><b>Pace @{REF_HR}</b>: this run\'s own pace at {REF_HR} bpm, from its steady segments (as on the Fitness chart). Only easy, steady and long runs: '
                'on quality sessions the jogs after hard reps read too slow. One run is ±20–30 s/km, so read the trend from the summary table\'s 60-day median, not from one row.'
                '<ul><li><b>≈</b>: rough, under 10 min of steady running at 135–165 bpm (hover for the minutes). Such runs landed a median 35 s/km from their neighbours, against 19 s/km for the rest.</li></ul></li>'
                f'<li><b>≤ {LT1}</b>: share of running time at or below LT1 ({LT1} bpm), strides left out. 80% or more = easy.</li>'
@@ -438,7 +439,7 @@ SUMMARY_LEGEND = (f'<div id="summary-legend" data-toc="Summary table"><b>Summary
                   f'<li><b>Load mix</b>: share of 28-day load that was low aerobic (HR ≤ {LT1}), high aerobic ({LT1}–{LTHR}) and anaerobic, '
                   'as the overview showed it on the review\'s date. A share outside the phase\'s target band is bold, with ↑ over or ↓ short. '
                   'Green when all three are inside, amber with one off (or few activities), red with two or more.</li>'
-                  f'<li><b>Pace @150</b>: pace at 150 bpm as the overview showed it at the end of the reviewed weeks (median of the last {V150_DAYS} days\' easy and long runs, at least {V150_MIN}; ≈ = only {V150_ROUGH}, rough), '
+                  f'<li><b>Pace @{REF_HR}</b>: pace at {REF_HR} bpm as the overview showed it at the end of the reviewed weeks (median of the last {V150_DAYS} days\' easy and long runs, at least {V150_MIN}; ≈ = only {V150_ROUGH}, rough), '
                   'and the change since the week before; minus = faster.' + (f' Dot as on the overview: green at or under the {V150_BY} aim ({pace(V150_AIM)}), amber to {pace(V150_WARN)}, red slower.' if V150_AIM else '') + '</li></ul></div>')
 READING_LEGEND = f'<h2>Reading this page</h2><div class="small reading">{SUMMARY_LEGEND}{SCORE_LEGEND}{RUNS_LEGEND}</div>'
 
@@ -461,7 +462,7 @@ def review_head(weeks, volume, sc, sub, draft=False, extra="", v150=None):
     run_p = sum(v["planned_runs"] for v in volume); run_a = sum(v["actual_runs"] for v in volume)
     line = f'{sub} · {dist_txt(km_a, "g", False)} / {dist_txt(km_p, "g")} · {run_a} / {run_p} runs'
     if v150 and v150[0] is not None:
-        line += f' · pace @150 {v150_txt(weeks[-1], v150[0])}' + (f' ({v150_delta(v150[1])})' if v150[1] is not None else "")
+        line += f' · pace @{REF_HR} {v150_txt(weeks[-1], v150[0])}' + (f' ({v150_delta(v150[1])})' if v150[1] is not None else "")
     info = (f'<h3>Week{"s" if len(weeks) > 1 else ""} of {wk}{extra}</h3><div class="sub">{line}</div>'
             + (f'<div class="parts">{escape(parts_txt(sc))} <a class="hint" href="#score-legend" title="{SCORE_TIP}">ⓘ</a></div>' if sc else "")
             + (f'<div class="lost">Cost points: {escape("; ".join(sc["notes"]))}</div>' if sc and sc["notes"] else ""))
@@ -610,10 +611,10 @@ def reviews_page():
                      ", ".join(date.fromisoformat(w).strftime("%-d %b") for w in r["weeks"]),
                      score_badge(review_score(r["weeks"], date.fromisoformat(r["date"]))),
                      f"{dist_txt(km_a, 'g', False)} / {dist_txt(km_p, 'g', False)}", f"{run_a} / {run_p}", low, v150_cell(r["weeks"]), len(r["changes"]), fu_txt])
-    summary = hint_th(table(["Review", "Mode", "Week of", "Score", f"{DIST_U} (actual / plan)", "Runs", "Load mix", "Pace @150", "Changes", "Watch items"], rows, num_cols=(4, 5, 8)), {
+    summary = hint_th(table(["Review", "Mode", "Week of", "Score", f"{DIST_U} (actual / plan)", "Runs", "Load mix", f"Pace @{REF_HR}", "Changes", "Watch items"], rows, num_cols=(4, 5, 8)), {
         "Score": ("score-legend", SCORE_TIP),
         "Load mix": ("summary-legend", "% of 28-day load: low / high aerobic / anaerobic; bold with ↑/↓ = outside the phase's band"),
-        "Pace @150": ("summary-legend", "pace at 150 bpm at the end of the reviewed weeks, and the change since the week before; minus = faster")})
+        f"Pace @{REF_HR}": ("summary-legend", f"pace at {REF_HR} bpm at the end of the reviewed weeks, and the change since the week before; minus = faster")})
     cards = ""
     if draft:
         wks = " and ".join(date.fromisoformat(w).strftime("%-d %b") for w in draft["weeks"])
