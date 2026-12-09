@@ -7,7 +7,7 @@ from datetime import date, timedelta
 from html import escape
 
 from config import EASY_SHARE, LT1
-from .common import DAYS, DAY_NAMES, DIST_U, FOOTBALL, HEALTH, LB_PER_KG, LEG_ROUTINES, LEG_RX, OTHER, PHASES, PLAN, RACES_DOC, REVIEWS, RUNS, SERIES, STRENGTH, UPDATED, box, card, day, dist_txt, fdate, ms, page, score_badge, slot, table, v150_txt, v150_weekly, weekly_km, wt_txt
+from .common import RUNS_PLUS, DAYS, DAY_NAMES, DIST_U, FOOTBALL, HEALTH, LB_PER_KG, LEG_ROUTINES, LEG_RX, OTHER, PHASES, PLAN, RACES_DOC, REVIEWS, RUNS, SERIES, STRENGTH, UPDATED, box, card, day, dist_txt, fdate, ms, page, score_badge, slot, table, v150_txt, v150_weekly, weekly_km, wt_txt
 from .load import load_events, mix_bars
 from .strength import routine_html
 from .weeks import RUN_SESSIONS, day_done, week_days
@@ -277,7 +277,7 @@ def plan_page():
 {phase_html}
 <h2>How the blocks went</h2>
 <p class="sub">Each block so far against its plan: {DIST_U} and runs, quality sessions, easy runs that stayed easy (≥ {round(EASY_SHARE * 100)}% of the time ≤ {LT1}),
-the block's load mix against its targets (runs + football), pace at 150 bpm from the first to the last week, and the reviews that covered it.</p>
+the block's load mix against its targets ({RUNS_PLUS}), pace at 150 bpm from the first to the last week, and the reviews that covered it.</p>
 {went_html}
 </section>
 <section data-tab="how" hidden>
@@ -299,7 +299,7 @@ the block's load mix against its targets (runs + football), pace at 150 bpm from
 {box("tip", "What to cut first (a guide)", "<p>When a week needs less intensity, this is where to start. It's a <b>suggestion to talk through at the review</b>, not an automatic rule; the pain and readiness rules above still come first.</p><div class=\"cutguide\">" + table(["Why cut", "Cut first"], [
     [f"<b>{a}</b>", f'{b}<br><span class="small">{c}</span>'] for a, b, c in [
         ("Low aerobic short", "Quality session → easy run", "Strides barely move the 28-day mix; a threshold session is one of its biggest high-aerobic items"),
-        ("Anaerobic over", "Strides or fast reps, keep threshold work", "Threshold reps count mostly as high aerobic; football is the main anaerobic driver"),
+        ("Anaerobic over", "Strides or fast reps, keep threshold work", "Threshold reps count mostly as high aerobic" + ("; football is the main anaerobic driver" if FOOTBALL else "")),
         ("Tired (HRV, resting HR, sleep)", "Quality session, keep the strides", "Strides cost almost no recovery, hard minutes do"),
         ("Pain: calves, Achilles, hamstrings, feet", "Both", "Strides are high-force")]]) + "</div><p>Before cutting: if the shortfall comes from one session about to leave the 28-day window and the last 7 days look fine, enforce the easy runs instead. In the 10K and half blocks, avoid cutting quality two weeks in a row: those are the race-specific sessions.</p>")}
 

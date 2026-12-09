@@ -9,38 +9,39 @@ step and tell the user what each step is for; ask before anything that writes to
 ## 1. Check the tools
 
 - `python3 --version` ≥ 3.12.
-- `STRAVA_EXPORT_DIR` points at an unzipped Strava archive with `activities.csv` (and `activities.zip` or an
-  `activities/` folder); `SPORTS_CACHE_DIR` at a folder outside the repo (create it if the user agrees). Missing:
-  explain where to get them (SETUP.md) and how to set them for this agent; never guess paths.
+- The Strava archive: unzipped in `strava-export/` in the project folder (`activities.csv` + the `activities/`
+  folder), or wherever `STRAVA_EXPORT_DIR` points. Not there yet: explain how to request it (SETUP.md) and wait; it can
+  take Strava a few hours to send. The stream cache defaults to `.cache/` (or `SPORTS_CACHE_DIR`).
 - MCP servers: try a cheap call on each (`strava.get_athlete_profile`; `coros.queryUserInfo` if the user has a COROS
   watch). Not connected: point to SETUP.md → Connect the MCP servers and wait.
 - Hevy: only if the user logs their gym sessions there; `HEVY_API_KEY` set.
 
-## 2. Ask about the athlete
+## 2. The interview
 
-One short round of questions, not an interrogation; offer sensible defaults:
-- goal races (date, distance, target), or "just get fitter";
-- running days a week, the long-run day, days that are never possible;
-- other sports and the gym (which days, how hard), a team sport that should count as load;
-- injuries and current niggles; anything a coach must know;
-- watch and units (metric / imperial), timezone, when their running season starts.
+Follow `docs/setup.md`: you, sports to track, apps and devices (and which to connect now), goals, races and
+competitions, availability and constraints, health, how to work together. A few questions at a time, with defaults;
+skip what the data or an earlier answer already settles; summarise what you understood before writing anything.
+Connect and check each app the athlete wants now (step 1) before relying on it.
 
 ## 3. Settings from the data
 
-Run `python3 build/extract.py` (streams from the archive into the cache; it can take a few minutes), then estimate:
+The scripts need a `config.json`: first write a provisional one (timezone; `hr` and `threshold_pace_s_per_km` from what
+the athlete knows, else rough placeholders such as max 190, LTHR 170, LT1 148, threshold 300 s/km, marked as such in
+`hr.note`). Run `python3 build/extract.py` (streams from the archive into the cache; it can take a few minutes), then
+`python3 build/metrics.py`, and estimate from the runs and races:
 - **max HR:** the highest sustained 30 s HR in hard races or intervals (not single spikes);
 - **LTHR:** the average of the last 20 min of a hard 10K, or ~95% of a hard half marathon's average; **LT1** ≈ 85–87%
   of LTHR (the least certain value: say so); resting HR from the watch (COROS `queryRestingHeartRate`) or ask;
 - **zones** anchored on LTHR (Friel's running zones) with Z1 ending at LT1;
 - **threshold pace:** from the watch (COROS fitness overview) or a recent 10K pace + ~5 s/km.
-Show the numbers with the evidence and let the user correct them. Then write `config.json` (validate it:
+Show the numbers with the evidence and let the user correct them. Then rewrite `config.json` (validate it:
 `python3 build/validate.py config.json`), with `modules` for what they use and `sports` for other sports (see
 `config.example.json`).
 
 ## 4. The athlete file
 
-Write `ATHLETE.md`: who they are as a runner, goals, constraints (days, other sports), injuries, what the data showed
-in step 3, and the decisions taken. Short sections; every review reads it first, so keep it current. Add goal races to
+Write `ATHLETE.md` with the sections in `docs/setup.md` → Then (Context, Goals, Constraints, Strength, Health,
+Preferences, Next steps, Decisions), including what the data showed in step 3. Short sections; every review reads it first, so keep it current. Add goal races to
 `data/races.json → goals`.
 
 ## 5. First data and pages

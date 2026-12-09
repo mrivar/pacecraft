@@ -1,7 +1,7 @@
 """Make the demo athlete: a year of synthetic runs, watch health data, a plan, a review and races, ending today.
 
-    python3 demo/make_demo.py            # writes demo/data/, demo/export/ and demo/cache/ (all ignored by git)
-    SPORTS_ROOT=demo STRAVA_EXPORT_DIR=demo/export SPORTS_CACHE_DIR=demo/cache python3 build/refresh.py
+    python3 demo/make_demo.py            # writes demo/data/, demo/strava-export/ and demo/.cache/ (all ignored by git)
+    SPORTS_ROOT=demo python3 build/refresh.py
 
 Nothing here is real: the runner, the places and every number are invented, with a fitness that improves over the
 year (pace at 150 bpm from ~6:45 to ~6:05 per km). Deterministic for a given day (seeded).
@@ -12,7 +12,6 @@ import json
 import math
 import random
 import shutil
-import zipfile
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -91,17 +90,17 @@ GOAL = TODAY + timedelta(weeks=5) + timedelta(days=(6 - TODAY.weekday()))
 
 
 def main():
-    for sub in ("data", "export", "cache"):
+    for sub in ("data", "strava-export", ".cache"):
         shutil.rmtree(HERE / sub, ignore_errors=True)
     (HERE / "data" / "snapshots").mkdir(parents=True)
-    (HERE / "export").mkdir()
-    (HERE / "cache" / "streams").mkdir(parents=True)
+    (HERE / "strava-export").mkdir()
+    (HERE / ".cache" / "streams").mkdir(parents=True)
 
     # an empty bulk export: every run comes in through a Strava snapshot, as a new user's recent runs do
-    with open(HERE / "export" / "activities.csv", "w") as fh:
+    with open(HERE / "strava-export" / "activities.csv", "w") as fh:
         fh.write("Activity ID,Activity Date,Activity Name,Activity Type,Elapsed Time,Distance,Moving Time,Elevation Gain,"
                  "Average Heart Rate,Max Heart Rate,Average Grade Adjusted Pace,Relative Effort,Filename,Activity Gear\n")
-    zipfile.ZipFile(HERE / "export" / "activities.zip", "w").close()
+    (HERE / "strava-export" / "activities").mkdir()  # the unzipped archive's folder of activity files (empty here)
 
     runs, rid = [], 9_000_000_000_000
     week_days = {0: None, 1: "quality", 2: None, 3: "easy", 4: None, 5: "easy", 6: "long"}
@@ -129,7 +128,7 @@ def main():
         start = datetime(d.year, d.month, d.day, hour, rnd.randint(0, 50), tzinfo=timezone.utc)
         st = stream(d, seg, hilly)
         st["start"] = int(start.timestamp())
-        with gzip.open(HERE / "cache" / "streams" / f"{rid}.json.gz", "wt") as fh:
+        with gzip.open(HERE / ".cache" / "streams" / f"{rid}.json.gz", "wt") as fh:
             json.dump(st, fh)
         gain = sum(max(0, b - a) for a, b in zip(st["alt"], st["alt"][1:]))
         runs.append({"id": str(rid), "name": name, "start_local": (start + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%S"),

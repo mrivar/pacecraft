@@ -6,8 +6,8 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 from html import escape
 
-from config import MODULES, LT1, LTHR, ZONES_COMPARE, ZONES_COMPARE_LABEL, ZONES_COMPARE_NOTE, ZONES_NOTE
-from .common import DATA, FOOTBALL, HEALTH, OTHER, PACE_U, PERIODS, PHASES, PLAN, RUNS, RUNS_AND, RUNS_PLUS, RUN_TYPES, UPDATED, ZONE_COLOURS, ZONE_NAMES, box, by_period, card, day, details, ms, pace, page, period_of, table, tiles, when_txt, win_panes, win_toggle, zone_rows
+from config import MODULES, LT1, RECENT_FROM, LTHR, ZONES_COMPARE, ZONES_COMPARE_LABEL, ZONES_COMPARE_NOTE, ZONES_NOTE
+from .common import DATA, FOOTBALL, RECENT, RECENT_D, RECENT_TXT, HEALTH, OTHER, PACE_U, PERIODS, PHASES, PLAN, RUNS, RUNS_AND, RUNS_PLUS, RUN_TYPES, UPDATED, ZONE_COLOURS, ZONE_NAMES, box, by_period, card, day, details, ms, pace, page, period_of, table, tiles, when_txt, win_panes, win_toggle, zone_rows
 
 
 # ══ load.html: intensity section ═════════════════════════════════════════════
@@ -63,8 +63,9 @@ def intensity():
         f"{r['start_local'][:10]} ({pace(r['moving_time'] / r['distance'] * 1000)}{PACE_U}, median {r['hr_med']} bpm)" for r in z2_ok[-4:])
         + ". That's what easy should look like.") if z2_ok else ""
 
-    # the same table and count over a longer window (HR before 2023 is too noisy, see README)
-    since23 = [r for r in RUNS if r["start_local"] >= "2023-01-01" and r.get("zones")]
+    # the same table and count over a longer window, from recent_from (older HR too noisy)
+    since_rec = [r for r in RUNS if r["start_local"] >= RECENT and r.get("zones")]
+    rk = str(RECENT_D.year)  # the window's key in the page
     def type_pane(runs, span):
         nonrace = [r for r in runs if r["type"] != "race"]
         sh, hours = share(nonrace)
@@ -73,9 +74,9 @@ def intensity():
         return (table(["Type", "Runs", "Time", "Z1", "Z2", "Z3–Z5", "Median HR"], type_rows(runs), num_cols=(1, 2, 3, 4, 5, 6))
                 + f'<p class="small">{span}: non-race running {hours:.0f} h, <b>{sh[0]:.0f}%</b> in Z1.</p>',
                 f'<p><b>{n_above} of {len(easy_)}</b> easy and long runs {span.lower()} had a median HR above {LT1} bpm, above your estimated aerobic threshold.</p>')
-    panes = {"12m": type_pane(last12, "In the last 12 months"), "2023": type_pane(since23, "Since 2023")}
-    type_win = [("12m", "Last 12 months", panes["12m"][0]), ("2023", "Since 2023", panes["2023"][0])]
-    easy_win = [("12m", "Last 12 months", panes["12m"][1]), ("2023", "Since 2023", panes["2023"][1])]
+    panes = {"12m": type_pane(last12, "In the last 12 months"), rk: type_pane(since_rec, f"Since {RECENT_TXT}")}
+    type_win = [("12m", "Last 12 months", panes["12m"][0]), (rk, f"Since {RECENT_TXT}", panes[rk][0])]
+    easy_win = [("12m", "Last 12 months", panes["12m"][1]), (rk, f"Since {RECENT_TXT}", panes[rk][1])]
 
     html = f"""
 <h2>Intensity: time per heart-rate zone</h2>
@@ -83,7 +84,7 @@ def intensity():
 Last 12 months, non-race running ({h12:.0f} h): <b>{sh_new[0]:.0f}%</b> below your aerobic threshold (Z1 &lt; {LT1 + 1} bpm) with the proposed zones,
 {sh_old[0] + sh_old[1]:.0f}% in {ZONES_COMPARE_LABEL} Z1–Z2.</p>
 {card("c-zones", "Share of monthly running time per HR zone", "Non-race runs, last 24 months. Hover a column for hours per zone.")}
-<div class="card"><h3>By type of run</h3><p class="desc">Type from the run name plus a few hand overrides; easy vs steady from heart rate (definitions on <a href="history.html">History</a>). Since 2023 shows whether the last year is new or the usual pattern; earlier HR data is too noisy.</p>
+<div class="card"><h3>By type of run</h3><p class="desc">Type from the run name plus a few hand overrides; easy vs steady from heart rate (definitions on <a href="history.html">History</a>). Since {RECENT_TXT} shows whether the last year is new or the usual pattern{"; earlier HR data is too noisy" if RECENT_FROM else ""}.</p>
 <div id="w-types"></div>{win_panes("types", type_win)}</div>
 {box("tip", "Easy runs that weren't", win_panes("types", easy_win) + (f"<p>{z2_note}</p>" if z2_note else ""))}
 <div class="card"><h3>Zone definitions</h3><p class="desc">Proposed zones from your own data (<a href="#sources">Friel</a> running zones anchored on LTHR ≈ {LTHR} bpm).{f' {ZONES_COMPARE_LABEL} zones are {ZONES_COMPARE_NOTE}.' if ZONES_COMPARE else ''}</p>
@@ -203,7 +204,7 @@ def load_balance():
     advice = {
         ("low", "short"): "Too little easy running: keep easy and long runs under {lt1} bpm (walk the hills if needed) before adding any quality.",
         ("high", "over"): "Most load sits between LT1 and threshold (\"grey zone\"). Slow the easy runs down; that is where the missing low-aerobic load comes from.",
-        ("anaerobic", "over"): "More anaerobic work than this phase needs: cut the next repeats/quality session to ~2/3 until it's back in range " + ("(football counts). " if FOOTBALL else "") + "Strides stay: they cost almost nothing and keep the speed.",
+        ("anaerobic", "over"): "More anaerobic work than this phase needs: cut the next repeats/quality session to ~2/3 until it's back in range" + (" (football counts)" if FOOTBALL else "") + ". Strides stay: they cost almost nothing and keep the speed.",
         ("anaerobic", "short"): "The phase calls for some fast work: keep the quality session (repeats or threshold) in the plan.",
         ("high", "short"): "Little tempo/threshold work for this phase: make sure the quality session is done at the planned intensity.",
         ("low", "over"): "Almost everything is easy: fine in base, but this phase wants a bit more quality.",
@@ -233,24 +234,24 @@ def load_balance():
     weekly = {"cats": [{"key": w.isoformat(), "label": w.strftime("%-d %b") if w.day <= 7 else "", "title": "Week of " + w.strftime("%-d %b %Y")} for w in weeks],
               "series": [{"name": n, "color": c, "values": [round(wk[w][i] * k) for w in weeks]} for i, (_, n, c) in enumerate(BUCKETS)]}
 
-    # monthly mix since 2023 (calendar months)
+    # monthly mix since recent_from (calendar months)
     mon = defaultdict(lambda: [0.0, 0.0, 0.0])
     for e in ev:
-        if e[0].year >= 2023:
+        if e[0] >= RECENT_D:
             mon[(e[0].year, e[0].month)] = [a + b for a, b in zip(mon[(e[0].year, e[0].month)], e[3])]
     months = []
-    y, m = 2023, 1
+    y, m = RECENT_D.year, RECENT_D.month
     while (y, m) <= (today.year, today.month):
         months.append((y, m))
         y, m = (y + 1, 1) if m == 12 else (y, m + 1)
     monthly = {"cats": [{"key": f"{y}-{m:02d}", "label": str(y) if m == 1 else "", "title": date(y, m, 1).strftime("%B %Y") + (f" · load {round(sum(mon[(y, m)]) * k)}" if mon[(y, m)] != [0, 0, 0] else " · no runs")} for y, m in months],
                "series": [{"name": n, "color": c, "values": [round(mon[ym][i] * k) for ym in months]} for i, (_, n, c) in enumerate(BUCKETS)]}
-    # low-aerobic share per season / year, from 2023 (2022/23 for seasons)
+    # low-aerobic share per season / year, from recent_from
     low_by = {}
     for mode, _ in PERIODS:
         yr = defaultdict(lambda: [0.0, 0.0, 0.0])
         for e in ev:
-            if e[0] >= date(2023, 1, 1):
+            if e[0] >= RECENT_D:
                 yr[period_of(e[0], mode)] = [a + b for a, b in zip(yr[period_of(e[0], mode)], e[3])]
         low_by[mode] = [100 * v[0] / sum(v) for v in yr.values() if sum(v)]
 
@@ -258,6 +259,7 @@ def load_balance():
     cmp_pts = [{"x": e[4]["load"], "y": round(sum(e[3]) * k), "title": e[1], "sub": f"{when_txt(e[0])} · COROS {e[4]['load']}", "label": "our load",
                 "extra": [{"value": f"{e[4]['aerobic_te']:.1f} / {e[4]['anaerobic_te']:.1f}", "label": "COROS aerobic / anaerobic TE"}]}
                for e in ev if e[4] and e[4].get("load")]
+    cmp_from = min((e[0] for e in ev if e[4] and e[4].get("load")), default=today).strftime("%B %Y")
     watch = bool(cmp_pts)  # the watch's own loads (COROS training effect snapshots): without them, plain TRIMP
     corr = st.correlation([p["x"] for p in cmp_pts], [p["y"] for p in cmp_pts]) if len(cmp_pts) >= 5 else None
 
@@ -269,11 +271,11 @@ def load_balance():
                 " / ".join(f"{100 * x / t:.0f}" for x in e[3]),
                 str(c.get("load", "–")), f"{c['aerobic_te']:.1f} / {c['anaerobic_te']:.1f}" if c else "–", escape(c.get("focus", "–"))]
     rows = [act_row(e) for e in reversed(ev) if e[0] > today - timedelta(weeks=8)]
-    older = [act_row(e) for e in reversed(ev) if date(2023, 1, 1) <= e[0] <= today - timedelta(weeks=8)]
+    older = [act_row(e) for e in reversed(ev) if RECENT_D <= e[0] <= today - timedelta(weeks=8)]
     act_cols = ["Date", "Activity", "Load", "Low / high / anaerobic %", "COROS load", "COROS TE aer / anaer", "COROS focus"]
     if not watch:  # no watch loads: the COROS columns go
         act_cols, rows, older = act_cols[:4], [r[:4] for r in rows], [r[:4] for r in older]
-    cmp_html = details("How well does this match the watch?", card("c-lcmp", "Our load vs COROS training load", f"x: COROS training load · y: our load (rescaled). Dashed line = same value. {len(cmp_pts)} activities since April 2026. Correlation r = {corr:.2f} (scale: 1 TRIMP point ≈ {k:.2f} COROS units). The bucket split agrees less (anaerobic r ≈ 0.57): COROS's anaerobic TE also rises on long hard runs like a half marathon, and our pace rule misses hill repeats, where pace is slow but effort is high." if corr else "")) if watch else ""
+    cmp_html = details("How well does this match the watch?", card("c-lcmp", "Our load vs COROS training load", f"x: COROS training load · y: our load (rescaled). Dashed line = same value. {len(cmp_pts)} activities since {cmp_from}. Correlation r = {corr:.2f} (scale: 1 TRIMP point ≈ {k:.2f} COROS units). The bucket split agrees less (anaerobic r ≈ 0.57): COROS's anaerobic TE also rises on long hard runs like a half marathon, and our pace rule misses hill repeats, where pace is slow but effort is high." if corr else "")) if watch else ""
 
     # bullets: actual share vs target band
     def bullets(split, n, label):
@@ -284,14 +286,14 @@ def load_balance():
         note = " · few activities, read as a direction" if n < 6 else ""
         return out + f'<p class="small">{label}: {n} activit{"y" if n == 1 else "ies"}, load {round(t * k):,}{note}.</p>'
 
-    # same bars over longer windows (pre-2023 HR/GPS gives odd mixes, see README)
+    # same bars over longer windows (HR/GPS before recent_from gives odd mixes)
     def window(days):
         return window_split(ev, today, days), sum(1 for e in ev if today - timedelta(days=days) < e[0] <= today)
-    since23 = (today - date(2023, 1, 1)).days + 1
+    since_days, rk = (today - RECENT_D).days + 1, str(RECENT_D.year)
     lb_win = [("7", "Last 7 days", bullets(*window(7), "Last 7 days")),
               ("28", "Last 28 days", bullets(s28, n28, "Last 28 days")),
               ("84", "Last 12 weeks", bullets(*window(84), "Last 12 weeks")),
-              ("2023", "Since 2023", bullets(*window(since23), "Since 2023"))]
+              (rk, f"Since {RECENT_TXT}", bullets(*window(since_days), f"Since {RECENT_TXT}"))]
     LB_PANES[:] = lb_win
 
     doc = {"generated": datetime.now().strftime("%Y-%m-%dT%H:%M"), "as_of": today.isoformat(), "phase": phase,
@@ -320,10 +322,10 @@ every 5 s of heart rate adds load (<a href="#sources">Banister TRIMP</a>{", resc
 {box("tip" if not issues else "warn", "Verdict (last 28 days): " + verdict, "".join(f"<p>{escape(m)}</p>" for m in msgs) or "<p>Keep the current mix.</p>")}
 {card("c-lwk", "Weekly load by bucket", f"Last 26 weeks, {RUNS_PLUS}, in {'COROS load' if watch else 'TRIMP'} units.")}
 <!--coros-load-->
-{card("c-lmo", "Monthly mix since 2023", f"Share of each month's load. Dashed line = the base-phase floor for low aerobic ({PLAN['load_targets']['base']['low'][0]}%). " + by_period(lambda m: f"Low aerobic has been {min(low_by[m]):.0f}–{max(low_by[m]):.0f}% of each {m}'s load since 2023.", "span"))}
+{card("c-lmo", f"Monthly mix since {RECENT_TXT}", f"Share of each month's load. Dashed line = the base-phase floor for low aerobic ({PLAN['load_targets']['base']['low'][0]}%). " + by_period(lambda m: f"Low aerobic has been {min(low_by[m]):.0f}–{max(low_by[m]):.0f}% of each {m}'s load since {RECENT_TXT}.", "span"))}
 <div class="card"><h3>Activities, last 8 weeks</h3><p class="desc">{"Our load and bucket split next to what the watch reports." if watch else "Load and bucket split per activity."}</p>
 {table(act_cols, rows, num_cols=(2, 4))}
-{details(f"Older activities since 2023 ({len(older)})", table(act_cols, older, num_cols=(2, 4)))}</div>
+{details(f"Older activities since {RECENT_TXT} ({len(older)})", table(act_cols, older, num_cols=(2, 4)))}</div>
 {cmp_html}
 """
     data = {"lwk": weekly, "lmo": monthly, "lcmp": cmp_pts, "lfloor": PLAN["load_targets"]["base"]["low"][0]}

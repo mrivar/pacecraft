@@ -6,12 +6,18 @@
 /archive/
 /*.html
 /assets/
+/.cache/
+# your Strava archive goes in strava-export/ (only its README is tracked)
+/strava-export/*
+!/strava-export/README.md
+
 # the demo's generated files (demo/make_demo.py rebuilds them)
 /demo/data/
-/demo/export/
-/demo/cache/
+/demo/strava-export/
+/demo/.cache/
 /demo/*.html
 /demo/assets/
+
 __pycache__/
 .env
 .claude/settings.local.json

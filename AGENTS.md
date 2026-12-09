@@ -17,6 +17,7 @@ wins. Then use the docs below as needed.
 | [docs/sources.md](docs/sources.md) | Strava, COROS, Hevy and their quirks |
 | [docs/plugins.md](docs/plugins.md) | personal content: insights, slots, plugins |
 | [docs/coaching.md](docs/coaching.md) | the coaching method the review skills follow |
+| [docs/setup.md](docs/setup.md) | the setup interview: what a new athlete is asked and where each answer goes |
 
 ## Principles
 
@@ -55,7 +56,9 @@ build/
   v150_compare.py, climb_fit.py   test benches for model choices (docs/metrics.md)
 ```
 
-`SPORTS_ROOT=<project folder>` runs the engine on a project folder kept elsewhere.
+`SPORTS_ROOT=<project folder>` runs the engine on a project folder kept elsewhere. The Strava archive goes in
+`strava-export/` and the stream cache in `.cache/` (both in the project folder, ignored by git) unless
+`STRAVA_EXPORT_DIR` / `SPORTS_CACHE_DIR` say otherwise. A new athlete: the `sports-setup` skill ([docs/setup.md](docs/setup.md)).
 
 ## Refresh ("update the pages")
 

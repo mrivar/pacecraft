@@ -1,6 +1,6 @@
 """Personal climb factor for "effort-km" (km + climb / F): does F = 100 m per km fit this athlete?
 
-Splits every easy/steady/long run since 2023 with an altitude stream into 200 m stretches (after a 10' warm-up). Within each run,
+Splits every easy/steady/long run since config.json → recent_from with an altitude stream into 200 m stretches (after a 10' warm-up). Within each run,
 each stretch's effort speed ((metres + metres climbed × 1000 / F) / seconds) is shifted to the run's mean HR along the between-run
 HR/speed slope (runs.json → hr_speed_slope), and climbing stretches (≥ 3%) are compared with flat ones (|grade| ≤ 1%) of the same
 run. The F where that difference is ~0 is the personal factor. Prints the difference (m/s, climbing minus flat) per F and the
@@ -23,10 +23,11 @@ SEG, UP, FLAT, MIN_EACH = 200, 0.03, 0.01, 3
 
 def stretches():
     doc = json.loads((DATA / "runs.json").read_text())
-    cache = Path(os.environ["SPORTS_CACHE_DIR"]) / "streams"
+    from config import CACHE_DIR, RECENT_FROM
+    cache = CACHE_DIR / "streams"
     out = defaultdict(list)  # run id → [(grade, metres, climb, seconds, hr)]
     for r in doc["runs"]:
-        if r["start_local"] < "2023" or not r.get("has_alt") or r["type"] not in ("easy", "steady", "long"):
+        if r["start_local"] < RECENT_FROM or not r.get("has_alt") or r["type"] not in ("easy", "steady", "long"):
             continue
         f = cache / f"{r['id']}.json.gz"
         if not f.exists():

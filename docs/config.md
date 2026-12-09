@@ -9,10 +9,13 @@ Only `timezone`, `hr` and `threshold_pace_s_per_km` are required. With nothing e
 | Key | What | Default |
 |---|---|---|
 | `athlete_file` | the athlete's notes the agent reads first (context, constraints, decisions) | `ATHLETE.md` |
+| `sex` | `male` or `female`: the TRIMP load weighting (Morton: 0.64 · e^1.92x or 0.86 · e^1.67x) | `male` |
 | `units` | `metric` or `imperial`: how distances, paces, elevation and weights are shown (text, tables, chart ticks). Trail measures (effort-km/h, m/km, climb VAM) stay metric | `metric` |
 | `timezone` | IANA name, e.g. `Europe/Berlin`: local dates and times | required |
 | `day_starts_h` | a gym or other-sports session started before this hour counts as the previous day (as sleep is dated by the wake-up day); runs keep Strava's date | 4 |
 | `season_start_month` | running seasons run from this month to the one before it (`2025/26`); every per-year analysis can be grouped by season or calendar year | 9 |
+| `recent_from` | where the "recent" views start (ISO date): pace at 150 bpm, the long windows on Load, monthly mixes, trail efforts, breaks and long runs on History. Set it when older heart-rate or GPS data is too noisy to read (an old watch, a chest strap bought later) | the first run's month |
+| `drift_from` | first day of the drift chart on Fitness (ISO date) | `recent_from` |
 | `calendar_from` | first month of the overview calendar (ISO date) | two seasons back |
 | `modules` | optional parts and their source: `{"strength": "hevy", "recovery": "coros"}`. A module left out is off: its page isn't built nor in the header, and metrics.py skips it | none |
 | `hr.rest`, `hr.max` | HR reserve for the TRIMP load | required |
@@ -40,6 +43,6 @@ Only `timezone`, `hr` and `threshold_pace_s_per_km` are required. With nothing e
 | `refresh` | the athlete's extra scripts run by `build/refresh.py` before extract (paths relative to the project folder) | none |
 | `plugins` | personal plugins (paths relative to the project folder); see [plugins.md](plugins.md) | none |
 
-Environment: `STRAVA_EXPORT_DIR` (the unzipped Strava bulk export), `SPORTS_CACHE_DIR` (stream and FIT cache, outside
-the project), `HEVY_API_KEY` (strength module), `SPORTS_ROOT` (run the engine on another project folder),
+Environment: `STRAVA_EXPORT_DIR` (the unzipped Strava archive; default `strava-export/` in the project folder),
+`SPORTS_CACHE_DIR` (stream and FIT cache; default `.cache/` in the project folder), `HEVY_API_KEY` (strength module), `SPORTS_ROOT` (run the engine on another project folder),
 `SPORTS_CONFIG` (another config file, e.g. for tests). Never hardcode paths: if one is missing, ask the user.

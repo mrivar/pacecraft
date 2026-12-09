@@ -10,7 +10,7 @@ from config import BODYWEIGHT_KG, DAY_LOG_SOURCE
 from metrics import ATTEMPT_RISE, ATTEMPT_SMOOTH, DAY_LOG_SPORTS, PLAY_HR, PLAY_MIN_S
 
 from . import common
-from .common import BREAKS_FROM, BREAK_CONTEXT, DIST_U, LB_PER_KG, LEG_ROUTINES, OTHER, OTHER_SPORTS, RUNS, STRENGTH, STRENGTH_ORDER, STRENGTH_PLANS, STRENGTH_REVIEWS, UPDATED, WEIGHT_U, box, by_period, card, day, details, dist_txt, dur, fdate, ms, page, period_of, period_start, plugin_result, plugin_routine, points, rich, sources_html, table, tiles, when_txt, win_panes, win_toggle, wt_txt
+from .common import BREAKS_FROM, BREAK_CONTEXT, DIST_U, LB_PER_KG, LEG_ROUTINES, OTHER, OTHER_SPORTS, RUNS, STRENGTH, STRENGTH_ORDER, STRENGTH_PLANS, STRENGTH_REVIEWS, UPDATED, WEIGHT_U, box, by_period, card, day, details, dist_txt, dur, fdate, ms, page, period_of, period_start, plugin_result, plugin_routine, points, rich, slot, sources_html, table, tiles, when_txt, win_panes, win_toggle, wt_txt
 from .load import load_events, load_scale
 
 
@@ -614,7 +614,7 @@ Peak HR = highest in the set and the {20} s after it; drop = how far HR fell in 
 <section data-tab="other-sports" hidden>
 <h2>Other sports</h2>
 <div class="card"><h3>Gym, climbing, swimming, padel and more</h3><p class="desc">Sessions that aren't runs or football: count · hours per season or year, and median average HR.
-The gym row is every Hevy session (the paper-notebook ones typed in since, from Aug 2023), hours from Hevy, HR only from the watch-recorded ones.
+The gym row is every Hevy session, hours from Hevy, HR only from the watch-recorded ones.{slot("strength.html", "other-sports-desc")}
 {log_txt}Not in the training load yet.</p>
 {by_period(o_table)}</div>
 {"<h2>Football</h2>" if foot else ""}

@@ -19,6 +19,17 @@ if not _PATH.exists():
     sys.exit(f"{_PATH} is missing: copy config.example.json to config.json and fill it in")
 CFG = json.loads(_PATH.read_text())
 
+# Where the Strava archive and the stream cache are: the environment, else folders in the project (ignored by git)
+EXPORT_DIR = Path(os.environ.get("STRAVA_EXPORT_DIR") or ROOT / "strava-export").resolve()
+CACHE_DIR = Path(os.environ.get("SPORTS_CACHE_DIR") or ROOT / ".cache").resolve()
+
+
+def require_export():
+    """Stop with a clear message when the Strava archive isn't where it should be."""
+    if not (EXPORT_DIR / "activities.csv").exists():
+        sys.exit(f"No Strava archive in {EXPORT_DIR}: unzip your Strava export there (activities.csv + activities/), "
+                 "or set STRAVA_EXPORT_DIR to where it is (SETUP.md)")
+
 UNITS = CFG.get("units", "metric")  # metric | imperial: only how numbers are shown; data and this config stay metric
 IMPERIAL = UNITS == "imperial"
 KM_PER_UNIT = 1.609344 if IMPERIAL else 1  # km in one displayed distance unit
@@ -29,6 +40,10 @@ LB_PER_KG = 2.20462 if IMPERIAL else 1  # displayed weight unit per kg (Hevy log
 WEIGHT_U = "lb" if IMPERIAL else "kg"
 LOCAL_TZ = ZoneInfo(CFG["timezone"])
 DAY_STARTS_H = CFG.get("day_starts_h", 4)  # sessions started before this hour count as the previous day
+# Where the "recent" views start (older HR / GPS too noisy to read) and the drift chart starts: ISO dates; "" = all the data
+RECENT_FROM = CFG.get("recent_from", "")
+ATHLETE_FILE = CFG.get("athlete_file", "ATHLETE.md")  # the athlete's notes (zones evidence, context, decisions)
+DRIFT_FROM = CFG.get("drift_from", "")
 SEASON_START = CFG.get("season_start_month", 9)  # running seasons run from this month to the one before it
 CAL_FROM = date.fromisoformat(CFG["calendar_from"]) if CFG.get("calendar_from") else None
 
@@ -56,6 +71,8 @@ SHOE_LIMIT_KM = CFG.get("shoes", {}).get("limit_km", 700)
 SHOE_WARN_KM = CFG.get("shoes", {}).get("warn_km", 600)
 BODYWEIGHT_KG = CFG.get("body_weight_kg")
 SHORT_NIGHT_H = CFG.get("short_night_h", 6)
+# Banister TRIMP weighting (Morton 1990): 0.64 · e^(1.92 x) for men, 0.86 · e^(1.67 x) for women (config.json → sex)
+TRIMP_A, TRIMP_B = (0.86, 1.67) if CFG.get("sex") == "female" else (0.64, 1.92)
 MODULES = CFG.get("modules", {})  # optional parts and their source: {"strength": "hevy", "recovery": "coros"}; missing = off
 SPORTS = CFG.get("sports", {})  # other sports: how watch recordings map to sports, which count as load, day logs, calendar
 DAY_LOG_SOURCE = SPORTS.get("day_logs", {}).get("source", "a log")  # the app the day logs come from, as the pages name it

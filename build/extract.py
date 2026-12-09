@@ -37,14 +37,17 @@ from datetime import datetime
 from pathlib import Path
 
 import fit_lite
+from config import CACHE_DIR, EXPORT_DIR, require_export
 from strava_export import ExportFiles
 
 
 def env_path(name: str) -> Path:
-    value = os.environ.get(name)
-    if not value:
-        sys.exit(f"{name} is not set (see SETUP.md → Environment)")
-    return Path(value)
+    """STRAVA_EXPORT_DIR / SPORTS_CACHE_DIR, or their defaults in the project folder (config.py)."""
+    if name == "STRAVA_EXPORT_DIR":
+        require_export()
+        return EXPORT_DIR
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    return CACHE_DIR
 
 
 EXPORT_DIR = env_path("STRAVA_EXPORT_DIR")

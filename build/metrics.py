@@ -82,7 +82,7 @@ import fit_lite
 from strava_export import ExportFiles
 import struct
 
-from config import (ROOT, DAY_STARTS_H, MODULES, EASY_SHARE, HR_MAX, HR_REST, LOCAL_TZ, LT1, LTHR, REF_PACES, REP_TRACE_FROM,  # ../config.json
+from config import (ROOT, TRIMP_A, TRIMP_B, CACHE_DIR, EXPORT_DIR, require_export, DAY_STARTS_H, MODULES, EASY_SHARE, HR_MAX, HR_REST, LOCAL_TZ, LT1, LTHR, REF_PACES, REP_TRACE_FROM,  # ../config.json
                     RUN_NAME_RULES, SPORTS, THRESHOLD_SPEED, ZONES)
 from config import ZONES_COMPARE as STRAVA_ZONES
 
@@ -112,10 +112,12 @@ RACE_NAME, LONG_NAME, EASY_NAME, INTERVAL_NAME, TEMPO_NAME = (RUN_NAME_RULES[k] 
 
 
 def env_path(name: str) -> Path:
-    value = os.environ.get(name)
-    if not value:
-        sys.exit(f"{name} is not set (see SETUP.md → Environment)")
-    return Path(value)
+    """STRAVA_EXPORT_DIR / SPORTS_CACHE_DIR, or their defaults in the project folder (config.py)."""
+    if name == "STRAVA_EXPORT_DIR":
+        require_export()
+        return EXPORT_DIR
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    return CACHE_DIR
 
 
 def pace_to_speed(p: str) -> float:
@@ -749,7 +751,7 @@ def trimp_split(hr, gap, v=None):
         slow = vi is not None and vi < DRIFT_SPEED
         x = 1.0 if fast else min(max((h - HR_REST) / (HR_MAX - HR_REST), 0), 1)
         k = 2 if fast or (h >= LTHR and not slow) else 1 if h > LT1 else 0
-        split[k] += STEP / 60 * x * 0.64 * math.exp(1.92 * x)
+        split[k] += STEP / 60 * x * TRIMP_A * math.exp(TRIMP_B * x)
     return split
 
 

@@ -29,8 +29,8 @@ file, not here.
   cap: there, pace at 150 bpm is the more useful number.
 - **`v150` / pace at 150 bpm:** median speed of steady pairs with HR 135–165, shifted to 150 bpm along the
   **between-run** HR/speed slope (≈ 28–30 bpm per m/s, demeaned per year; `runs.json → hr_speed_slope`). The
-  within-run slope is flattened by noise, so it isn't used. Plotted from 2023 by default (earlier phone / optical HR
-  is noisy). **Which runs:** easy, steady and long only (`V150_TYPES` in build/pages/common.py): in interval and tempo
+  within-run slope is flattened by noise, so it isn't used. Plotted from `config.json → recent_from` (set it when
+  older phone / optical HR is noisy). **Which runs:** easy, steady and long only (`V150_TYPES` in build/pages/common.py): in interval and tempo
   sessions the steady points are jogs right after hard reps, where HR is still high, so they read too slow. Under
   10 min of steady running near 150 bpm a run's value is marked rough (≈, `v150_rough`).
   **"Now"** (`v150_at()`): the plain median of the last 60 days' runs, at least 4 (`V150_MIN`); with only 3
@@ -76,7 +76,7 @@ file, not here.
   plan phase (`plan.json → load_targets`, defaults in build/pages/common.py → `LOAD_TARGETS`); load weighs hard minutes
   ~2× easy ones, so 80% of *time* easy ≈ 65% of *load*. The watch's own anaerobic training effect also rises on long
   hard runs, and the pace rule misses hill repeats, so the bucket split agrees with the watch less than the total.
-  Data from phone / optical HR and noisy GPS gives odd mixes, so the charts start in 2023.
+  Data from phone / optical HR and noisy GPS gives odd mixes, so the long views start at `config.json → recent_from`.
 - **Minutes played** (team sports in `config.json → sports.load` with a `play_hr`): recorded 5 s points whose 30 s
   median HR is ≥ `play_hr`; bench dips shorter than `play_min_s` count as play and play bursts shorter than it (warm-up)
   don't. Recording pauses are never play. HR falls more slowly than it rises, so it reads ~½' high per shift. Record

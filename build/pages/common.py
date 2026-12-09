@@ -9,7 +9,7 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 from html import escape
 
-from config import CFG, MODULES, ROOT, DIST_U, EASY_SHARE, ELEV_U, FT_PER_M, IMPERIAL, KM_PER_UNIT, LB_PER_KG, LT1, LTHR, PACE_U, SEASON_START, SHOE_LIMIT_KM, SHOE_WARN_KM, WEIGHT_U, ZONES, ZONES_COMPARE
+from config import ATHLETE_FILE, CFG, DRIFT_FROM, MODULES, RECENT_FROM, ROOT, TRIMP_A, TRIMP_B, DIST_U, EASY_SHARE, ELEV_U, FT_PER_M, IMPERIAL, KM_PER_UNIT, LB_PER_KG, LT1, LTHR, PACE_U, SEASON_START, SHOE_LIMIT_KM, SHOE_WARN_KM, WEIGHT_U, ZONES, ZONES_COMPARE
 import template
 
 
@@ -24,6 +24,20 @@ def load_data(name, default):
 
 RUNS_DOC = json.loads((DATA / "runs.json").read_text())  # metrics.py: the one file every page needs
 RUNS = RUNS_DOC["runs"]
+# the "recent" views (config.json → recent_from, else the first run's month): RECENT for start_local comparisons
+_FIRST = min((r["start_local"][:7] for r in RUNS), default=date.today().isoformat()[:7])
+RECENT_D = date.fromisoformat(RECENT_FROM or _FIRST + "-01")
+RECENT = RECENT_D.isoformat()
+DRIFT = DRIFT_FROM or RECENT  # the drift chart's start
+
+
+def since_txt(d) -> str:
+    """"2023" for 1 Jan 2023, else "June 2023" (from a date or an ISO string)."""
+    d = date.fromisoformat(d) if isinstance(d, str) else d
+    return str(d.year) if (d.month, d.day) == (1, 1) else d.strftime("%B %Y")
+
+
+RECENT_TXT = since_txt(RECENT_D)  # "Since {RECENT_TXT}"
 RACES_DOC = load_data("races.json", {"races": [], "goals": []})
 # Share of 28-day load per bucket by plan phase (TRIMP-weighted: 80% of the time easy ≈ 65% of the load); plan.json can override
 LOAD_TARGETS = {"base": {"low": [60, 75], "high": [20, 35], "anaerobic": [0, 8]}, "10k": {"low": [50, 65], "high": [25, 35], "anaerobic": [8, 15]},
@@ -328,13 +342,13 @@ PAGE_SOURCES = {
          ("Climbing attempts from heart rate", "own method, thresholds chosen on 8 recordings (Nov 2025 – Sep 2026)"),
          ("About 10–12 hard core sets a week; the exercise choice for running and climbing", "rule of thumb from the general volume research, not a core-specific study")]),
     "load.html": (
-        [("Load: heart-rate TRIMP with exponential weighting (0.64 · e<sup>1.92 x</sup>, the usual form for men)", ["morton"]),
+        [(f"Load: heart-rate TRIMP with exponential weighting ({TRIMP_A} · e<sup>{TRIMP_B} x</sup>, the usual form for {'women' if TRIMP_B < 1.9 else 'men'})", ["morton"]),
          ("Heart-rate reserve (x = share of the range from resting to max HR)", ["karvonen"]),
          ("Low aerobic / high aerobic / anaerobic split, the idea", ["garmin_focus"]),
          ("Most training easy (~80%)", ["seiler"]),
          ("Zones anchored on lactate threshold HR", ["friel_zones"]),
          ("LT1 check: drift under 5% on a steady hour", ["friel_drift"])],
-        [(f"Bucket rules (HR ≤ {LT1}, {LT1}–{LTHR}, the pace rule for anaerobic)", "own thresholds from your races and runs (Zones in the README)"),
+        [(f"Bucket rules (HR ≤ {LT1}, {LT1}–{LTHR}, the pace rule for anaerobic)", f"own thresholds from your races and runs (Zones in {ATHLETE_FILE})"),
          ("Max HR, LTHR and LT1 (≈ 85% of LTHR)", "estimated from your own races; LT1 is the least certain"),
          *([("Scaling TRIMP to COROS units", "median COROS / TRIMP ratio over your own activities")] if MODULES.get("recovery") == "coros" else []),
          *([("Minutes played in football", "own method: HR ≥ 150 bpm on a 30 s median")] if FOOTBALL else [])]),
@@ -358,7 +372,7 @@ PAGE_SOURCES = {
          ("HR residual", "own method: steady-segment HR minus your 2025–26 HR-vs-speed line")]),
     "history.html": (
         [],
-        [(f"Run types (easy = {EASY_SHARE:.0%}+ of the time ≤ {LT1} bpm, strides left out)", "the plan's own definition; rules in the README"),
+        [(f"Run types (easy = {EASY_SHARE:.0%}+ of the time ≤ {LT1} bpm, strides left out)", "the plan's own definition; rules in docs/metrics.md"),
          (f"Replace a shoe at {dist_txt(SHOE_LIMIT_KM)} (amber from {SHOE_WARN_KM})", "rule of thumb (running shoes are usually retired somewhere around 500–800 km)")]),
     "reviews.html": (
         [("Drift under 5%", ["friel_drift"])],
@@ -380,7 +394,7 @@ def sources_html(filename):
         out += '<h3>From the literature</h3><ul class="small">' + "".join(
             f'<li><b>{what}</b>: ' + "; ".join(cite(k) for k in keys) + "</li>" for what, keys in refs) + "</ul>"
     out += ('<h3>Own methods and rules of thumb</h3><ul class="small">' + "".join(f"<li><b>{what}</b>: {how}.</li>" for what, how in own)
-            + '</ul><p class="small">Definitions of the own methods are in the project README → Metric definitions.</p></div>')
+            + '</ul><p class="small">Definitions of the own methods are in docs/metrics.md.</p></div>')
     return out
 
 
@@ -481,9 +495,9 @@ V150_TYPES = ("easy", "steady", "long")  # intervals/tempo only get steady pairs
 
 
 def v150_points():
-    """(ms, sec/km, run) of pace at 150 bpm on easy, steady and long runs, from 2023 (earlier years have too few steady segments, see README)."""
+    """(ms, sec/km, run) of pace at 150 bpm on easy, steady and long runs, from config.json → recent_from."""
     return [(ms(r["start_local"]), 1000 / r["v150"], r) for r in RUNS if r.get("v150") and r["type"] in V150_TYPES and 2.0 < r["v150"] < 5
-            and r["start_local"] >= "2023-01-01"]
+            and r["start_local"] >= RECENT]
 
 
 def when_txt(d) -> str:

@@ -5,9 +5,9 @@ from collections import defaultdict
 from datetime import date, timedelta
 from html import escape
 
-from config import LT1, SEASON_START
+from config import LT1, RECENT_FROM, SEASON_START
 from metrics import HRR_S, REP_HRR_SKIP
-from .common import HEALTH, PACE_U, PERIODS, RUNS, RUNS_DOC, SERIES, UPDATED, V150_AIM, V150_BY, box, breaks, by_period, card, day, details, dist_txt, dur, fdate, ms, pace, page, period_keys, period_of, period_start, rolling_median, run_sub, slot, table, tiles, v150_hlines, v150_now, v150_point, v150_points, v150_weekly
+from .common import DRIFT, HEALTH, PACE_U, PERIODS, RUNS, RUNS_DOC, SERIES, UPDATED, V150_AIM, V150_BY, box, breaks, by_period, card, day, details, dist_txt, dur, fdate, ms, pace, page, period_keys, period_of, period_start, RECENT_D, RECENT_TXT, rolling_median, run_sub, since_txt, slot, table, tiles, v150_hlines, v150_now, v150_point, v150_points, v150_weekly
 
 
 # ══ fitness.html ═════════════════════════════════════════════════════════════
@@ -145,7 +145,7 @@ def fitness():
     v150_pts = [v150_point(x, y, r) for x, y, r in v150]
     roll = [{"x": x, "y": y} for x, y in rolling_median([(x, y) for x, y, _ in v150], days=120, min_n=4)]
     roll_now = v150_now(v150_weekly())
-    gaps = [{"x0": ms(a.isoformat()), "x1": ms(b.isoformat()), "text": f"{n} d off" if n >= 60 else ""} for a, b, n in breaks(35) if b.year >= 2023]
+    gaps = [{"x0": ms(a.isoformat()), "x1": ms(b.isoformat()), "text": f"{n} d off" if n >= 60 else ""} for a, b, n in breaks(35) if b >= RECENT_D]
     def period_median(lo, hi):
         vals = [y for x, y, r in v150 if lo <= r["start_local"][:10] < hi]
         return st.median(vals) if len(vals) >= 3 else None
@@ -162,8 +162,8 @@ def fitness():
         for r in RUNS:
             for p, h in (r.get("hr_at_pace") or {}).items():
                 cells[(period_of(day(r), mode), p)].append(h)
-        keys = period_keys(mode, date(2022, 1, 1))
-        recent = [k for k in keys if period_start(k, mode) >= date(2022, SEASON_START, 1)]  # from 2023 / 2022-23: earlier HR is noisy
+        keys = period_keys(mode, date(RECENT_D.year - 1, 1, 1) if RECENT_FROM else RECENT_D)  # the table: a year before recent_from
+        recent = [k for k in keys if period_start(k, mode) >= period_start(period_of(RECENT_D, mode), mode)]  # the curves: from recent_from
         curves[mode] = [{"name": k, "color": palette[i % len(palette)], "dots": True, "label": True,
                          "points": [{"x": psec[p], "y": round(st.median(cells[(k, p)]), 1), "hollow": len(cells[(k, p)]) < CURVE_SOLID_RUNS,
                                      "extra": [{"value": f"{len(cells[(k, p)])} runs", "label": ""}]}
@@ -181,7 +181,7 @@ def fitness():
 
     # decoupling of steady runs ≥ 55 min
     dec_runs = [r for r in RUNS if r.get("decoupling") is not None and not r.get("decoupling_rough") and (r.get("moving_time") or 0) >= 55 * 60
-                and r["type"] != "race" and r["start_local"] >= "2023-06"]
+                and r["type"] != "race" and r["start_local"] >= DRIFT]
     dec = [{"x": ms(r["start_local"]), "y": r["decoupling"], "title": r["name"], "sub": run_sub(r), "label": "drift",
             "extra": [{"value": dur(r["moving_time"]), "label": "moving"}, {"value": f"{r.get('hr_med') or '–'} bpm", "label": "median HR"}]} for r in dec_runs]
     last_dec = dec_runs[-1] if dec_runs else None
@@ -205,7 +205,7 @@ These move slowly, so read the trend over weeks, not single runs. Race times, PR
 <h2>Pace at 150 bpm</h2>
 <p class="sub">Pace you run at 150 bpm, estimated from steady segments of every easy or long run (flat, constant pace, after an 8-min warm-up), adjusted along your HR/speed slope of {RUNS_DOC['hr_speed_slope']:.0f} bpm per m/s.
 Faster pace at the same HR = better aerobic fitness.{slot("fitness.html", "v150-sub", ctx)}</p>
-{card("c-v150", "Pace at 150 bpm over time", "Since 2023 (earlier years have too few steady segments). Each dot is one easy or long run (intervals and tempo runs read too slow: their steady minutes are jogs after hard reps); the line is a 4-month rolling median, centred on each date" + (f" (last 60 days: <b>{pace(roll_now)}</b>)" if roll_now else "") + ". Shaded = breaks of 5+ weeks without running. Faster is up.")}
+{card("c-v150", "Pace at 150 bpm over time", f"Since {RECENT_TXT}" + (" (earlier years have too few steady segments)" if RECENT_FROM else "") + ". Each dot is one easy or long run (intervals and tempo runs read too slow: their steady minutes are jogs after hard reps); the line is a 4-month rolling median, centred on each date" + (f" (last 60 days: <b>{pace(roll_now)}</b>)" if roll_now else "") + ". Shaded = breaks of 5+ weeks without running. Faster is up.")}
 {box("note", "Reading it", f'''<p>{by_period(best_txt, "span")} Over the last 12 months it's ≈ {pace(pnow)}{PACE_U}.</p>{slot("fitness.html", "v150-reading", ctx)}''')}
 
 <h2>Heart rate at fixed paces</h2>
@@ -215,7 +215,7 @@ Faster pace at the same HR = better aerobic fitness.{slot("fitness.html", "v150-
 
 <h2>Drift on long runs</h2>
 <p class="sub">How much speed-per-heartbeat falls from the first to the second half of a steady run (after a 10-min warm-up, strides left out). Under 5% means the run stayed within your aerobic base.{slot("fitness.html", "drift-sub", ctx)}</p>
-{card("c-dec", "Drift on steady runs of 55 min or more", "Since mid-2023, races excluded. Runs under 30 min of measured time are left out (too short to read).")}
+{card("c-dec", "Drift on steady runs of 55 min or more", f"Since {since_txt(DRIFT)}, races excluded. Runs under 30 min of measured time are left out (too short to read).")}
 {rep_hrr_section()}
 """
     script = r"""

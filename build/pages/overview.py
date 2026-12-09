@@ -7,7 +7,7 @@ from datetime import date, timedelta
 from html import escape
 
 from config import CALENDAR_SPORTS, CAL_FROM, CFG, EASY_SHARE, LT1, MODULES, SEASON_START, SHORT_NIGHT_H
-from .common import CHECKPOINTS, DATA, DAYS, DAY_NAMES, DIST_U, FOOTBALL, HEALTH, OTHER, OTHER_SPORTS, PACE_U, PHASES, PLAN, RACES_DOC, REVIEWS, RUNS, RUNS_PLUS, STRENGTH, UPDATED, V150_AIM, V150_BY, box, card, day, dist_txt, fdate, ms, pace, page, period_of, period_start, rolling_median, v150_cls, v150_hlines, v150_now, v150_point, v150_points, v150_trailing, v150_weekly, weekly_km, win_panes, win_toggle
+from .common import CHECKPOINTS, RECENT, RECENT_TXT, DATA, DAYS, DAY_NAMES, DIST_U, FOOTBALL, HEALTH, OTHER, OTHER_SPORTS, PACE_U, PHASES, PLAN, RACES_DOC, REVIEWS, RUNS, RUNS_PLUS, STRENGTH, UPDATED, V150_AIM, V150_BY, box, card, day, dist_txt, fdate, ms, pace, page, period_of, period_start, rolling_median, v150_cls, v150_hlines, v150_now, v150_point, v150_points, v150_trailing, v150_weekly, weekly_km, win_panes, win_toggle
 from .load import BUCKETS, LB_PANES, mix_bars, mix_cls, mix_txt
 from .races import race_plan_box
 from .strength import focus_label
@@ -367,7 +367,7 @@ def overview():
     km_plan = [{"x": ms(m.isoformat()), "y": plan_week(m)["km"], "title": "Week of " + m.strftime("%-d %b"), "label": "planned"} for m in mons if plan_week(m)]
     season0 = period_start(period_of(today, "season"), "season")
     cut = ms(season0.isoformat())
-    # every point since 2023; the window selector (this season by default) picks the range in the page
+    # every point since recent_from; the window selector (this season by default) picks the range in the page
     v_pts = [v150_point(x, y, r) for x, y, r in v150_points()]
     # faint context: the centred 4-month rolling median, as on Fitness (uses later runs, so its newest 60 days still move)
     v_cen = [{"x": x, "y": y} for x, y in rolling_median(v, days=120, min_n=4) if y]
@@ -376,7 +376,7 @@ def overview():
     v_win = [{"label": f"Season {season0.year % 100}/{season0.year % 100 + 1}", "value": cut, "on": True},
              {"label": "3 months", "value": ms((today - timedelta(days=91)).isoformat())},
              {"label": "12 months", "value": ms((today - timedelta(days=365)).isoformat())},
-             {"label": "Since 2023", "value": ms("2023-01-01")}]
+             {"label": f"Since {RECENT_TXT}", "value": ms(RECENT)}]
 
     plan_to = date.fromisoformat(PLAN["weeks"][-1]["start"]).strftime("%B %Y") if PLAN["weeks"] else ""
     pages = [("plan.html", "Plan", f"The plan to {plan_to}: week by week, templates, paces, leg day, rules." if plan_to else "No plan yet."),

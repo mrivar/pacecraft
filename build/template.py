@@ -14,7 +14,7 @@ from config import CFG
 # Header nav in three groups: now and the plan · training and body · the long view.
 # Two groups (agreed 2026-11-14): what you act on, and the pages that look back. Labels show in the phone menu.
 # the page footer: where the data comes from (config.json → data_sources)
-FOOTER = (f"Data: {CFG['data_sources']}. " if CFG.get("data_sources") else "") + "See README.md for definitions and how to refresh."
+FOOTER = (f"Data: {CFG['data_sources']}. " if CFG.get("data_sources") else "") + "Definitions: docs/metrics.md; how to refresh: AGENTS.md."
 
 NAV_GROUPS = [
     ("Train", [("index.html", "Overview"), ("plan.html", "Plan"), ("strength.html", "Strength"), ("reviews.html", "Reviews")]),

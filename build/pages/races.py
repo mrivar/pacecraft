@@ -8,7 +8,7 @@ from datetime import date, timedelta
 from html import escape
 
 
-from .common import CLIMB_GRADE, CLIMB_SEG, DAYS, DIST_U, D_KM, ELEV_U, HEALTH, PACE_U, PERIODS, PLAN, RACES_DOC, RUNS, RUNS_DOC, UPDATED, best_efforts, box, by_period, card, day, dist_txt, dur, elev_txt, km_in_window, ms, pace, page, parse_time, parts_txt, period_keys, period_of, race_distance, rich, score_badge, slot, table, tiles, when_txt
+from .common import RECENT, CLIMB_GRADE, CLIMB_SEG, DAYS, DIST_U, D_KM, ELEV_U, HEALTH, PACE_U, PERIODS, PLAN, RACES_DOC, RUNS, RUNS_DOC, UPDATED, best_efforts, box, by_period, card, day, dist_txt, dur, elev_txt, km_in_window, ms, pace, page, parse_time, parts_txt, period_keys, period_of, race_distance, rich, score_badge, slot, table, tiles, when_txt
 
 
 # ══ races.html ═══════════════════════════════════════════════════════════════
@@ -34,13 +34,13 @@ def climb_trend(by_year):
 
 
 def trail_efforts():
-    """Trail races (races.json kind trail) and hilly training runs since 2023, oldest first: {date, name, run, race, effort, km, gain,
+    """Trail races (races.json kind trail) and hilly training runs since recent_from, oldest first: {date, name, run, race, effort, km, gain,
     mt, hr, eff (effort-km/h), eff_ref (at TRAIL_REF_HR)}. Effort-km = km + gain / TRAIL_CLIMB_M."""
     races = {x["id"]: x for x in RACES_DOC["races"]}
     out = []
     for r in RUNS:
         km, mt, hr = (r.get("distance") or 0) / 1000, r.get("moving_time") or 0, r.get("avg_hr")
-        if r["start_local"] < "2023" or not km or not mt or not hr:
+        if r["start_local"] < RECENT or not km or not mt or not hr:
             continue
         gain = r.get("elevation_gain") or 0
         rc = races.get(r["id"])
@@ -243,7 +243,7 @@ It also rises with steepness (on steep ground you gain more height per minute ev
 <div data-pane-body="climb" hidden><p class="desc">Do I climb well for the gradient? Climb VAM (up) against the course's m/km (across), coloured by year, filled dots = races, hollow = training runs; the dashed line is the trend over all points. Above it = climbed faster than the gradient alone explains. Not HR-adjusted, so a race sits higher than an easy run.</p><div class="chart" id="c-climb"></div></div>
 </div>
 <div class="card">{table(["Date", "Race or run", DIST_U, f"Gain ({ELEV_U})", "m/km", "Time", "GAP", "Climb VAM (m/h)", "Effort-km/h", "Avg HR", f"@ HR {TRAIL_REF_HR}"], trail_rows, num_cols=tuple(range(2, 11)))}
-<p class="small">Pills: how a race was run (race / controlled / easy, races.json → <code>effort</code>), or <i>training</i>. Steep courses read slow on the {TRAIL_CLIMB_M} m rule{steepest}; a personal climb factor needs more hilly runs with altitude first (README).</p></div>
+<p class="small">Pills: how a race was run (race / controlled / easy, races.json → <code>effort</code>), or <i>training</i>. Steep courses read slow on the {TRAIL_CLIMB_M} m rule{steepest}; a personal climb factor needs more hilly runs with altitude first (docs/metrics.md → Races and trail).</p></div>
 {slot("races.html", "trail", ctx)}
 """
     script = r"""

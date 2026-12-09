@@ -13,8 +13,9 @@ Data only. Coaching decisions belong to `sports-run-review`, which runs this fir
 
 ## 0. Preconditions
 
-- `STRAVA_EXPORT_DIR` and `SPORTS_CACHE_DIR` must be set (and `HEVY_API_KEY` with the strength module). If one is
-  missing, ask the user; never guess or hardcode paths.
+- The Strava archive is in `strava-export/` in the project folder, or where `STRAVA_EXPORT_DIR` points; the cache is
+  `.cache/` in the project folder, or `SPORTS_CACHE_DIR` (written `$SPORTS_CACHE_DIR` below either way).
+  `HEVY_API_KEY` must be set with the strength module. If something is missing, ask the user; never guess paths.
 - The last refresh: the newest `data/snapshots/strava_runs_*.json` (its `range` end) and `coros_*.json` (its last
   `days[].date`). Pull from there to today, overlapping a day or two (later snapshots override earlier ones).
 - More than 30 days since the last COROS snapshot? Training load beyond 30 days is lost (the MCP only returns the last

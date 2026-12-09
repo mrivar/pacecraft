@@ -34,11 +34,11 @@ def get(path: str, key: str):
 
 def main():
     key = os.environ.get("HEVY_API_KEY")
-    cache = os.environ.get("SPORTS_CACHE_DIR")
-    if not key or not cache:
-        sys.exit("HEVY_API_KEY and SPORTS_CACHE_DIR must be set (SETUP.md → Environment)")
-    out = Path(cache) / "hevy" / "workouts.json"
-    out.parent.mkdir(exist_ok=True)
+    if not key:
+        sys.exit("HEVY_API_KEY must be set (SETUP.md → Environment)")
+    from config import CACHE_DIR  # SPORTS_CACHE_DIR, else .cache/ in the project folder
+    out = CACHE_DIR / "hevy" / "workouts.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
     old = json.loads(out.read_text()) if out.exists() else {}
 
     workouts, page = [], 1

@@ -2,48 +2,81 @@
 
 **Your own running coach: analysis pages and AI-agent skills built from your Strava, watch and gym data.**
 
-pacecraft turns your runs (a Strava export plus new runs through the Strava MCP) into a set of self-contained HTML
-pages, and keeps a training plan that an AI agent (Claude Code, Codex or any agent that can run Python and call MCP
-servers) reviews and adjusts with you every week. Your data stays on your machine.
+pacecraft turns your runs into a set of static HTML pages, and keeps a training plan that an AI agent reviews and
+adjusts with you every week. The agent can be Claude Code, Codex or any agent that runs Python and calls MCP servers.
+Your data stays on your machine.
 
-![Overview](docs/img/overview.png)
+![The overview page: this week against the plan, readiness, and a month calendar of done and planned sessions](docs/img/overview.png)
 
 ## What you get
 
-- **Overview:** this week vs the plan, a month calendar with done / missed sessions and readiness, the latest review,
-  trends.
-- **Plan:** the plan week by week, how each block went, paces and zones, the rules it follows.
-- **Reviews:** every weekly review (score, easy-run discipline, load mix, what changed and why) and your observations
-  (pain, illness, tests).
-- **Load:** a 28-day low aerobic / high aerobic / anaerobic balance against the phase's target, time per HR zone.
-- **Fitness:** pace at 150 bpm over time, heart rate at fixed paces, drift on long runs, recovery between reps.
-- **Races:** goal races with race-day plans and a computed race rating, pace vs distance, PRs, build-ups, trail races.
-- **History:** volume by week, season and year, breaks, shoes.
-- Optional: **Recovery** (HRV, resting HR, sleep from a COROS watch) and **Strength** (Hevy gym logs: plan, main lifts,
-  muscle balance, set-by-set heart rate).
+| Page | What it answers |
+|---|---|
+| **Overview** | How is this week going? This week vs the plan, a month calendar with done / missed sessions and readiness, the latest review, trends |
+| **Plan** | What's next? The plan week by week, how each block went, paces and zones, the rules it follows |
+| **Reviews** | What did the coach say? Every weekly review (score, easy-run discipline, load mix, what changed and why) and your observations (pain, illness, tests) |
+| **Load** | Am I training the right way? A 28-day low aerobic / high aerobic / anaerobic balance against the phase's target, time per heart-rate zone |
+| **Fitness** | Am I getting fitter? Pace at 150 bpm over time, heart rate at fixed paces, drift on long runs, recovery between reps |
+| **Races** | What can I run? Goal races with race-day plans, pace vs distance, PRs, build-ups, trail races |
+| **History** | What have I done? Volume by week, season and year, breaks, shoes |
+| **Recovery** *(optional)* | Am I absorbing it? HRV, resting HR and sleep against your own baseline (COROS watch) |
+| **Strength** *(optional)* | How's the gym going? Plan, main lifts, muscle balance, set-by-set heart rate (Hevy) |
 
-![Fitness](docs/img/fitness.png)
+<table>
+<tr>
+<td width="50%"><img src="docs/img/plan.png" alt="Plan page: planned km per week by phase, and the longest run per week"></td>
+<td width="50%"><img src="docs/img/reviews.png" alt="Reviews page: a weekly review with its score, runs, what went well and what to watch"></td>
+</tr>
+<tr>
+<td><img src="docs/img/load.png" alt="Load page: the 28-day load mix against the phase's target and a verdict"></td>
+<td><img src="docs/img/fitness.png" alt="Fitness page: pace at 150 bpm over a year, getting faster"></td>
+</tr>
+<tr>
+<td><img src="docs/img/races.png" alt="Races page: next race with a pacing plan, bests, and race pace by distance"></td>
+<td><img src="docs/img/recovery.png" alt="Recovery page: nightly HRV against its normal range, resting heart rate"></td>
+</tr>
+</table>
 
-Light and dark themes, phone-friendly, metric or imperial, no external dependencies: plain Python 3.12 (standard
-library only) and static pages you open in a browser.
+Light and dark themes, phone-friendly, metric or imperial. No external dependencies: plain Python 3.12 (standard
+library only) and pages you open straight from disk.
+
+<p align="center"><img src="docs/img/phone.png" width="560" alt="The overview on a phone, in light and dark themes"></p>
+
+All screenshots show the demo athlete, who is invented.
 
 ## Try the demo
 
-An invented athlete with a year of synthetic runs:
+A made-up athlete with a year of synthetic runs, a plan, a review and a goal race. No accounts or agent needed:
 
 ```bash
+git clone https://github.com/mrivar/pacecraft.git && cd pacecraft
 python3 demo/make_demo.py
-SPORTS_ROOT=demo STRAVA_EXPORT_DIR=demo/export SPORTS_CACHE_DIR=demo/cache python3 build/refresh.py
-# then open demo/index.html
+SPORTS_ROOT=demo python3 build/refresh.py
+# then open demo/index.html in a browser
 ```
 
 ## Set it up for yourself
 
-See **[SETUP.md](SETUP.md)**. In short: install an agent, connect the Strava MCP (and the COROS one if you have a
-COROS watch), download your Strava archive, then ask the agent to run the **sports-setup** skill: it asks about you,
-writes your `config.json` and `ATHLETE.md`, and builds your pages.
+You need:
 
-Then, week by week:
+- an AI agent (e.g. [Claude Code](https://docs.claude.com/en/docs/claude-code) or Codex CLI)
+- Python 3.12
+- your Strava archive, unzipped into `strava-export/`
+
+Then:
+
+1. **Get the code** and request your Strava archive (Strava → Settings → My Account → *Download or Delete Your
+   Account*). It takes Strava a few hours to send it. Unzip it into `strava-export/`.
+2. **Connect what you use:** the Strava MCP for new runs, the COROS MCP if you have a COROS watch, a Hevy API key if you log
+   the gym there.
+3. **Ask your agent: "set up pacecraft for me".** The `sports-setup` skill interviews you: the sports to track, your
+   apps, goals, races, the days you can train, injuries, how you'd like to be coached. It estimates your heart-rate
+   zones from your own runs, writes your `config.json` and `ATHLETE.md`, and builds your pages.
+
+Step by step, with every option: **[SETUP.md](SETUP.md)**. What the interview asks and where each answer goes:
+[docs/setup.md](docs/setup.md).
+
+## Week by week
 
 | You say | The agent runs | What happens |
 |---|---|---|
@@ -52,20 +85,73 @@ Then, week by week:
 | "how's the gym going?" | `sports-strength-review` | reviews strength training against the plan (Hevy) |
 | "update pacecraft" | `sports-upgrade` | pulls a new version and checks your pages didn't change by accident |
 
+With no plan yet, the first run review builds one with you.
+
+## Data sources
+
+| Source | Gives | Needs | |
+|---|---|---|---|
+| Strava archive | your whole running history (FIT / GPX / TCX files) | a free Strava account | required |
+| Strava MCP | new runs, names, tags, shoes | a Strava subscription; without it, re-download the archive to refresh | recommended |
+| COROS MCP | HRV, resting HR, sleep, training effect, FIT files, workouts pushed to the watch | a COROS watch | optional: Recovery |
+| Hevy API | gym sessions, set by set | Hevy Pro | optional: Strength |
+| intervals.icu | wellness from Garmin, Polar, Oura, Whoop and others | a free account | planned |
+| FIT drop folder | runs from any watch, without Strava | nothing | planned |
+
+Any watch that syncs to Strava works for the running pages. Details and quirks: [docs/sources.md](docs/sources.md).
+
 ## How it works
 
-The agent only does what needs an agent: it calls the MCP servers, writes their results as JSON snapshots
-(formats in `schemas/`), and makes the coaching decisions with you. Scripts do everything else
-(`build/refresh.py`: validate → pull plain APIs → extract → metrics → build). The coaching method is written down in
-[docs/coaching.md](docs/coaching.md); every number on the pages is defined in [docs/metrics.md](docs/metrics.md).
-Agents start at [AGENTS.md](AGENTS.md).
+```
+ MCP servers ──(agent)──► data/snapshots/*.json ──┐
+ Strava archive, Hevy API ────────────────────────┼──► build/refresh.py ──► the pages (*.html)
+ config.json, plan.json, races.json, reviews ─────┘
+                                                       validate → pull → extract → metrics → build
+```
 
-Personal content (your own analysis, extra trackers) goes in your data and in plugins
-([docs/plugins.md](docs/plugins.md)), never in the engine, so upgrades don't touch it.
+- **The agent does only what needs an agent.** It calls the MCP servers, writes their results as JSON snapshots
+  (formats in `schemas/`, checked before every build), and makes the coaching decisions with you.
+- **Scripts do everything else**, the same way every time.
+- **The coaching method is written down** in [docs/coaching.md](docs/coaching.md): mostly easy running by heart
+  rate, one quality session a week, gradual load increases, and readiness judged against your own baseline. The skills
+  follow it, so any agent coaches the same way.
+- **Every number on the pages is defined** in [docs/metrics.md](docs/metrics.md).
 
-Not medical advice. The plans follow common endurance-training practice (mostly easy running by heart rate, one
-quality session a week, gradual load increases); listen to your body and see a professional for pain or illness.
+Agents start at [AGENTS.md](AGENTS.md); the skills are in `skills/` (Claude Code finds them through `.claude/skills`).
+
+## Make it yours
+
+- **Settings** in `config.json` ([docs/config.md](docs/config.md)): zones, units, timezone, seasons, which modules
+  and sports, run-name rules, shoe limits.
+- **Your own analysis and extra trackers** go in plugins ([docs/plugins.md](docs/plugins.md)) and in `data/`, never
+  in the engine, so upgrades don't touch them.
+- **Your project can live elsewhere:** set `SPORTS_ROOT` and keep the code and your data apart.
+
+## Docs
+
+| | |
+|---|---|
+| [SETUP.md](SETUP.md) | installing, connecting, environment |
+| [AGENTS.md](AGENTS.md) | instructions for any agent working in the project |
+| [docs/setup.md](docs/setup.md) | the setup interview |
+| [docs/pages.md](docs/pages.md) | what each page shows |
+| [docs/metrics.md](docs/metrics.md) | how every number is computed |
+| [docs/coaching.md](docs/coaching.md) | the coaching method the reviews follow |
+| [docs/config.md](docs/config.md) | every setting |
+| [docs/data.md](docs/data.md) | the data files and snapshot formats |
+| [docs/sources.md](docs/sources.md) | data sources and MCP quirks |
+| [docs/plugins.md](docs/plugins.md) | extending the pages |
+
+## Privacy
+
+Your data, `config.json`, `ATHLETE.md` and the generated pages stay in your folder and are ignored by git. The only
+outside connections are the ones you set up (Strava, COROS, Hevy) and your agent's. Before publishing a fork, run
+`python3 build/scan_personal.py . --deny <your private list>`.
+
+## Not medical advice
+
+The plans follow common endurance-training practice. Listen to your body, and see a professional for pain or illness.
 
 ## License
 
-MIT
+[MIT](LICENSE)

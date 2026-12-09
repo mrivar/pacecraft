@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from html import escape
 
 from config import LT1, SHOE_LIMIT_KM, SHOE_WARN_KM
-from .common import DIST_U, PERIODS, RUNS, RUNS_DOC, RUN_TYPES, SHOE_RING, SHOE_STYLE, UPDATED, breaks, by_period, card, day, details, dist_txt, km_in_window, ms, page, period_keys, period_of, period_start, table, tiles, weekly_km
+from .common import DIST_U, PERIODS, RECENT, RECENT_D, RECENT_TXT, RUNS, RUNS_DOC, RUN_TYPES, SHOE_RING, SHOE_STYLE, UPDATED, breaks, by_period, card, day, details, dist_txt, km_in_window, ms, page, period_keys, period_of, period_start, table, tiles, weekly_km
 
 
 # ══ history.html ═════════════════════════════════════════════════════════════
@@ -108,15 +108,15 @@ def shoes_section(pkeys):
             b[r.get("shoe") if r.get("shoe") in sid else None][period_of(day(r), mode)] += (r.get("distance") or 0) / 1000
         per[mode] = [{"name": n, "color": c, "values": [round(b[i][k]) for k in pkeys[mode]], **extra(i)}
                      for n, c, i in series_def if any(b[i].values())]
-    # per month since 2023 (as the rest of the site's "recent" views)
+    # per month since recent_from (as the rest of the site's "recent" views)
     end = date.fromisoformat(UPDATED)
-    months, cur = [], date(2023, 1, 1)
+    months, cur = [], RECENT_D.replace(day=1)
     while cur <= end:
         months.append(cur)
         cur = date(cur.year + (cur.month == 12), cur.month % 12 + 1, 1)
     mb = defaultdict(lambda: defaultdict(float))
     for r in RUNS:
-        if r["start_local"] >= "2023":
+        if r["start_local"] >= RECENT:
             mb[r.get("shoe") if r.get("shoe") in sid else None][r["start_local"][:7]] += (r.get("distance") or 0) / 1000
     monthly = {"cats": [{"key": m.strftime("%Y-%m"), "label": str(m.year) if m.month == 1 else "", "title": m.strftime("%B %Y")} for m in months],
                "series": [{"name": n, "color": c, "values": [round(mb[i][m.strftime("%Y-%m")], 1) for m in months], **extra(i)}
@@ -140,7 +140,7 @@ def shoes_section(pkeys):
 Runs, run {DIST_U} and the mix by type of run count only runs.</p>
 <div class="grid shoes">{"".join(cards)}</div></div>
 {card("c-shoes-per", "Distance by shoe, per season or year", f"Hover a segment for {DIST_U}. " + no_desc)}
-{card("c-shoes-month", "Distance by shoe, per month (since 2023)", "Which shoe carried each month: shows the rotation and when a new pair takes over.",
+{card("c-shoes-month", f"Distance by shoe, per month (since {RECENT_TXT})", "Which shoe carried each month: shows the rotation and when a new pair takes over.",
       details(f"Table: {DIST_U} by shoe and type of run", table(["Shoe", "Runs", DIST_U] + [lab for _, lab, _ in RUN_TYPES], rows, num_cols=tuple(range(1, 3 + len(RUN_TYPES))))))}
 """
     data = {"shoesPer": per, "shoesMonth": monthly}
@@ -160,12 +160,12 @@ def history():
     years = sorted({day(r).year for r in RUNS})
     pkeys = {mode: period_keys(mode, date(1900, 1, 1)) for mode, _ in PERIODS}
     types = RUN_TYPES
-    longs = [r for r in RUNS if r["type"] == "long" and r["start_local"] >= "2023" and r.get("easy_share") is not None]
+    longs = [r for r in RUNS if r["type"] == "long" and r["start_local"] >= RECENT and r.get("easy_share") is not None]
     long_easy = sum(1 for r in longs if r["easy_share"] >= 0.8)
     type_def = {
         "easy": f"No structure, and at least 80% of the time at or below {LT1} bpm (LT1), as the plan defines easy. Strides (+ 90 s of HR lag) are left out. Runs without HR count here.",
         "steady": f"Easy by name or structure, but more than 20% of the time above {LT1} bpm: steady or moderately hard running.",
-        "long": f"75 min or more (or named long and 60 min or more), whatever the intensity. {long_easy} of {len(longs)} long runs since 2023 stayed at least 80% below {LT1} bpm.",
+        "long": f"75 min or more (or named long and 60 min or more), whatever the intensity. {long_easy} of {len(longs)} long runs since {RECENT_TXT} stayed at least 80% below {LT1} bpm.",
         "tempo": "A sustained hard block (tempo, threshold, progressive, “speedy”), usually with warm-up and cool-down.",
         "intervals": "Repeated fast reps with recoveries: repeats, sprints, series, hill repeats, over-unders.",
         "race": "Named “&lt;dist&gt;K …” or tagged Race on Strava.",
@@ -201,11 +201,13 @@ def history():
         cur = date(cur.year + (cur.month == 12), cur.month % 12 + 1, 1)
 
     brk_rows = []
-    for a, b, n in breaks(21):  # newest first after reverse(); pre-2023 rows go in a collapsible
+    for a, b, n in breaks(21):  # newest first after reverse(); rows before recent_from go in a collapsible
         before = km_in_window(a + timedelta(days=1), 4)[1] / 4
         after = km_in_window(b + timedelta(weeks=4), 4)[1] / 4
         brk_rows.append([a.isoformat(), b.isoformat(), str(n), dist_txt(before, ".0f", False), dist_txt(after, ".0f", False)])
     brk_rows.reverse()
+    old_brk = [r for r in brk_rows if r[1] < RECENT]
+    brk_cols = ["Last run", "Back on", "Days off", f"{DIST_U}/wk before", f"{DIST_U}/wk after"]
 
     tot_km = sum((r.get("distance") or 0) for r in RUNS) / 1000
     longest_run = max(RUNS, key=lambda r: r.get("distance") or 0)
@@ -239,9 +241,9 @@ Races, PRs and build-ups are on <a href="races.html">Races</a>.</p>
       type_table + details("Table: totals", by_period(lambda m: table([m.capitalize(), "Runs", DIST_U, "Hours", f"{DIST_U} per active week", f"Longest ({DIST_U})"], totals[m], num_cols=(1, 2, 3, 4, 5)))))}
 {card("c-monthly", "Monthly distance", "Shaded = breaks of 8+ weeks without running.")}
 <h2>Breaks</h2>
-<div class="card"><h3>Breaks of 3+ weeks</h3><p class="desc">Average weekly {DIST_U} in the 4 weeks before the break and the 4 weeks after returning. Since 2023; older breaks below.</p>
-{table(["Last run", "Back on", "Days off", f"{DIST_U}/wk before", f"{DIST_U}/wk after"], [r for r in brk_rows if r[1] >= "2023"], num_cols=(2, 3, 4))}
-{details(f"Breaks before 2023 ({sum(1 for r in brk_rows if r[1] < '2023')})", table(["Last run", "Back on", "Days off", f"{DIST_U}/wk before", f"{DIST_U}/wk after"], [r for r in brk_rows if r[1] < "2023"], num_cols=(2, 3, 4)))}</div>
+<div class="card"><h3>Breaks of 3+ weeks</h3><p class="desc">Average weekly {DIST_U} in the 4 weeks before the break and the 4 weeks after returning.{f" Since {RECENT_TXT}; older breaks below." if old_brk else ""}</p>
+{table(brk_cols, [r for r in brk_rows if r[1] >= RECENT], num_cols=(2, 3, 4))}
+{details(f"Breaks before {RECENT_TXT} ({len(old_brk)})", table(brk_cols, old_brk, num_cols=(2, 3, 4))) if old_brk else ""}</div>
 {shoe_html}"""
     script = r"""
 onPeriod(p=>{fresh($('#c-cal'),h=>calendar(h,{weeks:DATA.weeks[p],thresholds:[1,10,20,30,40],lab:p==='season'?52:36}));
