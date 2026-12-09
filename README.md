@@ -2,14 +2,18 @@
 
 **Your own running coach: analysis pages and AI-agent skills built from your Strava, watch and gym data.**
 
-Every week an AI agent looks at what you actually ran, talks it through with you, adjusts your plan and puts the next
-workouts on your watch (COROS today). A set of pages shows the reasoning: load, fitness, recovery, races. Most apps show your
+![The overview page in dark mode: this week against the plan, status tiles, and a month calendar of done and planned sessions](docs/img/overview-dark.png)
+
+Tell it your goal races and what you want from your running, and an AI agent builds a training plan with you: phases,
+weekly volume, long runs and quality sessions, fitted around the days you can train and your other sports. Then every
+week it looks at what you actually ran, talks it through with you, adjusts your plan and puts the next workouts on
+your watch (COROS today). A set of pages shows the reasoning: load, fitness, recovery, races. Most apps show your
 data; pacecraft also coaches with it, and every rule it follows is written down for you to read and change.
 
 It runs with any agent that can run Python and call MCP servers (Claude Code, Codex…), and your data stays on your
 machine.
 
-![A tour of the pages: overview, plan, a weekly review, load, fitness, recovery, races, and dark mode](docs/img/tour.gif)
+![A tour of the other pages: the plan, a weekly review, load, fitness, recovery and races](docs/img/tour.gif)
 
 ## How a week works
 

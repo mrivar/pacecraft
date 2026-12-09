@@ -58,7 +58,7 @@ created must be removed in the app, so check for an existing one first, and **ne
 exercise without the athlete's yes**. Routine `notes` are write-only (`GET` doesn't return them), so a `PUT` built from
 a `GET` blanks them: resend the full notes. `rest_seconds` doesn't come back either. Exercise templates can't be
 edited. Free accounts are limited in custom exercises; if the API refuses, retry later. The API has no image field:
-exercise pictures (`build/exercise_art.py`) are uploaded in the app. The spec is embedded in
+pictures for custom exercises are uploaded in the app. The spec is embedded in
 `https://api.hevyapp.com/docs/swagger-ui-init.js`.
 
 ## intervals.icu API
