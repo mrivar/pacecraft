@@ -3,6 +3,9 @@ name: sports-strength-review
 description: Review the strength training (Hevy) and adjust the strength plan - adherence, muscle balance, progression of the main lifts, effort (RPE, rests) and how the gym fits with the running. Writes a review on strength.html and, if something changes, a new entry in data/strength_plans.json; Hevy routine changes are only proposed. Use at the end of each running block, or whenever the user asks how the gym / strength / lifting is going or wants to change the strength plan. Needs the strength module.
 ---
 
+**No `config.json` yet** (or `data/setup.json` not done): run `sports-setup` instead, with this request as where it
+ends.
+
 Review the strength side of the project folder (`config.json → modules.strength = "hevy"`). **Read the athlete file
 first** (`ATHLETE.md`, or `config.json → athlete_file`) (their strength priorities, plan history, injuries; they win over everything here), then
 `docs/metrics.md` → Strength (patterns, focus, leg sessions, watch sets, e1RM, balance) and `docs/sources.md` → Hevy

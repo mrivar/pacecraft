@@ -4,6 +4,10 @@ This project turns an athlete's own data (Strava runs, optionally watch physiolo
 HTML pages, and keeps a training plan that an AI agent reviews and adjusts with the athlete. It works with any agent
 that can read files, run Python and call MCP servers.
 
+**First: is this project set up?** If there's no `config.json` in the project folder, or `data/setup.json` exists
+and isn't `done`, run the `sports-setup` skill **whatever the athlete asked for**, and keep their request as where
+setup ends ("make me a plan" → setup, then the plan). Never stop at "you need to set up first".
+
 **Read the athlete file first** (`ATHLETE.md` in the project folder, or the name in `config.json → athlete_file`). It holds their context: goals, constraints, injuries,
 decisions and the reasons for them, their accounts and habits. Where it differs from these generic instructions, it
 wins. Then use the docs below as needed.
@@ -19,7 +23,7 @@ wins. Then use the docs below as needed.
 | [docs/customising.md](docs/customising.md) | where each change the athlete asks for goes; logged local changes to the engine |
 | [docs/plugins.md](docs/plugins.md) | personal content: insights, slots, plugins |
 | [docs/coaching.md](docs/coaching.md) | the coaching method the review skills follow: evidence first, principles with their research, injury-prevention strength, adjustment rules |
-| [docs/setup.md](docs/setup.md) | the setup interview: what a new athlete is asked and where each answer goes |
+| [docs/setup.md](docs/setup.md) | the setup interview: what a new athlete is asked (the essentials first, the rest with defaults) and where each answer goes |
 
 ## Principles
 
@@ -48,7 +52,7 @@ plugins/             the athlete's personal plugins (docs/plugins.md)
 examples/            plugins and a script to copy and adapt: daily scores, skill progressions, Habitify (docs/plugins.md → Examples)
 schemas/             JSON Schemas of every file an agent or the athlete writes
 docs/                the docs above
-skills/              procedures for refresh, run review, strength review (any agent)
+skills/              procedures (any agent): setup, plan, refresh, run review, strength review, upgrade
 build/
   refresh.py         after the MCP pulls: validate → Hevy → extra scripts → extract → metrics → build
   validate.py        inputs against schemas/
@@ -64,6 +68,8 @@ build/
   intervals.py       intervals.icu wellness → data/snapshots/wellness_<date>.json (modules.recovery = "intervals")
   strava_export.py   activity files of the Strava archive (activities.zip or the unzipped activities/ folder)
   fit_set_sport.py   change a FIT file's sport        scan_personal.py  personal-data check before publishing
+  welcome.py         welcome.html: a new athlete's setup checklist (data/setup.json + what's on disk; runs without config.json)
+  plan_start.py      the last 12 weeks in one table: where a new plan starts (sports-plan)
   v150_compare.py, climb_fit.py   test benches for model choices (docs/metrics.md)
 ```
 
@@ -71,7 +77,7 @@ The project folder (config.json, data/, the pages) is found by itself: this fold
 inside a project as a subfolder such as `engine/` (a git submodule: commands then run as `engine/build/…`).
 `SPORTS_ROOT=<project folder>` points the engine at any other folder. The Strava archive goes in
 `strava-export/` (no Strava: a watch's activity files in `activity-files/`, docs/integrations.md) and the stream cache in `.cache/` (both in the project folder, ignored by git) unless
-`STRAVA_EXPORT_DIR` / `SPORTS_CACHE_DIR` say otherwise. A new athlete: the `sports-setup` skill ([docs/setup.md](docs/setup.md)).
+`STRAVA_EXPORT_DIR` / `SPORTS_CACHE_DIR` say otherwise. A new athlete: the `sports-setup` skill ([docs/setup.md](docs/setup.md)); a new plan: `sports-plan`.
 
 ## Refresh ("update the pages")
 

@@ -121,9 +121,7 @@ def main():
     ap.add_argument("--rebuild", action="store_true", help="forget what was read before")
     ap.add_argument("--assume-run", action="store_true", help="GPX files without a sport count as runs")
     args = ap.parse_args()
-    if not FILES.is_dir():
-        sys.exit(f"No folder {FILES}: put your activity files there (docs/integrations.md)")
-    OUT.mkdir(exist_ok=True)
+    OUT.mkdir(parents=True, exist_ok=True)  # no folder yet: an empty table, until the history arrives
     idx_path = OUT / "index.json"
     idx = {"seen": {}, "runs": {}} if args.rebuild or not idx_path.exists() else json.loads(idx_path.read_text())
     seen, runs = idx["seen"], idx["runs"]

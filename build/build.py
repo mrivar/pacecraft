@@ -9,6 +9,7 @@ Also writes data/load.json: the 28-day load balance and verdict that /sports-run
 The pages live in pages/ (one module per page; common = shared data, helpers and the slots plugins fill).
 """
 
+import json
 import sys
 
 sys.dont_write_bytecode = True  # no __pycache__ in build/pages/
@@ -51,6 +52,10 @@ def main():
     for who, pg, nm in wanted:  # a slot that's gone would show nothing, silently
         if pg in written and nm not in SLOT_NAMES[pg]:
             PLUGIN_PROBLEMS.append((who, pg, f'the slot "{nm}" no longer exists (build.py --slots lists them)'))
+    setup = ROOT / "data" / "setup.json"
+    if setup.exists() and not json.loads(setup.read_text()).get("done"):  # a new athlete: keep the setup page current
+        import welcome
+        welcome.main()
     if PLUGIN_PROBLEMS:  # the pages were built, with a warning box where each plugin's content should be
         print(f"\nPLUGIN PROBLEMS ({len(PLUGIN_PROBLEMS)}): the pages were built without this content (docs/plugins.md)")
         for plugin, page_name, msg in PLUGIN_PROBLEMS:

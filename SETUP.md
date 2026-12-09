@@ -1,5 +1,9 @@
 # Setup
 
+**The short way:** clone the repo, open your agent in the folder and tell it what you want. The `sports-setup` skill
+walks you through everything below, starting with the slow part (the Strava archive), and keeps a setup page
+(`welcome.html`) showing where you are. This file is the reference, and the way to do it by hand.
+
 ## 1. What you need
 
 | | Needed for | Notes |
@@ -66,17 +70,21 @@ then `/mcp` in Claude Code to sign in. Other agents: add the same URLs as HTTP M
 
 ## 5. Let the agent set you up
 
-Ask your agent: **"set up pacecraft for me"** (the `sports-setup` skill). It will:
+Tell your agent what you want: "set up pacecraft for me", or straight away "I want a plan for …" (any request in a
+folder that isn't set up starts the `sports-setup` skill, and ends with what you asked for). It will:
 
-1. check Python, the Strava archive and the MCP servers;
-2. interview you, a few questions at a time: your running, the sports to track, your apps and devices (and which to
-   connect now), goals, races, the days you can train, injuries, and how you'd like to be coached. The full list,
-   and where each answer goes, is in [docs/setup.md](docs/setup.md);
-3. estimate your heart-rate zones and threshold pace from your data (or take yours), and write `config.json`
+1. welcome you, say the steps ahead, and ask for the Strava archive first (it takes Strava a few hours);
+2. connect the apps you use, checking each one;
+3. ask the essentials, three questions at a time with defaults: your running now, goal, races, days you can run,
+   injuries, other sports, apps. Everything else gets a default you can change later ([docs/setup.md](docs/setup.md));
+4. pull your recent runs from Strava and build the pages the same day (pages that need heart rate wait for the
+   archive, unless your COROS watch provides it);
+5. estimate your heart-rate zones and threshold pace from your runs (or take yours), and write `config.json`
    ([docs/config.md](docs/config.md)) and `ATHLETE.md` (your context, which every review reads first);
-4. pull your recent runs and build the pages for the first time.
+6. end with what you came for, usually a first plan (the `sports-plan` skill): you see a draft and agree it first.
 
-Then ask for a first review ("how is my training going?"): with no plan yet, the run review builds one with you.
+When the archive arrives, tell the agent: it builds your full history and checks the zones and the plan again.
+`welcome.html` shows the steps and where you are; stop any time and setup picks up where it stopped.
 
 ## 6. Keep it up to date
 

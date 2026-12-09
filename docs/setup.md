@@ -1,8 +1,37 @@
 # The setup interview
 
-What the `sports-setup` skill asks a new athlete, why, and where each answer goes. The agent runs it as a
-conversation, a few questions at a time, offering defaults ("most runners…") and skipping what the data already
-answers. Nothing is final: every answer can be changed later by editing the file it went into, or by asking the agent.
+What the `sports-setup` skill asks a new athlete, why, and where each answer goes. The agent runs it as a short
+conversation: **at most three questions at a time, each with a default**, skipping what the data or an earlier
+answer already settles. Only the essentials are asked during setup; everything else starts from a default, is
+listed on the setup page (welcome.html) and can be changed any time by asking the agent.
+
+## The essentials (asked during setup)
+
+The keys are the ones `data/setup.json → answered` records and welcome.html shows.
+
+| Key | Ask | Details below |
+|---|---|---|
+| `running` | Running now: years running, typical weeks, longest run lately (the data often answers it: confirm instead of asking) | 1 |
+| `goal` | The main goal: a race, a time, a first distance, consistency, a comeback | 5 |
+| `races` | Planned races with dates, distance, road / trail, target, A / B / C | 6 |
+| `days` | Days a week to run, days never possible, long-run day | 7 |
+| `health` | Injuries in the last 2 years, current niggles | 8 |
+| `sports` | Gym and other sports: which, which days, recorded where | 2 |
+| `apps` | Watch brand, Strava (subscription?), Hevy, intervals.icu | 3 |
+
+## Later (a default until the athlete changes it)
+
+| Key | Default |
+|---|---|
+| `units` | metric (imperial if they talk in miles), the computer's timezone, season starting in September |
+| `coaching` | explain the why, flexible about moving sessions |
+| `reviews` | weekly, when the athlete asks |
+| `watch` | ask before each push to the watch |
+| `scores` | none, until a pain recurs (then offer a daily score, docs/plugins.md → Examples) |
+| sex | not set (the load formula's default weighting) |
+| quality day, time per session, fixed commitments | from the days answer; refined at the first plan |
+
+The sections below are the full reference: what each answer is for and where it goes.
 
 ## 1. You
 
@@ -84,5 +113,7 @@ corrects. → `config.json → hr` (with `hr.ref`), `threshold_pace_s_per_km`; t
 ## Then
 
 The agent writes `config.json` (validated with `build/validate.py`), `ATHLETE.md` (sections: Context, Goals,
-Constraints, Strength, Health, Preferences, Next steps, Decisions), and the goal races; runs `sports-refresh`; shows
-the pages; and offers the first run review, which builds the plan from these answers (`docs/coaching.md`).
+Constraints, Strength, Health, Preferences, Next steps, Decisions) and the goal races; pulls the recent runs from
+Strava and builds the pages the same day; estimates the zones; and ends with what the athlete came for, usually a
+first plan (`sports-plan`, from these answers and `docs/coaching.md`). When the archive arrives later, the zones are
+estimated again from the full history.

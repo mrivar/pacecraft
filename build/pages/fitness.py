@@ -8,7 +8,7 @@ from html import escape
 from config import LT1, RECENT_FROM, SEASON_START
 from metrics import HRR_S, REP_HRR_SKIP
 from config import REF_HR
-from .common import DRIFT, HEALTH, PACE_U, PERIODS, RUNS, RUNS_DOC, SERIES, UPDATED, V150_AIM, V150_BY, box, breaks, by_period, card, day, details, dist_txt, dur, fdate, ms, pace, page, period_keys, period_of, period_start, RECENT_D, RECENT_TXT, rolling_median, run_sub, since_txt, slot, table, tiles, v150_hlines, v150_now, v150_point, v150_points, v150_weekly
+from .common import DRIFT, HAS_HR, HEALTH, PACE_U, PERIODS, RUNS, RUNS_DOC, SERIES, UPDATED, V150_AIM, V150_BY, box, breaks, by_period, card, day, details, dist_txt, dur, fdate, ms, pace, page, period_keys, period_of, period_start, RECENT_D, RECENT_TXT, rolling_median, run_sub, since_txt, slot, table, tiles, v150_hlines, v150_now, v150_point, v150_points, v150_weekly, waiting_page
 
 
 # ══ fitness.html ═════════════════════════════════════════════════════════════
@@ -138,6 +138,8 @@ def rep_hrr_section():
 
 
 def fitness():
+    if not HAS_HR:
+        return waiting_page("fitness.html", "Aerobic fitness", f"Pace at {REF_HR} bpm, heart rate at fixed paces and drift on long runs over time.")
     end = date.fromisoformat(UPDATED)
     fit = HEALTH["fitness"] or {}
 

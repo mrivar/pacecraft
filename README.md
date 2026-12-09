@@ -25,7 +25,8 @@ machine.
 - **Any day: "my calf hurts"**: tell it about pain as soon as it appears, even a small one. It's logged, the plan
   adapts, and the coach asks about it at every review until it's gone.
 
-No plan yet? The first review builds one with you, around your goal race and the days you can train.
+No plan yet? Ask for one ("I want a plan for my half in March"): the agent drafts it with you, around your goal race and
+the days you can train, from what your last weeks of running show.
 
 ## What you see
 
@@ -46,13 +47,20 @@ SPORTS_ROOT=demo python3 build/refresh.py
 # then open demo/index.html in a browser
 ```
 
-For yourself, three steps ([SETUP.md](SETUP.md) has the details):
+For yourself: clone it, open your agent in the folder and tell it what you want ("set me up", or straight away
+"I want a plan for my half marathon in March"). The agent guides you from there:
 
-1. **Get your history.** Request your Strava archive and unzip it into `strava-export/`, or put your watch's own
-   export (Garmin, COROS, Suunto…) in `activity-files/`.
-2. **Connect what you use**: Strava for new runs; COROS or intervals.icu for recovery; Hevy for the gym.
-3. **Ask your agent: "set up pacecraft for me".** It interviews you (sports, apps, goals, races, injuries, how you
-   like to be coached), estimates your heart-rate zones from your own runs, and builds your pages.
+1. **Your run history.** It asks you to request your Strava archive first, since Strava takes a few hours to send
+   it, or to use your watch's own export (Garmin, COROS, Suunto…).
+2. **Your apps.** It connects what you use: Strava for new runs, COROS or intervals.icu for recovery, Hevy for the gym.
+3. **A few questions,** three at a time with sensible defaults: your running now, goal, races, days you can run,
+   injuries, other sports. Everything else can wait.
+4. **Pages the same day.** Your recent runs come straight from Strava, so you don't wait for the archive; your
+   heart-rate zones are estimated from your runs and shown to you with the evidence.
+5. **What you came for,** usually a first plan: you see a draft of it before anything is written.
+
+A setup page (`welcome.html`) shows where you are at any time, and setup picks up where it stopped if you come back
+later. Doing it by hand: [SETUP.md](SETUP.md).
 
 ## Works with
 

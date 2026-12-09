@@ -516,6 +516,21 @@ def page(filename, title, description, body, data, script, *args, sources=True, 
                          script + "".join(extra["script"]), *args, **kwargs)
 
 
+# No heart-rate streams yet: a new athlete whose history is still on its way (runs come from the Strava MCP's summaries
+# only until the archive or the watch's files arrive). Pages that are all about HR show a short "waiting" page instead.
+HAS_HR = any(r.get("stream") for r in RUNS)
+
+
+def waiting_page(filename, title, what):
+    """The page for `filename` while there are no HR streams: what it will show, and what brings it."""
+    body = (f'<h1>{title}</h1><p class="lede">{what}</p>'
+            + box("note", "Waiting for your heart-rate data",
+                  "<p>This page needs the heart rate of your runs. It fills in at the next refresh after your history arrives: "
+                  "the Strava archive in <code>strava-export/</code>, or your watch's files in <code>activity-files/</code> "
+                  "(see <a href=\"welcome.html\">the setup page</a>).</p>"))
+    return template.page(filename, title, what, body, {}, "", UPDATED)
+
+
 def win_panes(group, panes, default=None):
     """One block per time window [(value, label, html)]; `default` (a value, else the first) is shown, the rest start hidden. Switched by win_toggle."""
     default = default or panes[0][0]
@@ -707,7 +722,9 @@ def v150_weekly():
     doc = json.loads(f.read_text()) if f.exists() else {}
     pts = v150_points()
     upd = date.fromisoformat(UPDATED)
-    w = date.fromisoformat(min(r["start_local"][:10] for _, _, r in v150_points()))
+    if not pts:  # no HR streams yet (a new athlete still waiting for the archive): nothing to follow
+        return doc
+    w = date.fromisoformat(min(r["start_local"][:10] for _, _, r in pts))
     w -= timedelta(days=w.weekday())
     while w <= upd:
         end = w + timedelta(days=7)

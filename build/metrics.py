@@ -1310,7 +1310,8 @@ def main():
                                                       f"{REF_HR - REF_BAND}–{REF_HR + REF_BAND} bpm band shifted to {REF_HR} bpm (sec/km). Only read by v150_compare.py (pooled model).",
                                                       "runs": v150_pairs}, separators=(",", ":")))
     n_stream = sum(1 for r in runs if r["stream"])
-    print(f"{len(runs)} runs, {n_stream} with streams, pooled slope {slope:.1f} bpm per m/s; "
+    slope_txt = f"{slope:.1f} bpm per m/s" if slope else "none (no HR streams yet)"
+    print(f"{len(runs)} runs, {n_stream} with streams, pooled slope {slope_txt}; "
           f"{sum(1 for r in runs if 'coros' in r)} matched to COROS TE, {len(others)} other activities; "
           f"{len(strength)} Hevy workouts, {sum(1 for x in strength if x['leg'])} leg sessions, {sum(1 for x in strength if x['hr'])} with watch HR; "
           f"{len(other_sports)} other sports sessions")

@@ -8,7 +8,7 @@ from html import escape
 
 from config import CALENDAR_SPORTS, CAL_FROM, CFG, EASY_SHARE, LT1, MODULES, SEASON_START, SHORT_NIGHT_H
 from config import REF_HR
-from .common import CHECKPOINTS, RECENT, RECENT_TXT, DATA, DAYS, DAY_NAMES, DIST_U, TEAM, team_txt, HEALTH, OTHER, OTHER_SPORTS, PACE_U, PHASES, PLAN, RACES_DOC, REVIEWS, RUNS, RUNS_PLUS, STRENGTH, UPDATED, V150_AIM, V150_BY, box, card, day, dist_txt, fdate, ms, pace, page, period_of, period_start, rolling_median, v150_cls, v150_hlines, v150_now, v150_point, v150_points, v150_trailing, v150_weekly, weekly_km, win_panes, win_toggle
+from .common import CHECKPOINTS, HAS_HR, RECENT, RECENT_TXT, DATA, DAYS, DAY_NAMES, DIST_U, TEAM, team_txt, HEALTH, OTHER, OTHER_SPORTS, PACE_U, PHASES, PLAN, RACES_DOC, REVIEWS, RUNS, RUNS_PLUS, STRENGTH, UPDATED, V150_AIM, V150_BY, box, card, day, dist_txt, fdate, ms, pace, page, period_of, period_start, rolling_median, v150_cls, v150_hlines, v150_now, v150_point, v150_points, v150_trailing, v150_weekly, weekly_km, win_panes, win_toggle
 from .load import BUCKETS, LB_PANES, mix_bars, mix_cls, mix_txt
 from .races import race_plan_box
 from .strength import focus_label
@@ -318,9 +318,12 @@ def overview():
     # load balance
     l28 = lb["last_28d"]
     tg = lb["targets"]
-    tl.append(("Load mix", mix_cls(l28["status"], l28["low_sample"]), f'<span class="mix">{mix_txt(l28["share_pct"], l28["status"])}</span>',
-               f'low / high aerobic / anaerobic, 28 days · target {" / ".join(f"{tg[k][0]}–{tg[k][1]}" for k, _, _ in BUCKETS)}'
-               + (" · few activities" if l28["low_sample"] else "")))
+    if not HAS_HR:  # a new athlete before the history arrives: no load to show yet (common.py → HAS_HR)
+        tl.append(("Load mix", "", "—", 'needs heart rate: arrives with your history (<a href="welcome.html">setup</a>)'))
+    else:
+        tl.append(("Load mix", mix_cls(l28["status"], l28["low_sample"]), f'<span class="mix">{mix_txt(l28["share_pct"], l28["status"])}</span>',
+                   f'low / high aerobic / anaerobic, 28 days · target {" / ".join(f"{tg[k][0]}–{tg[k][1]}" for k, _, _ in BUCKETS)}'
+                   + (" · few activities" if l28["low_sample"] else "")))
     # readiness: the same rule as the calendar dots (readiness_day: HRV, resting HR, and a short night makes it amber)
     hd = [d for d in HEALTH["days"] if d.get("hrv")]
     if hd:

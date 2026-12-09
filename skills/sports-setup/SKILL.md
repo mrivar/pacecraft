@@ -1,69 +1,115 @@
 ---
 name: sports-setup
-description: Set up pacecraft for a new athlete - check the tools, ask about the athlete, estimate heart-rate zones and threshold pace from their data, write config.json and ATHLETE.md, pull recent runs and build the pages for the first time. Use when the user asks to set up, install or start pacecraft, or when there is no config.json in the project folder.
+description: Welcome and set up a new athlete - explain what pacecraft does and the steps ahead, start the run-history download first, ask the essentials a few at a time, connect their apps, pull their recent runs so the pages work the same day, estimate heart-rate zones, and end with what they came for (usually a first plan, via sports-plan). Keeps a setup page (welcome.html) current and can be resumed. Use when the user asks to set up, install or start pacecraft, when there is no config.json in the project folder (whatever they asked for), or when data/setup.json is not done.
+argument-hint: "[what they want, e.g. 'a plan for the Valencia half']"
 ---
 
-Set up the project folder (this repo, or `SPORTS_ROOT`). Read `AGENTS.md` and `docs/config.md` first. Go step by
-step and tell the user what each step is for; ask before anything that writes to their accounts.
+Set up the project folder (this repo, or `SPORTS_ROOT`) for a new athlete. Whatever they asked for ("make me a
+plan", "how's my running?") is **where setup ends, not a reason to stop**: never answer "you need to set up first"
+and wait; welcome them and start. Read `AGENTS.md`, `docs/setup.md` (the questions and where each answer goes) and
+`docs/config.md` first.
 
-## 1. Check the tools
+**Resuming?** If `data/setup.json` exists and isn't `done`, read it, check what changed on disk
+(`python3 build/welcome.py` rewrites the page), say in one line where things stand and go on from the first step
+not done. The usual reason to come back: the Strava archive arrived (step 6).
 
-- `python3 --version` ≥ 3.12.
-- The Strava archive: unzipped in `strava-export/` in the project folder (`activities.csv` + the `activities/`
-  folder), or wherever `STRAVA_EXPORT_DIR` points. Not there yet: explain how to request it (SETUP.md) and wait; it can
-  take Strava a few hours to send. No Strava account: the watch's own export (or any FIT / GPX / TCX files) in
-  `activity-files/` instead; `cd build && python3 import_files.py` shows how many runs it found (docs/integrations.md
-  → Without Strava). The stream cache defaults to `.cache/` (or `SPORTS_CACHE_DIR`).
-- MCP servers: try a cheap call on each (`strava.get_athlete_profile`; `coros.queryUserInfo` if the user has a COROS
-  watch). Not connected: point to SETUP.md → Connect the MCP servers and wait.
-- Hevy: only if the user logs their gym sessions there; `HEVY_API_KEY` set.
-- intervals.icu: only for recovery from a non-COROS watch (or Oura / WHOOP): `INTERVALS_API_KEY` set; check it with
-  `cd build && python3 intervals.py --days 7` (a 401 / 403 = wrong key; "no wellness days" = intervals.icu isn't
-  receiving the watch's wellness yet: its Settings → connect the watch).
+## How to talk
 
-## 2. The interview
+- **Short messages.** One step at a time, each with what it's for in a sentence. Never paste skill text or file
+  lists at the athlete.
+- **At most three questions at a time**, each with a default they can take with "ok" (multiple choice where the
+  agent supports it). Skip anything the data or an earlier answer already settles.
+- **Say who does what:** things only they can do (request the archive, sign in to an app, paste a key) are asked
+  for clearly, with the exact clicks; everything else you do, and you say when it's done.
+- **Keep `data/setup.json` current** (`schemas/setup.json`) after every step and run `python3 build/welcome.py`:
+  welcome.html is the map they can open at any time.
 
-Follow `docs/setup.md`: you, sports to track, apps and devices (and which to connect now), goals, races and
-competitions, availability and constraints, health, how to work together. A few questions at a time, with defaults;
-skip what the data or an earlier answer already settles; summarise what you understood before writing anything.
-Connect and check each app the athlete wants now (step 1) before relying on it.
+## 0. Welcome (first message)
 
-## 3. Settings from the data
+Before any tool output, in about ten lines:
+1. What pacecraft is: a coach that lives in this folder; you (the agent) read their runs, build a plan with them,
+   review it each week; the pages show the reasoning; their data stays on their machine.
+2. The route, as a numbered list: run history → apps → a few questions → heart-rate zones → pages → their plan
+   (or whatever they asked for). About 20 minutes of their time; the Strava archive takes Strava a few hours, and
+   they don't have to wait for it.
+3. What they asked for, repeated back: "at the end we build your plan for …".
+4. The first two questions, and nothing else: **(a)** Do they use Strava (and since when), or only a watch's app
+   (which brand)? **(b)** What do they want from their running: the race or goal, and its date if there is one.
 
-The scripts need a `config.json`: first write a provisional one (timezone; `hr` and `threshold_pace_s_per_km` from what
-the athlete knows, else rough placeholders such as max 190, LTHR 170, LT1 148, threshold 300 s/km, marked as such in
-`hr.note`). Run `python3 build/extract.py` (streams from the archive into the cache; it can take a few minutes), then
-`python3 build/metrics.py`, and estimate from the runs and races:
-- **max HR:** the highest sustained 30 s HR in hard races or intervals (not single spikes);
-- **LTHR:** the average of the last 20 min of a hard 10K, or ~95% of a hard half marathon's average; **LT1** ≈ 85–87%
-  of LTHR (the least certain value: say so); resting HR from the watch (COROS `queryRestingHeartRate`) or ask;
-- **zones** anchored on LTHR (Friel's running zones) with Z1 ending at LT1;
-- **threshold pace:** from the watch (COROS fitness overview) or a recent 10K pace + ~5 s/km;
-- **reference HR** for the aerobic-fitness trend (`hr.ref`, "pace at N bpm"): propose LT1 − 5 rounded down to a
-  multiple of 5 and explain it in one line: a fixed, easy heart rate whose pace is followed over months; the exact
-  number is a choice, not a research value; it must stay fixed (docs/metrics.md → `v150`). Check the athlete's easy
-  runs have steady minutes within ±15 bpm of it; if most of their easy running sits well below, go lower.
-Show the numbers with the evidence and let the user correct them. Then rewrite `config.json` (validate it:
-`python3 build/validate.py config.json`), with `modules` for what they use and `sports` for other sports (see
-`config.example.json`).
+Then write `data/setup.json` (`started`, `asked`) and the welcome page, and give them its path.
 
-## 4. The athlete file
+## 1. Start the history download (minute one)
 
-Write `ATHLETE.md` with the sections in `docs/setup.md` → Then (Context, Goals, Constraints, Strength, Health,
-Preferences, Next steps, Decisions), including what the data showed in step 3. Short sections; every review reads it first, so keep it current. Add goal races to
-`data/races.json → goals`.
+The archive is the slow part, so it starts first:
+- **Strava:** ask them to request it now: Strava (web) → Settings → My Account → *Download or Delete Your Account* →
+  *Request your archive*. Strava emails a link, usually within a few hours. Record `history.requested`.
+- **No Strava:** the watch's own export into `activity-files/` (Garmin: account data export; COROS, Suunto: their
+  bulk export; any FIT / GPX / TCX). If they have it already: `cd build && python3 import_files.py` shows how many runs
+  it found (docs/integrations.md → Without Strava).
+- Already have the archive: unzip into `strava-export/` (`activities.csv` + `activities/`), or point
+  `STRAVA_EXPORT_DIR` at it.
 
-## 5. First data and pages
+## 2. Connect the apps
 
-Run the `sports-refresh` skill (recent runs since the archive, watch data if any), then look at the pages with the
-user and explain what each shows (docs/pages.md). Past races: ask which runs were races and confirm them in
-`races.json`. No plan yet: offer a first run review, which builds one with them.
+Ask which they use (watch brand, Strava subscription, Hevy for the gym, intervals.icu), then connect only what the
+first pages need now; the rest goes to `later`. Check each with a cheap call before relying on it, and record it in
+`connections`:
+- **Strava MCP** (needs a Strava subscription): `get_athlete_profile`. Not connected: in Claude Code,
+  `claude mcp add --transport http strava https://mcp.strava.com/mcp`, then `/mcp` to sign in (SETUP.md → Connect
+  the MCP servers); a new MCP server may need the agent restarted: say so, and that setup resumes where it was.
+- **COROS MCP** (COROS watches): `queryUserInfo`. Gives FIT files with heart rate, recovery, workouts on the watch.
+- **Hevy** (Hevy Pro): `HEVY_API_KEY`. **intervals.icu** (recovery for other watches): `INTERVALS_API_KEY`, checked
+  with `cd build && python3 intervals.py --days 7`. Keys go where the agent sees them (Claude Code:
+  `.claude/settings.local.json → env`), never in a file that's committed.
+- `python3 --version` ≥ 3.12, quietly; only mention it if it fails.
+
+## 3. The essentials
+
+`docs/setup.md` → The essentials: their running now, goal, races, days, health, other sports and gym, watch and
+apps. Some are already answered (steps 0–2); ask the rest, three at a time. Everything in docs/setup.md → Later
+gets its default now and is listed on the welcome page; mention once that they can change any of it whenever they
+like. Pain or injuries they mention: logged as observations now (`docs/coaching.md` → Pain: ask, log, follow up).
+
+Summarise what you understood in a few lines and let them correct it. Then write:
+- `config.json` from `config.example.json`: timezone, units, `modules` for what's connected, `sports` for their other
+  sports, `data_sources`; `hr` from what they know, else placeholders (max 190, LTHR 170, LT1 148, threshold
+  300 s/km) with `hr.note` saying so (`zones: "placeholder"`). `python3 build/validate.py config.json`.
+- `ATHLETE.md` with the sections in docs/setup.md → Then; goal races in `data/races.json → goals`.
+
+## 4. Recent runs and the first pages (same day)
+
+Don't wait for the archive:
+- **Strava MCP:** `list_activities(range_start = 16 weeks back, include_tags=true, first=100)` (page if needed), keep
+  `sport_type == "Run"` → `data/snapshots/strava_runs_<today>.json` (the refresh format, `skills/sports-refresh` →
+  step 1). Summaries only: distances, times, names, but no heart rate.
+- **COROS:** also download the FIT files of those runs (sports-refresh → step 2; 50 a day): they carry heart rate,
+  so zones and the HR pages work before the archive arrives.
+- `cd build && python3 refresh.py`. Pages that need heart rate show a "waiting for your data" note until it comes.
+  Open the overview with them and say in two lines what it shows now and what fills in later.
+
+## 5. Heart-rate zones
+
+From the runs with HR (COROS FIT files, activity files or the archive): `docs/setup.md` → Settings from the data
+(max HR, LTHR, LT1, zones, threshold pace, the reference HR). Show the numbers with the evidence in a short table and
+let them correct it. With only a few weeks of data, mark it `zones: "provisional"` and put "re-estimate zones from
+the full history" in `later`. No HR at all yet: Strava's own zones (`get_athlete_zones`) if they set them, else the
+placeholders stay, and the plan uses them as provisional. Rewrite `config.json → hr`, validate, rebuild.
+
+## 6. When the history arrives
+
+(Often a later session: the athlete says "the archive is here".) Unzip it into `strava-export/` (or files into
+`activity-files/`), `cd build && python3 refresh.py` (extract takes a few minutes for years of runs), then:
+re-estimate the zones from the whole history (step 5, now `zones: "data"`); past races: propose the runs named or
+tagged as races and confirm them in `races.json`; if the plan was built on provisional numbers, check it still fits
+(`python3 build/plan_start.py`) and say whether anything changes.
+
+## 7. What they came for
+
+Usually a plan: run the `sports-plan` skill now, with what setup already learnt (don't ask again). Otherwise do
+what they asked. Then:
+- mark `done: true` in `data/setup.json` once the essentials, the zones (provisional is fine) and their request are
+  done; anything still waiting stays in `later`;
+- tell them how a normal week goes, in three lines: "update my pages", "how did the week go?" for the weekly review,
+  and pain reported any day, not only at reviews.
 
 Don't commit anything unless the user asks.
-
-## 6. Before you finish
-
-Tell the athlete how the coaching works day to day, in two or three sentences: a review each week (or when they ask),
-and **pain reported any day, not only at reviews**: as soon as something hurts, even a little, they tell you; it is
-logged as an observation and followed up at every review until it's gone (`docs/coaching.md` → Pain: ask, log,
-follow up). Pain or injuries they mentioned in the interview are logged now, the same way.

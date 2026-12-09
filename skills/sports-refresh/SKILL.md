@@ -4,6 +4,9 @@ description: Refresh the running pages with new data. Pulls new runs (Strava MCP
 argument-hint: "[optional: date range or 'health only']"
 ---
 
+**No `config.json` yet** (or `data/setup.json` not done): run `sports-setup` instead, with this request as where it
+ends.
+
 Refresh the data of the project folder. **Read the athlete file first** (`ATHLETE.md`, or `config.json → athlete_file`) (their accounts, notes on their
 data and any extra steps; it wins over this checklist), then `AGENTS.md`. Snapshot formats: `schemas/` and
 `docs/data.md`; MCP quirks: `docs/sources.md`.

@@ -1,0 +1,36 @@
+{
+  "$comment": "data/setup.json: where a new athlete's setup stands, written by the sports-setup skill after each step and shown by build/welcome.py on welcome.html. Only what a script can't see for itself: what the athlete asked for, whether the archive was requested, which apps the agent checked, which interview topics are answered. The rest (archive present, config, pages, plan) welcome.py checks on disk.",
+  "type": "object",
+  "required": ["started"],
+  "properties": {
+    "started": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+    "asked": {"type": "string", "$comment": "what the athlete wanted when setup began, in their words ('a plan for the Valencia half'): where setup ends"},
+    "history": {
+      "type": "object",
+      "properties": {
+        "source": {"enum": ["strava", "files", "none"], "$comment": "the Strava archive, the watch's own export, or no history"},
+        "requested": {"type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "$comment": "the day the Strava archive was requested"}
+      }
+    },
+    "connections": {
+      "type": "object",
+      "$comment": "strava, coros, hevy, intervals… as the agent checked them",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["status"],
+        "properties": {
+          "status": {"enum": ["ok", "todo", "later", "no"]},
+          "note": {"type": "string"}
+        }
+      }
+    },
+    "answered": {
+      "type": "array",
+      "$comment": "interview topics answered (docs/setup.md): running, goal, races, days, health, sports, apps; and any of the later ones",
+      "items": {"type": "string"}
+    },
+    "zones": {"enum": ["placeholder", "provisional", "data", "athlete"], "$comment": "where config.json → hr comes from: rough defaults, the last weeks only, the whole history, or the athlete's own numbers"},
+    "later": {"type": "array", "items": {"type": "string"}, "$comment": "things left for later, shown as a list (e.g. 'connect Hevy', 're-estimate zones when the archive arrives')"},
+    "done": {"type": "boolean"}
+  }
+}

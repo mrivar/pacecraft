@@ -20,7 +20,8 @@ _INSIDE = not (_ENGINE / "config.json").exists() and (_ENGINE.parent / "config.j
 ROOT = Path(os.environ.get("SPORTS_ROOT") or (_ENGINE.parent if _INSIDE else _ENGINE)).resolve()
 _PATH = Path(os.environ.get("SPORTS_CONFIG") or ROOT / "config.json")  # SPORTS_CONFIG: another config (tests, demo)
 if not _PATH.exists():
-    sys.exit(f"{_PATH} is missing: copy config.example.json to config.json and fill it in")
+    sys.exit(f"{_PATH} is missing: this project isn't set up yet. Ask your agent to set up pacecraft "
+             "(skills/sports-setup); by hand: copy config.example.json to config.json and fill it in (docs/config.md)")
 CFG = json.loads(_PATH.read_text())
 
 # Where the archive and the stream cache are: the environment, else folders in the project (ignored by git). The
@@ -30,7 +31,9 @@ CFG = json.loads(_PATH.read_text())
 ISOLATED = bool(CFG.get("isolated"))
 _ENV = {} if ISOLATED else os.environ
 _STRAVA, FILES_DIR = ROOT / "strava-export", Path(_ENV.get("ACTIVITY_FILES_DIR") or ROOT / "activity-files")
-FROM_FILES = not _ENV.get("STRAVA_EXPORT_DIR") and not (_STRAVA / "activities.csv").exists() and FILES_DIR.is_dir()
+# No archive yet (a new athlete waiting for Strava's email) counts as activity files too: import_files.py makes an empty
+# table, and the runs come from the Strava MCP's snapshots until the history arrives.
+FROM_FILES = not _ENV.get("STRAVA_EXPORT_DIR") and not (_STRAVA / "activities.csv").exists()
 EXPORT_DIR = Path(_ENV.get("STRAVA_EXPORT_DIR") or (FILES_DIR if FROM_FILES else _STRAVA)).resolve()
 CACHE_DIR = Path(_ENV.get("SPORTS_CACHE_DIR") or ROOT / ".cache").resolve()
 

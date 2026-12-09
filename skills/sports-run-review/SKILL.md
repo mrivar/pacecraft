@@ -1,10 +1,12 @@
 ---
 name: sports-run-review
-description: Review how the running plan is going and adjust it. Modes - weekly check-in (planned vs actual, easy-run discipline, load balance, readiness; adjust the next weeks and push them to the watch), block review (end of a training phase - fitness trends, paces, zones, the next block), race debrief and checkpoints. Use whenever the user asks how training is going, reports pain, illness, missed runs or fixed dates, wants the next sessions on the watch, or finished a race. Also builds the first plan when there is none.
+description: Review how the running plan is going and adjust it. Modes - weekly check-in (planned vs actual, easy-run discipline, load balance, readiness; adjust the next weeks and push them to the watch), block review (end of a training phase - fitness trends, paces, zones, the next block), race debrief and checkpoints. Use whenever the user asks how training is going, reports pain, illness, missed runs or fixed dates, wants the next sessions on the watch, or finished a race. A first plan or a plan for a new goal is sports-plan.
 argument-hint: "[weekly | block | race] [notes, e.g. 'left calf sore', 'away 3-10 May']"
 ---
 
-Coach the plan of the project folder. **Read the athlete file first** (`ATHLETE.md`, or `config.json → athlete_file`) (goals, constraints, injuries,
+Coach the plan of the project folder. **No `config.json` yet** (or `data/setup.json` not done): run `sports-setup`
+instead, with this request as where it ends. **No plan yet** (`data/plan.json` has no weeks), or the athlete wants a
+new one for a new goal: run `sports-plan`. **Read the athlete file first** (`ATHLETE.md`, or `config.json → athlete_file`) (goals, constraints, injuries,
 decisions: they win over everything here), then `docs/coaching.md` (the method: principles, adjustment rules, review
 modes, how a review is recorded), `data/plan.json`, and the **latest entry of `data/reviews.json`** (start from what it
 flagged, changed and said to watch: each `watch_next` item gets answered in this review's `follow_up`).
@@ -32,13 +34,7 @@ Injury-prevention strength, with its evidence level.
 
 ## 2. No plan yet?
 
-If `data/plan.json` has no weeks, build the first one with the athlete: their goal races (`races.json → goals`), how
-many days a week they can run, their long-run day, other sports and gym days, injuries. Start from what the data says
-(weekly km of the last 12 weeks, easy share, long-run length; pages: history, load, fitness), apply
-`docs/coaching.md` → Principles, and agree it before writing it. Include injury-prevention strength
-(`docs/coaching.md` → Injury-prevention strength for runners): two short sessions a week picked by their injuries,
-other sports and terrain, in `leg_routines` (or the strength plan when the strength module is on). Write `weeks` (with `km`, `long_km`, phases),
-`load_targets` if they differ from the defaults, `paces`, `rules`, `intro`; then rebuild.
+The first plan, or a new one for a new goal, is the `sports-plan` skill: run it instead of a review.
 
 ## 3. Pick the mode
 
