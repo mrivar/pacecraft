@@ -973,12 +973,10 @@ def climb_vam(g, d, alt, moving):
 # HR sports in the load balance (config.json → sports.load, by COROS sport code), and when a moment counts as playing
 _LOAD = {int(k): v for k, v in SPORTS.get("load", {}).items()}
 SPORT_NAMES = {k: v["name"] for k, v in _LOAD.items()}
-_PLAY = next((v for v in _LOAD.values() if v.get("play_hr")), {})
-# Minutes played: on court HR stays high (futsal: ~165-195), on the bench it falls ~30-50 bpm within a
-# couple of minutes. A recorded point counts as played when the 30 s median HR is >= PLAY_HR;
-# bench stretches shorter than PLAY_MIN_S are kept as play (a breather on court) and play stretches
-# shorter than that are dropped (warm-up bursts). Works on paused and continuous recordings alike.
-PLAY_HR, PLAY_MIN_S = _PLAY.get("play_hr"), _PLAY.get("play_min_s", 60)
+# Minutes played, per team sport (its play_hr / play_min_s): on court HR stays high (futsal: ~165-195), on the bench it
+# falls ~30-50 bpm within a couple of minutes. A recorded point counts as played when the 30 s median HR is >= play_hr;
+# bench stretches shorter than play_min_s (default 60) are kept as play (a breather on court) and play stretches shorter
+# than that are dropped (warm-up bursts). Works on paused and continuous recordings alike.
 
 
 def play_spans(on):
@@ -996,14 +994,14 @@ def play_spans(on):
     return out
 
 
-def played_mask(hr, gap):
-    """Per 5 s grid point: on court or not (see PLAY_HR)."""
+def played_mask(hr, gap, play_hr, play_min_s=60):
+    """Per 5 s grid point: on court or not (see the minutes-played note above)."""
     n, w = len(hr), 30 // STEP // 2
     on = []
     for i in range(n):
         win = [h for j, h in enumerate(hr[max(0, i - w):i + w + 1], max(0, i - w)) if h and not gap[j]]
-        on.append(not gap[i] and bool(win) and st.median(win) >= PLAY_HR)
-    k = PLAY_MIN_S // STEP
+        on.append(not gap[i] and bool(win) and st.median(win) >= play_hr)
+    k = play_min_s // STEP
 
     def runs(flags):
         i = 0
@@ -1060,7 +1058,8 @@ def other_activities(cache: Path, te) -> list[dict]:
             hr = interp(stream["t"], stream["hr"], g)
             gap = gaps(stream["t"], len(g))
             split = trimp_split(hr, gap)
-            on = played_mask(hr, gap) if _LOAD[a["sport"]].get("play_hr") else [False] * len(g)  # on court: team sports only
+            cfg = _LOAD[a["sport"]]
+            on = played_mask(hr, gap, cfg["play_hr"], cfg.get("play_min_s", 60)) if cfg.get("play_hr") else [False] * len(g)  # on court
             row.update(duration=stream["t"][-1], played=sum(on) * STEP, avg_hr=round(st.mean(h for h in stream["hr"] if h), 1),
                        load=round(sum(split), 1), load_split=[round(x, 1) for x in split],
                        # for the match chart on strength.html: HR every 10 s (None in recording gaps), play as [start, end] s

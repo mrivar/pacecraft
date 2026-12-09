@@ -32,8 +32,8 @@ No plan yet? The first review builds one with you, around your goal race and the
 **Overview** of the week and the month · the **Plan** week by week · every **Review** and observation · **Load**
 (how hard you train, against the phase's target) · **Fitness** (pace at a fixed easy heart rate, drift) · **Races**
 (race-day plans, PRs, build-ups) · **History** · and, optionally, **Recovery** (HRV, resting HR, sleep) and
-**Strength** (gym logs). Light and dark, phone-friendly, metric or imperial. What each page shows:
-[docs/pages.md](docs/pages.md).
+**Strength** (gym logs). Light and dark, phone-friendly, metric or imperial; they open in any browser, or inside Obsidian if your project lives in
+a vault. What each page shows: [docs/pages.md](docs/pages.md).
 
 ## Try it
 

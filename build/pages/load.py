@@ -7,7 +7,7 @@ from datetime import date, datetime, timedelta
 from html import escape
 
 from config import MODULES, LT1, RECENT_FROM, LTHR, ZONES_COMPARE, ZONES_COMPARE_LABEL, ZONES_COMPARE_NOTE, ZONES_NOTE
-from .common import DATA, FOOTBALL, RECENT, RECENT_D, RECENT_TXT, HEALTH, OTHER, PACE_U, PERIODS, PHASES, PLAN, RUNS, RUNS_AND, RUNS_PLUS, RUN_TYPES, UPDATED, ZONE_COLOURS, ZONE_NAMES, box, by_period, card, day, details, ms, pace, page, period_of, table, tiles, when_txt, win_panes, win_toggle, zone_rows
+from .common import DATA, TEAM, team_txt, RECENT, RECENT_D, RECENT_TXT, HEALTH, OTHER, PACE_U, PERIODS, PHASES, PLAN, RUNS, RUNS_AND, RUNS_PLUS, RUN_TYPES, UPDATED, ZONE_COLOURS, ZONE_NAMES, box, by_period, card, day, details, ms, pace, page, period_of, table, tiles, when_txt, win_panes, win_toggle, zone_rows
 
 
 # ══ load.html: intensity section ═════════════════════════════════════════════
@@ -112,9 +112,10 @@ LB_PANES = []  # the load-mix window panes, filled by load_balance() and reused 
 
 
 def load_events():
-    """(date, name, kind, split, coros) for every run and football session with a load."""
+    """(date, name, kind, split, coros) for every run and team-sport session (config.json → sports.load) with a load."""
     ev = [(day(r), r["name"], r["type"], r["load_split"], r.get("coros")) for r in RUNS if r.get("load_split")]
-    ev += [(date.fromisoformat(a["start_local"][:10]), "⚽ Football", a["sport"], a["load_split"], a.get("coros")) for a in OTHER if a.get("load_split")]
+    ev += [(date.fromisoformat(a["start_local"][:10]), f'{TEAM[a["sport"]]["emoji"]} {TEAM[a["sport"]]["label"]}' if a["sport"] in TEAM else a["sport"].capitalize(),
+            a["sport"], a["load_split"], a.get("coros")) for a in OTHER if a.get("load_split")]
     return sorted(ev, key=lambda e: e[0])
 
 
@@ -204,7 +205,7 @@ def load_balance():
     advice = {
         ("low", "short"): "Too little easy running: keep easy and long runs under {lt1} bpm (walk the hills if needed) before adding any quality.",
         ("high", "over"): "Most load sits between LT1 and threshold (\"grey zone\"). Slow the easy runs down; that is where the missing low-aerobic load comes from.",
-        ("anaerobic", "over"): "More anaerobic work than this phase needs: cut the next repeats/quality session to ~2/3 until it's back in range" + (" (football counts)" if FOOTBALL else "") + ". Strides stay: they cost almost nothing and keep the speed.",
+        ("anaerobic", "over"): "More anaerobic work than this phase needs: cut the next repeats/quality session to ~2/3 until it's back in range" + (f" ({team_txt(sep=' and ')} count{'s' if len(TEAM) == 1 else ''})" if TEAM else "") + ". Strides stay: they cost almost nothing and keep the speed.",
         ("anaerobic", "short"): "The phase calls for some fast work: keep the quality session (repeats or threshold) in the plan.",
         ("high", "short"): "Little tempo/threshold work for this phase: make sure the quality session is done at the planned intensity.",
         ("low", "over"): "Almost everything is easy: fine in base, but this phase wants a bit more quality.",

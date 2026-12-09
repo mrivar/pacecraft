@@ -4,8 +4,7 @@ from datetime import date, timedelta
 from html import escape
 
 
-from metrics import PLAY_HR
-from .common import DAYS, LEG_RX, OTHER, PLAN, RACES_DOC, RUNS, STRENGTH, day, dist_txt
+from .common import DAYS, TEAM, LEG_RX, OTHER, PLAN, RACES_DOC, RUNS, STRENGTH, day, dist_txt
 
 
 def week_days(w):
@@ -34,22 +33,24 @@ def plan_week(monday: date):
 
 
 def day_done(dd, planned, today):
-    """What was actually done on a plan day: ✓ km · median HR per run, ✓ football · minutes played, ✓ leg session (Hevy).
-    ✗ for a missed run or football session once the day is over, and for a planned leg session once its week is over
+    """What was actually done on a plan day: ✓ km · median HR per run, ✓ a team sport (config.json → sports.load) · minutes
+    played, ✓ leg session (Hevy). ✗ for a missed run or team-sport session once the day is over, and for a planned leg session once its week is over
     without enough leg sessions in Hevy (any day of the week counts; the week's planned leg sessions are matched in order)."""
     done = [r for r in RUNS if day(r) == dd]
-    football = [a for a in OTHER if date.fromisoformat(a["start_local"][:10]) == dd]
+    team = [a for a in OTHER if date.fromisoformat(a["start_local"][:10]) == dd and a["sport"] in TEAM]
     out = "".join(f'<span class="done"><i>{dist_txt((r.get("distance") or 0) / 1000, ".1f")}</i> · <i>{r.get("hr_med") or "–"} bpm</i></span>' for r in done)
-    for a in football:
+    for a in team:
+        t = TEAM[a["sport"]]
         played = f" · {a['played'] / 60:.0f}' played" if a.get("played") else ""
-        tip = (f' title="Estimated from HR: time with HR ≥ {PLAY_HR} bpm, out of {a["duration"] / 60:.0f}\' recorded"'
+        tip = (f' title="Estimated from HR: time with HR ≥ {t["play_hr"]} bpm, out of {a["duration"] / 60:.0f}\' recorded"'
                if a.get("played") else "")
-        out += f'<span class="done"{tip}>Football{played}</span>'
+        out += f'<span class="done"{tip}>{t["label"]}{played}</span>'
     out += "".join(f'<span class="done" title="{escape(x["title"])}">Legs · {x["leg_sets"]} sets</span>' for x in STRENGTH if x["leg"] and x["date"] == dd.isoformat())
     if dd < today and not done and any(x["t"] in RUN_SESSIONS for x in planned):
         out += '<span class="miss">not run</span>'
-    if dd < today and not football and any(x["t"] == "football" for x in planned):
-        out += '<span class="miss">no football</span>'
+    for sp in dict.fromkeys(x["t"] for x in planned if x["t"] in TEAM):  # a planned team sport with no session that day
+        if dd < today and not any(a["sport"] == sp for a in team):
+            out += f'<span class="miss">no {TEAM[sp]["label"].lower()}</span>'
     monday = dd - timedelta(days=dd.weekday())
     if any(x["t"] == "legs" for x in planned) and monday + timedelta(days=6) < today and (w := plan_week(monday)):
         days = week_days(w)

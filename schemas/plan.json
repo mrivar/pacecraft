@@ -48,15 +48,9 @@
         ],
         "properties": {
          "t": {
-          "enum": [
-           "easy",
-           "long",
-           "quality",
-           "race",
-           "rest",
-           "football",
-           "legs"
-          ]
+          "type": "string",
+          "pattern": "^[a-z_]+$",
+          "description": "easy, long, quality, race, rest, legs, or a team sport's name (config.json → sports.load), e.g. football"
          },
          "txt": {
           "type": "string"
@@ -104,9 +98,6 @@
        null
       ]
      },
-     "football_ok": {
-      "type": "boolean"
-     },
      "deload": {
       "type": "boolean"
      },
@@ -130,6 +121,13 @@
      "note_review": {
       "type": "string",
       "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+     },
+     "open": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "team sports this week can take on their days (config.json → sports.load → days)"
      }
     }
    }
@@ -275,13 +273,6 @@
       }
      }
     }
-   }
-  },
-  "football_dates": {
-   "type": "array",
-   "items": {
-    "type": "string",
-    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
    }
   },
   "aims": {
@@ -464,15 +455,9 @@
           ],
           "properties": {
            "t": {
-            "enum": [
-             "easy",
-             "long",
-             "quality",
-             "race",
-             "rest",
-             "football",
-             "legs"
-            ]
+            "type": "string",
+            "pattern": "^[a-z_]+$",
+            "description": "easy, long, quality, race, rest, legs, or a team sport's name (config.json → sports.load), e.g. football"
            },
            "txt": {
             "type": "string"
@@ -487,6 +472,61 @@
       }
      }
     }
+   }
+  },
+  "swaps": {
+   "type": "object",
+   "description": "per team sport: how a week takes it",
+   "additionalProperties": {
+    "type": "object",
+    "properties": {
+     "pill": {
+      "type": "object",
+      "properties": {
+       "base": {
+        "type": "string"
+       },
+       "other": {
+        "type": "string"
+       }
+      },
+      "description": "the pill's tooltip on plan.html, in base and in other phases"
+     },
+     "week": {
+      "type": "object",
+      "properties": {
+       "base": {
+        "type": "string"
+       },
+       "other": {
+        "type": "string"
+       }
+      },
+      "description": "the overview week heading's swap hint"
+     },
+     "note": {
+      "type": "string",
+      "description": "a sentence under Week by week on plan.html (HTML allowed)"
+     }
+    }
+   }
+  },
+  "sport_dates": {
+   "type": "object",
+   "description": "per team sport: dates fixed by the athlete (kept by the run review)",
+   "additionalProperties": {
+    "type": "array",
+    "items": {
+     "type": "string",
+     "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    }
+   }
+  },
+  "sport_notes": {
+   "type": "object",
+   "description": "per team sport: notes about its dates (confirmed, cancelled…)",
+   "additionalProperties": {
+    "type": "string"
    }
   }
  }

@@ -8,7 +8,7 @@ from datetime import date, timedelta
 from html import escape
 
 
-from config import REF_HR
+from config import EFF_U, FT_PER_M, GRADE_K, GRADE_U, IMPERIAL, KM_PER_UNIT, REF_HR, VAM_U
 from .common import RECENT, CLIMB_GRADE, CLIMB_SEG, DAYS, DIST_U, D_KM, ELEV_U, HEALTH, PACE_U, PERIODS, PLAN, RACES_DOC, RUNS, RUNS_DOC, UPDATED, best_efforts, box, by_period, card, day, dist_txt, dur, elev_txt, km_in_window, ms, pace, page, parse_time, parts_txt, period_keys, period_of, race_distance, rich, score_badge, slot, table, tiles, when_txt
 
 
@@ -17,6 +17,7 @@ from .common import RECENT, CLIMB_GRADE, CLIMB_SEG, DAYS, DIST_U, D_KM, ELEV_U, 
 TRAIL_CLIMB_M = 100   # effort-km: 1 km per this many metres of climbing (a personal factor couldn't be fitted yet: README)
 TRAIL_REF_HR = 170    # effort-km/h is shifted to this HR along the HR/speed slope (races sit at 165-175)
 HILL_M_PER_KM, HILL_MIN_KM = 25, 3   # hilly training runs in the trail table: at least this steep and this long
+CLIMB_RULE = f"1 mi per {TRAIL_CLIMB_M * 5.28:.0f} ft" if IMPERIAL else f"1 km per {TRAIL_CLIMB_M} m"  # the effort-distance rule, as shown
 SLOPE = RUNS_DOC.get("hr_speed_slope") or 29.3  # bpm per m/s, between-run (metrics.py → pooled_slope)
 
 
@@ -161,17 +162,18 @@ def races_page():
         gap = 1000 / r["gap_speed"] if r.get("gap_speed") else None
         cv = r.get("climb_vam")  # metres per hour on the climbing stretches only (metrics.py → climb_vam)
         tag = (f' <span class="pill tag-trail">{escape(e["effort"])}</span>' if e["race"] else ' <span class="pill">training</span>')
-        trail_rows.append([e["date"], escape(e["name"]) + tag, dist_txt(km, ".1f", False), elev_txt(gain, ".0f", False), f"{gain / km:.0f}", dur(mt), pace(gap),
-                           f'<span title="{r["climb_m"]} m gained in {r["climb_s"] / 60:.0f} min of climbing">{cv}</span>' if cv else "–", f"{e['eff']:.1f}", f"{e['hr']:.0f}", f"<b>{e['eff_ref']:.1f}</b>"])
-        pt = {"x": ms(e["date"]), "y": round(e["eff_ref"], 2), "title": e["name"], "label": f"effort-km/h at HR {TRAIL_REF_HR}",
-              "sub": f"{when_txt(e['date'])} · {dist_txt(km, ".1f")} · +{gain:.0f} m · {dur(mt)}",
-              "extra": [{"value": f"{e['eff']:.1f}", "label": "effort-km/h as run"}, {"value": f"{e['hr']:.0f}", "label": "avg HR"}]
+        trail_rows.append([e["date"], escape(e["name"]) + tag, dist_txt(km, ".1f", False), elev_txt(gain, ".0f", False), f"{gain / km * GRADE_K:.0f}", dur(mt), pace(gap),
+                           f'<span title="{elev_txt(r["climb_m"])} gained in {r["climb_s"] / 60:.0f} min of climbing">{round(cv * FT_PER_M)}</span>' if cv else "–",
+                           f"{e['eff'] / KM_PER_UNIT:.1f}", f"{e['hr']:.0f}", f"<b>{e['eff_ref'] / KM_PER_UNIT:.1f}</b>"])
+        pt = {"x": ms(e["date"]), "y": round(e["eff_ref"] / KM_PER_UNIT, 2), "title": e["name"], "label": f"{EFF_U}/h at HR {TRAIL_REF_HR}",
+              "sub": f"{when_txt(e['date'])} · {dist_txt(km, ".1f")} · +{elev_txt(gain, ".0f")} · {dur(mt)}",
+              "extra": [{"value": f"{e['eff'] / KM_PER_UNIT:.1f}", "label": f"{EFF_U}/h as run"}, {"value": f"{e['hr']:.0f}", "label": "avg HR"}]
                        + ([{"value": e["effort"], "label": "effort"}] if e["race"] else [])}
         (trail_pts if e["race"] else hill_pts).append(pt)
         if r.get("climb_vam"):  # climbing speed against steepness, one series per year
             climb_pts.setdefault((e["date"][:4], e["race"]), []).append(
-                {"x": round(gain / km), "y": r["climb_vam"], "title": e["name"], "label": "climb VAM (m/h)",
-                 "sub": f"{when_txt(e['date'])} · {dist_txt(km, ".1f")} · +{gain:.0f} m", "extra": [{"value": f"{gain / km:.0f}", "label": "m/km"},
+                {"x": round(gain / km * GRADE_K), "y": round(r["climb_vam"] * FT_PER_M), "title": e["name"], "label": f"climb VAM ({VAM_U})",
+                 "sub": f"{when_txt(e['date'])} · {dist_txt(km, ".1f")} · +{elev_txt(gain, ".0f")}", "extra": [{"value": f"{gain / km * GRADE_K:.0f}", "label": GRADE_U},
                  {"value": e["effort"], "label": "kind"}, {"value": f"{e['hr']:.0f}", "label": "avg HR"}]})
 
     # Next races: one row of short cards (link down to the plan), then each race's full plan at full width
@@ -188,7 +190,7 @@ def races_page():
             "p10": prog[10], "p10pr": pr_line(prog[10]), "p21": prog[21], "p21pr": pr_line(prog[21]), "trail": trail_pts, "hills": hill_pts,
             "climb": [{"year": y, "race": race, "points": p} for (y, race), p in sorted(climb_pts.items())], "climbTrend": climb_trend(climb_pts)}
     steep = max((e for e in trail_efforts() if e["race"]), key=lambda e: e["gain"] / e["km"], default=None)
-    steepest = f' (the steepest race: {escape(steep["name"])}, {steep["gain"] / steep["km"]:.0f} m/km)' if steep else ""
+    steepest = f' (the steepest race: {escape(steep["name"])}, {steep["gain"] / steep["km"] * GRADE_K:.0f} {GRADE_U})' if steep else ""
     endurance_txt = ((f'If race times followed the usual endurance curve (<a href="#sources">Riegel</a>, exponent 1.06), your 10K best of {dur(t10)} would predict\n'
                       f"{dur(t10 * (D_KM['hm'] / 10) ** 1.06)} for the half and {dur(t10 * (D_KM['m'] / 10) ** 1.06)} for the marathon.")
                      + ("\nYour actual bests imply an exponent of " + " and ".join(f"<b>{e:.2f}</b> up to the {n}" for e, n in ((exp_hm, "half"), (exp_m, "marathon")) if e) + "."
@@ -233,18 +235,18 @@ Week-by-week training is on <a href="plan.html">Plan</a>.</p>
 {slot("races.html", "build-ups", ctx)}
 
 <h2>Trail races</h2>
-<p class="sub">Trail times can't be compared directly: courses differ in climbing and terrain. "Effort-km per hour" (distance + 1 km per {TRAIL_CLIMB_M} m of climbing)
+<p class="sub">Trail times can't be compared directly: courses differ in climbing and terrain. "{EFF_U.capitalize()} per hour" (distance + {CLIMB_RULE} of climbing)
 makes them roughly comparable, and <b>at HR {TRAIL_REF_HR}</b> it also takes out how hard each one was run: the same shift along your HR/speed slope
-({SLOPE:.0f} bpm per m/s) that pace at {REF_HR} bpm uses. That last column is the one to follow for progress. Hilly training runs (≥ {HILL_M_PER_KM} m/km, {dist_txt(HILL_MIN_KM, "g")} or more, no interval sessions) add points between races;
-they are shorter and further from {TRAIL_REF_HR} bpm, so they read higher and noisier. <b>Climb VAM</b> is metres gained per hour on the climbs only ({CLIMB_SEG} m stretches rising ≥ {CLIMB_GRADE:.0%}, hover for the metres and minutes): how fast you go up, apart from the flats and descents.
-It also rises with steepness (on steep ground you gain more height per minute even walking), so read it next to m/km. Strava's grade-adjusted pace (GAP) is shown where Strava's export has it.</p>
+({SLOPE:.0f} bpm per m/s) that pace at {REF_HR} bpm uses. That last column is the one to follow for progress. Hilly training runs (≥ {HILL_M_PER_KM * GRADE_K:.0f} {GRADE_U}, {dist_txt(HILL_MIN_KM, "g")} or more, no interval sessions) add points between races;
+they are shorter and further from {TRAIL_REF_HR} bpm, so they read higher and noisier. <b>Climb VAM</b> is {"feet" if IMPERIAL else "metres"} gained per hour on the climbs only ({elev_txt(CLIMB_SEG, ".0f")} stretches rising ≥ {CLIMB_GRADE:.0%}, hover for the {"feet" if IMPERIAL else "metres"} and minutes): how fast you go up, apart from the flats and descents.
+It also rises with steepness (on steep ground you gain more height per minute even walking), so read it next to {GRADE_U}. Strava's grade-adjusted pace (GAP) is shown where Strava's export has it.</p>
 <div class="card" id="trail-charts"><h3>Trail progress</h3>
-<div class="toggle" role="tablist" aria-label="Trail chart"><button data-pane="effort" class="on">Effort-km/h at HR {TRAIL_REF_HR}</button><button data-pane="climb">Climbing vs steepness</button></div>
+<div class="toggle" role="tablist" aria-label="Trail chart"><button data-pane="effort" class="on">{EFF_U.capitalize()}/h at HR {TRAIL_REF_HR}</button><button data-pane="climb">Climbing vs steepness</button></div>
 <div data-pane-body="effort"><p class="desc">Am I fitter on hills? Higher is fitter. Green: trail races; grey: hilly training runs. Hover for the effort as run and the average HR.</p><div class="chart" id="c-trail"></div></div>
-<div data-pane-body="climb" hidden><p class="desc">Do I climb well for the gradient? Climb VAM (up) against the course's m/km (across), coloured by year, filled dots = races, hollow = training runs; the dashed line is the trend over all points. Above it = climbed faster than the gradient alone explains. Not HR-adjusted, so a race sits higher than an easy run.</p><div class="chart" id="c-climb"></div></div>
+<div data-pane-body="climb" hidden><p class="desc">Do I climb well for the gradient? Climb VAM (up) against the course's {GRADE_U} (across), coloured by year, filled dots = races, hollow = training runs; the dashed line is the trend over all points. Above it = climbed faster than the gradient alone explains. Not HR-adjusted, so a race sits higher than an easy run.</p><div class="chart" id="c-climb"></div></div>
 </div>
-<div class="card">{table(["Date", "Race or run", DIST_U, f"Gain ({ELEV_U})", "m/km", "Time", "GAP", "Climb VAM (m/h)", "Effort-km/h", "Avg HR", f"@ HR {TRAIL_REF_HR}"], trail_rows, num_cols=tuple(range(2, 11)))}
-<p class="small">Pills: how a race was run (race / controlled / easy, races.json → <code>effort</code>), or <i>training</i>. Steep courses read slow on the {TRAIL_CLIMB_M} m rule{steepest}; a personal climb factor needs more hilly runs with altitude first (docs/metrics.md → Races and trail).</p></div>
+<div class="card">{table(["Date", "Race or run", DIST_U, f"Gain ({ELEV_U})", GRADE_U, "Time", "GAP", f"Climb VAM ({VAM_U})", f"{EFF_U.capitalize()}/h", "Avg HR", f"@ HR {TRAIL_REF_HR}"], trail_rows, num_cols=tuple(range(2, 11)))}
+<p class="small">Pills: how a race was run (race / controlled / easy, races.json → <code>effort</code>), or <i>training</i>. Steep courses read slow on the {CLIMB_RULE} rule{steepest}; a personal climb factor needs more hilly runs with altitude first (docs/metrics.md → Races and trail).</p></div>
 {slot("races.html", "trail", ctx)}
 """
     script = r"""
@@ -266,15 +268,15 @@ document.querySelectorAll('#trail-charts .toggle button').forEach(b=>b.addEventL
   document.querySelectorAll('#trail-charts .toggle button').forEach(x=>x.classList.toggle('on',x===b));
   document.querySelectorAll('#trail-charts [data-pane-body]').forEach(x=>x.hidden=x.dataset.paneBody!==b.dataset.pane);
   if(!TC.drawn[b.dataset.pane]){TC.drawn[b.dataset.pane]=true;TC[b.dataset.pane]()}}));
-TC.climb=()=>lineChart($('#c-climb'),{height:280,x:{type:'num',fmt:'num',title:'course m/km'},y:{fmt:'num',title:'m/h on climbs'},
+TC.climb=()=>lineChart($('#c-climb'),{height:280,x:{type:'num',fmt:'num',title:'course $GRADE_U'},y:{fmt:'num',title:'$VAM_U on climbs'},
   series:[...(DATA.climbTrend?[{name:'Trend',color:'var(--ink-3)',points:DATA.climbTrend,width:1.5,dash:'5 4',noTip:true}]:[]),
     // colour = year, filled = race, hollow = training; the legend lists the years once, then the two dot styles
     ...(()=>{const ys=[...new Set(DATA.climb.map(c=>c.year))];const col=y=>CY[ys.indexOf(y)%CY.length];
       return [...ys.map(y=>({name:y,color:col(y),points:[],line:false,dots:true})),  // legend only: one filled dot per year
         ...DATA.climb.map(c=>({name:c.year,color:col(c.year),points:c.points,line:false,dots:true,r:c.race?5.5:4,hollow:!c.race,hideLegend:true}))]})(),
     {name:'race',color:'var(--ink-2)',points:[],line:false,dots:true},{name:'training',color:'var(--ink-2)',points:[],line:false,dots:true,hollow:true}]});
-lineChart($('#c-trail'),{height:280,x:{type:'time'},y:{fmt:'num',title:'effort-km/h'},series:[{name:'Hilly training run',color:'var(--ink-3)',points:DATA.hills,line:false,dots:true,r:3.5},{name:'Trail race',color:'var(--s3)',points:DATA.trail,line:false,dots:true,r:5}]});
-"""
+lineChart($('#c-trail'),{height:280,x:{type:'time'},y:{fmt:'num',title:'$EFF_U/h'},series:[{name:'Hilly training run',color:'var(--ink-3)',points:DATA.hills,line:false,dots:true,r:3.5},{name:'Trail race',color:'var(--s3)',points:DATA.trail,line:false,dots:true,r:5}]});
+""".replace("$GRADE_U", GRADE_U).replace("$VAM_U", VAM_U).replace("$EFF_U", EFF_U)
     return page("races.html", "Races", "Goal races and race plans, how pace holds up with distance, every result and PR, and build-ups before long races.", body, data, script, UPDATED, periods=True)
 
 
@@ -421,8 +423,8 @@ def controlled_estimate(g):
     speed = st.median(prior) + (hr - TRAIL_REF_HR) / SLOPE * 3.6  # km/h
     ekm = g["distance_km"] + g["gain_m"] / TRAIL_CLIMB_M
     t = ekm / speed * 3600
-    why = (f"{ekm:.0f} effort-km planned ÷ {speed:.1f} effort-km/h (median of {len(prior)} trail races at HR {TRAIL_REF_HR}, "
-           f"{st.median(prior):.1f}, shifted to HR {hr})")
+    why = (f"{ekm / KM_PER_UNIT:.0f} {EFF_U} planned ÷ {speed / KM_PER_UNIT:.1f} {EFF_U}/h (median of {len(prior)} trail races at HR {TRAIL_REF_HR}, "
+           f"{st.median(prior) / KM_PER_UNIT:.1f}, shifted to HR {hr})")
     return t * (1 - EST_TOL), t * (1 + EST_TOL), why
 
 
@@ -484,11 +486,11 @@ def race_rating(rc):
 RATING_LEGEND = (f'Race rating: 0–100, how a goal race went against its own plan (computed, never typed). '
                  f'Result ({RATE_PARTS[0][2]}): finish inside or faster than the target range = full, 0 at {RESULT_ZERO:.0%} slower. '
                  f'Execution ({RATE_PARTS[1][2]}): the plan\'s HR cap (0 at {QUAL_HR_ZERO:.0%} of the time above it; "on climbs" = '
-                 f'{CLIMB_SEG} m stretches rising ≥ {CLIMB_GRADE:.0%}) and, with a per-km plan, each km within ± {QUAL_TOL} s of it '
+                 f'{elev_txt(CLIMB_SEG, ".0f")} stretches rising ≥ {CLIMB_GRADE:.0%}) and, with a per-km plan, each km within ± {QUAL_TOL} s of it '
                  f'(0 at {QUAL_FAST_ZERO} s faster or {QUAL_SLOW_ZERO} s slower, faster free in the last {dist_txt(SPLIT_FREE)}). '
                  f'Pacing ({RATE_PARTS[2][2]}): road races without a per-km plan, second half vs first, 0 at {FADE_ZERO:.0%} slower. '
                  f'A controlled race ("controlled" in its target) is rated on execution {RATE_CONTROLLED["execution"]} and result {RATE_CONTROLLED["result"]}, '
-                 f'its result against a time computed from earlier races only: planned effort-km ÷ the median effort-km/h at HR {TRAIL_REF_HR} of the trail races '
+                 f'its result against a time computed from earlier races only: planned {EFF_U} ÷ the median {EFF_U}/h at HR {TRAIL_REF_HR} of the trail races '
                  f'in the {EST_YEARS} years before, shifted to the HR cap − {CTRL_MARGIN}, ± {EST_TOL:.0%}. '
                  'Parts that can\'t be measured (no time target, a trail race\'s halves) count for nothing and the others share the 100 points: '
                  'a race rated on execution alone shows it out of 100.')

@@ -8,17 +8,17 @@ from html import escape
 
 from config import CALENDAR_SPORTS, CAL_FROM, CFG, EASY_SHARE, LT1, MODULES, SEASON_START, SHORT_NIGHT_H
 from config import REF_HR
-from .common import CHECKPOINTS, RECENT, RECENT_TXT, DATA, DAYS, DAY_NAMES, DIST_U, FOOTBALL, HEALTH, OTHER, OTHER_SPORTS, PACE_U, PHASES, PLAN, RACES_DOC, REVIEWS, RUNS, RUNS_PLUS, STRENGTH, UPDATED, V150_AIM, V150_BY, box, card, day, dist_txt, fdate, ms, pace, page, period_of, period_start, rolling_median, v150_cls, v150_hlines, v150_now, v150_point, v150_points, v150_trailing, v150_weekly, weekly_km, win_panes, win_toggle
+from .common import CHECKPOINTS, RECENT, RECENT_TXT, DATA, DAYS, DAY_NAMES, DIST_U, TEAM, HEALTH, OTHER, OTHER_SPORTS, PACE_U, PHASES, PLAN, RACES_DOC, REVIEWS, RUNS, RUNS_PLUS, STRENGTH, UPDATED, V150_AIM, V150_BY, box, card, day, dist_txt, fdate, ms, pace, page, period_of, period_start, rolling_median, v150_cls, v150_hlines, v150_now, v150_point, v150_points, v150_trailing, v150_weekly, weekly_km, win_panes, win_toggle
 from .load import BUCKETS, LB_PANES, mix_bars, mix_cls, mix_txt
 from .races import race_plan_box
 from .strength import focus_label
 from .weeks import RACE_RUNS, RUN_SESSIONS, day_done, plan_week, week_days
 from .reviews import easy_runs
-from .plan import TYPE_LABEL, WEEK_LABELS, chip, football_open, race_link, week_note
+from .plan import TYPE_LABEL, WEEK_LABELS, _Labels, chip, race_link, team_open, week_note
 
 
 def week_grid(w, today):
-    """A plan week as day cards, with what was actually done (runs, football) under each day."""
+    """A plan week as day cards, with what was actually done (runs, team sports) under each day."""
     s0 = date.fromisoformat(w["start"])
     days = week_days(w)
     out = '<div class="wk">'
@@ -32,15 +32,20 @@ def week_grid(w, today):
 
 
 def week_block(label, w, today, grid=True):
-    """A plan week as on the overview: heading (phase, km, easier/peak week, football swap), the day cards, the note and race plans.
+    """A plan week as on the overview: heading (phase, km, easier/peak week, team-sport swap), the day cards, the note and race plans.
     grid=False leaves the day cards out (the calendar's week details)."""
     s0 = date.fromisoformat(w["start"])
-    # weeks that can take football but don't have it yet: how to swap (same rule as the "or football" pill on plan.html)
-    has_fb = any(x["t"] == "football" for d in DAYS for x in w["days"].get(d, []) if x)
-    sw = PLAN.get("football_swap", {}).get("week", {})  # plan.json → football_swap: how a week takes football
-    swap = sw.get("base" if w["phase"] == "base" else "other", "football instead of one run")
-    fb = (f' · football this week? Swap as in the <a href="plan.html#football-template">football template</a>: {swap}'
-          if not has_fb and football_open(w, s0 + timedelta(days=1), today) else "")
+    # team sports the week can still take but doesn't have yet: how to swap (same rule as the "or <sport>" pill on plan.html)
+    fb = ""
+    for sp in TEAM:
+        if any(x["t"] == sp for d in DAYS for x in w["days"].get(d, []) if x) or \
+                not any(team_open(w, sp, s0 + timedelta(days=i), today) for i in range(7)):
+            continue
+        lab = TEAM[sp]["label"].lower()
+        sw = PLAN.get("swaps", {}).get(sp, {}).get("week", {})  # plan.json → swaps → <sport>: how a week takes it
+        swap = sw.get("base" if w["phase"] == "base" else "other", f"{lab} instead of one run")
+        tpl = next((t["id"] for t in (PLAN.get("templates") or {}).get("weeks", []) if t.get("key") == sp and t.get("id")), None)
+        fb += f' · {lab} this week? ' + (f'Swap as in the <a href="plan.html#{tpl}">{lab} template</a>: {swap}' if tpl else f"Swap: {swap}")
     done = sum((r.get("distance") or 0) for r in RUNS if s0 <= day(r) < s0 + timedelta(days=7)) / 1000
     km = f"{dist_txt(done, ".0f", False)} / {dist_txt(w['km'], "g")}" if s0 <= today else f"{dist_txt(w['km'], "g")} planned"
     races_in = "".join(race_plan_box(g) for g in RACES_DOC["goals"]
@@ -52,8 +57,9 @@ def week_block(label, w, today, grid=True):
 
 
 # ── month calendar (overview): plan weeks as rows, compact day cells, details of a day or week on click
-CAL_AB = {"easy": "E", "long": "L", "quality": "Q", "race": "R", "football": "Fb", "legs": "Lg", "upper": "Up", "run": "Run",
-          **{f"other {sp}": ab for sp, ab in CALENDAR_SPORTS.items()}}  # other sports (config.json → sports.calendar): class "ci other <sport>"
+CAL_AB = _Labels({"easy": "E", "long": "L", "quality": "Q", "race": "R", "legs": "Lg", "upper": "Up", "run": "Run",
+                  **{n: t["abbr"] for n, t in TEAM.items()},  # team sports (config.json → sports.load → abbr)
+                  **{f"other {sp}": ab for sp, ab in CALENDAR_SPORTS.items()}})  # other sports (config.json → sports.calendar): class "ci other <sport>"
 
 
 def readiness_day(dd):
@@ -94,7 +100,7 @@ def day_items(dd, planned, today, ready=None):
     and a note, since the plan's readiness rule says to swap it for an easy run.
     Planned runs are matched in order with the day's runs; leg sessions follow day_done's rule (missed only once the week is over)."""
     runs = [r for r in RUNS if day(r) == dd]
-    football = [a for a in OTHER if date.fromisoformat(a["start_local"][:10]) == dd]
+    team = [a for a in OTHER if date.fromisoformat(a["start_local"][:10]) == dd and a["sport"] in TEAM]
     gym = [x for x in STRENGTH if x["date"] == dd.isoformat()]
     legs_done = [x for x in gym if x["leg"]]
     past = dd < today
@@ -133,13 +139,16 @@ def day_items(dd, planned, today, ready=None):
                 out.append(hot(r, (t, f'{TYPE_LABEL[t]} {km_(r):.1f}', "done", f'{run_line(TYPE_LABEL[t], r)} (planned: {x["txt"]})', run_line(TYPE_LABEL[t], r), sv(r["id"]))))
             else:
                 out.append((t, lab, "miss" if past else "todo", x["txt"], f"{TYPE_LABEL[t]} · not run" if past else None, None))
-        elif t == "football":
-            st_ = "done" if football else "miss" if past else "todo"
-            mins = f" {football[0]['played'] / 60:.0f}'" if football and football[0].get("played") else ""
-            line = (f"Football · {football[0]['played'] / 60:.0f}' played of {football[0]['duration'] / 60:.0f}' recorded" if football and football[0].get("played")
-                    else "Football" if football else "No football" if past else None)
-            out.append(("football", "Football" + mins, st_, x["txt"], line, sv(football[0].get("strava_id")) if football else None))
-            football = football[1:]
+        elif t in TEAM:
+            a0 = next((a for a in team if a["sport"] == t), None)
+            lab = TEAM[t]["label"]
+            st_ = "done" if a0 else "miss" if past else "todo"
+            mins = f" {a0['played'] / 60:.0f}'" if a0 and a0.get("played") else ""
+            line = (f"{lab} · {a0['played'] / 60:.0f}' played of {a0['duration'] / 60:.0f}' recorded" if a0 and a0.get("played")
+                    else lab if a0 else f"No {lab.lower()}" if past else None)
+            out.append((t, lab + mins, st_, x["txt"], line, sv(a0.get("strava_id")) if a0 else None))
+            if a0:
+                team.remove(a0)
         elif t == "legs":
             ab = "Legs A+B" if x["txt"].startswith("A + B") else "Legs A" if x["txt"].startswith("A") else "Legs B"
             tt, line, url = x["txt"], None, None
@@ -162,9 +171,10 @@ def day_items(dd, planned, today, ready=None):
             out.append(("race", f'Race {rc["label_km"]:g}K', "extra", line, line, sv(r["id"])))
         else:
             out.append(hot(r, ("run", f'Run {km_(r):.1f}', "extra", run_line("Run", r), run_line("Run", r), sv(r["id"]))))
-    for a in football:
-        line = f"Football · {a['played'] / 60:.0f}' played" if a.get("played") else "Football"
-        out.append(("football", "Football", "extra", line, line, sv(a.get("strava_id"))))
+    for a in team:  # unplanned team-sport sessions
+        lab = TEAM[a["sport"]]["label"]
+        line = f"{lab} · {a['played'] / 60:.0f}' played" if a.get("played") else lab
+        out.append((a["sport"], lab, "extra", line, line, sv(a.get("strava_id"))))
     for x in legs_done[li:]:  # an unplanned leg day: its variant from the Hevy title ("Leg A · Light", "Leg Day A+B • Light")
         v = re.search(r"\bLegs?(?: Day)? (A ?\+ ?B|A|B)\b", x["title"])
         ab = x.get("parts") or (f'Legs {v.group(1).replace(" ", "")}' if v else "Legs")
@@ -207,7 +217,7 @@ def month_calendar(months, today):
                 # only off mornings get a dot; good ones show their numbers in the day's details
                 dot = f'<span class="rd {rd[0]}" title="{escape(rd[1])}"></span>' if rd and rd[0] != "good" else ""
                 race = '<span class="cal-race" title="Race">🏁</span>' if any(x["date"] == dd.isoformat() for x in RACES_DOC["goals"] + RACES_DOC["races"]) else ""
-                lines = "".join(f'<span class="ci {t} {s_}" title="{escape(tt)}"><b>{CAL_AB[t]}</b><i>{escape(lab)}</i></span>' for t, lab, s_, tt, _, _ in items)
+                lines = "".join(f'<span class="ci {t}{" team" if t in TEAM else ""} {s_}" title="{escape(tt)}"><b>{CAL_AB[t]}</b><i>{escape(lab)}</i></span>' for t, lab, s_, tt, _, _ in items)
                 cls = ("cal-d" + (" out" if not (m0 <= dd < m1) else "") + (" today" if dd == today else "") + (" past" if dd < today else "") + tint)
                 grid += (f'<button type="button" class="{cls}" data-k="{dd.isoformat()}"><span class="dn">{dd.day}{race}{dot}</span>{lines}</button>')
                 # details: the overview's day card, plus gym, climbing and readiness
@@ -239,7 +249,7 @@ def month_calendar(months, today):
             '<b class="cal-t"></b><button type="button" class="cal-next" aria-label="Next month">›</button>'
             '<button type="button" class="cal-ny" aria-label="A year ahead" title="A year ahead">»</button>'
             '<button type="button" class="cal-today">Today</button></div><p class="small cal-stale" hidden></p>' + "".join(panes)
-            + '<p class="small cal-key"><b>E</b> easy · <b>L</b> long · <b>Q</b> quality · <b>R</b> race · ' + ('<b>Fb</b> football · ' if FOOTBALL else '') + '<b>Lg</b> legs · '
+            + '<p class="small cal-key"><b>E</b> easy · <b>L</b> long · <b>Q</b> quality · <b>R</b> race · ' + "".join(f'<b>{t["abbr"]}</b> {t["label"].lower()} · ' for t in TEAM.values()) + '<b>Lg</b> legs · '
               '<b>Up</b> upper body' + "".join(f' · <b>{ab}</b> {sp}' for sp, ab in CALENDAR_SPORTS.items()) + '. Faded = planned, ✗ = missed, ↷ = leg session done another day of the week. A green day = everything planned for it done (today too, as soon as it is), amber = part of it, red = none of it. A dot marks an amber or red readiness morning (red: HRV below range two mornings running or resting HR 5+ over its 7-day average; amber: one low HRV morning, resting HR 3+ over, or a night under 6 h); a hard run (long, tempo, intervals, race) on such a morning is underlined in that colour. Tap a day or a week for details.</p></div>')
 
 

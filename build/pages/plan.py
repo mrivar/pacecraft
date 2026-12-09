@@ -8,7 +8,7 @@ from html import escape
 
 from config import EASY_SHARE, LT1
 from config import REF_HR
-from .common import RUNS_PLUS, DAYS, DAY_NAMES, DIST_U, FOOTBALL, HEALTH, LB_PER_KG, LEG_ROUTINES, LEG_RX, OTHER, PHASES, PLAN, RACES_DOC, REVIEWS, RUNS, SERIES, STRENGTH, UPDATED, box, card, day, dist_txt, fdate, ms, page, score_badge, slot, table, v150_txt, v150_weekly, weekly_km, wt_txt
+from .common import RUNS_PLUS, DAYS, DAY_NAMES, DIST_U, TEAM, team_txt, HEALTH, LB_PER_KG, LEG_ROUTINES, LEG_RX, OTHER, PHASES, PLAN, RACES_DOC, REVIEWS, RUNS, SERIES, STRENGTH, UPDATED, box, card, day, dist_txt, fdate, ms, page, score_badge, slot, table, v150_txt, v150_weekly, weekly_km, wt_txt
 from .load import load_events, mix_bars
 from .strength import routine_html
 from .weeks import RUN_SESSIONS, day_done, week_days
@@ -17,12 +17,18 @@ from .reviews import review_score
 
 # leg day A per phase: (heavy sets, reps, RIR = reps in reserve); a light A is 2 sets of the same reps at the last heavy weights, 3+ RIR
 # (set by the weight rather than the feel: 4 RIR is hard to tell, agreed 2026-11-01)
-TYPE_LABEL = {"easy": "Easy", "long": "Long", "quality": "Quality", "race": "Race", "legs": "Legs", "rest": "Rest", "football": "Football"}
+class _Labels(dict):
+    def __missing__(self, key):  # a session type not configured (e.g. a team sport no longer in sports.load): its name
+        return key.capitalize()
+
+
+TYPE_LABEL = _Labels({"easy": "Easy", "long": "Long", "quality": "Quality", "race": "Race", "legs": "Legs", "rest": "Rest",
+                      **{n: t["label"] for n, t in TEAM.items()}})  # team sports (config.json → sports.load) are session types too
 
 
 def chip(sess):
     link = ' <a class="small" href="plan.html#leg-rx">RIR table →</a>' if sess.get("rx") else ""
-    return f'<span class="chip {sess["t"]}"><b>{TYPE_LABEL[sess["t"]]}</b>{escape(sess["txt"])}{link}</span>'
+    return f'<span class="chip {sess["t"]}{" team" if sess["t"] in TEAM else ""}"><b>{TYPE_LABEL[sess["t"]]}</b>{escape(sess["txt"])}{link}</span>'
 
 
 WEEK_LABELS = {"peak": "peak", "taper": "taper", "recovery": "recovery"}  # plan.json → weeks[].label, shown as a pill
@@ -41,9 +47,10 @@ def race_link(dd):
                  if g["date"] == dd.isoformat() and g.get("plan")), "")
 
 
-def football_open(w, dd, today):
-    """Can this Tuesday still take football? Only a football_ok week, and only while the day is ahead (or today with nothing done yet)."""
-    if not FOOTBALL or not w.get("football_ok") or dd < today:
+def team_open(w, sport, dd, today):
+    """Can this day still take this team sport instead of its run? Only on the sport's days (config.json → sports.load →
+    days), in a week that lists it in `open`, and only while the day is ahead (or today with nothing done yet)."""
+    if sport not in TEAM or sport not in w.get("open", []) or DAYS[dd.weekday()] not in TEAM[sport]["days"] or dd < today:
         return False
     return dd > today or not (any(day(r) == dd for r in RUNS) or any(date.fromisoformat(a["start_local"][:10]) == dd for a in OTHER))
 
@@ -181,10 +188,11 @@ def plan_page():
             if dd <= end:
                 cell += day_done(dd, planned, end)
             cell += race_link(dd)
-            if d == "tue" and football_open(w, dd, end):
-                sw = PLAN.get("football_swap", {}).get("pill", {})  # plan.json → football_swap
-                swap = sw.get("base" if w["phase"] == "base" else "other", "football instead of this run")
-                cell += f'<span class="pill" title="{swap}">or football</span>'
+            for sp in TEAM:
+                if team_open(w, sp, dd, end):
+                    sw = PLAN.get("swaps", {}).get(sp, {}).get("pill", {})  # plan.json → swaps → <sport>: how a week takes it
+                    swap = sw.get("base" if w["phase"] == "base" else "other", f"{TEAM[sp]['label'].lower()} instead of this run")
+                    cell += f'<span class="pill" title="{swap}">or {TEAM[sp]["label"].lower()}</span>'
             cells.append(cell)
         pills = (' <span class="pill">easier</span>' if w["deload"] else "") + (' <span class="pill">race</span>' if w["tag"] == "race" else "") + \
                 (' <span class="pill">decision</span>' if w["tag"] == "decision" else "") + \
@@ -257,7 +265,7 @@ def plan_page():
     pace_rows = PLAN.get("paces", {}).get("rows", [])
     legs_html, lifts = leg_programme()
     data = {"cats": cats, "phases": phase_series, "actual": actual, "long": long_pts, "longDone": long_done, "lifts": lifts}
-    fb_note = """ Football dates you've confirmed are already in the plan. Other weeks marked <span class="pill">or football</span> can take football on Tuesday: then Wednesday is an easy run and the quality session moves to Thursday at ~2/3 volume, with leg day Thursday evening (hover the pill). Weeks without it are taper or race weeks.""" if FOOTBALL else ""
+    fb_note = "".join(" " + PLAN["swaps"][sp]["note"] for sp in TEAM if PLAN.get("swaps", {}).get(sp, {}).get("note"))  # plan.json → swaps → <sport> → note
     ctx = locals()  # for the slots
     body = f"""
 <h1>Training plan · {date.fromisoformat(weeks[0]["start"]).strftime("%b %Y")} – {date.fromisoformat(weeks[-1]["start"]).strftime("%b %Y")}</h1>
@@ -274,7 +282,7 @@ def plan_page():
 </div>
 
 <h2>Week by week</h2>
-<p class="sub">The highlighted row is the current week; ✓ marks what you did (runs: {DIST_U} · median HR); ✗ a missed run{' or football' if FOOTBALL else ''}, or a leg session not done that week; and the week's {DIST_U} read done / planned. "Easier" weeks are deloads.{fb_note}</p>
+<p class="sub">The highlighted row is the current week; ✓ marks what you did (runs: {DIST_U} · median HR); ✗ a missed run{' or ' + team_txt() if TEAM else ''}, or a leg session not done that week; and the week's {DIST_U} read done / planned. "Easier" weeks are deloads.{fb_note}</p>
 {phase_html}
 <h2>How the blocks went</h2>
 <p class="sub">Each block so far against its plan: {DIST_U} and runs, quality sessions, easy runs that stayed easy (≥ {round(EASY_SHARE * 100)}% of the time ≤ {LT1}),
@@ -300,7 +308,7 @@ the block's load mix against its targets ({RUNS_PLUS}), pace at {REF_HR} bpm fro
 {box("tip", "What to cut first (a guide)", "<p>When a week needs less intensity, this is where to start. It's a <b>suggestion to talk through at the review</b>, not an automatic rule; the pain and readiness rules above still come first.</p><div class=\"cutguide\">" + table(["Why cut", "Cut first"], [
     [f"<b>{a}</b>", f'{b}<br><span class="small">{c}</span>'] for a, b, c in [
         ("Low aerobic short", "Quality session → easy run", "Strides barely move the 28-day mix; a threshold session is one of its biggest high-aerobic items"),
-        ("Anaerobic over", "Strides or fast reps, keep threshold work", "Threshold reps count mostly as high aerobic" + ("; football is the main anaerobic driver" if FOOTBALL else "")),
+        ("Anaerobic over", "Strides or fast reps, keep threshold work", "Threshold reps count mostly as high aerobic" + (f"; {team_txt()} {'is' if len(TEAM) == 1 else 'are'} the main anaerobic driver" if TEAM else "")),
         ("Tired (HRV, resting HR, sleep)", "Quality session, keep the strides", "Strides cost almost no recovery, hard minutes do"),
         ("Pain: calves, Achilles, hamstrings, feet", "Both", "Strides are high-force")]]) + "</div><p>Before cutting: if the shortfall comes from one session about to leave the 28-day window and the last 7 days look fine, enforce the easy runs instead. In the 10K and half blocks, avoid cutting quality two weeks in a row: those are the race-specific sessions.</p>")}
 

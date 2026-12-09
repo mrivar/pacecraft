@@ -4,12 +4,13 @@ import json
 import math
 import re
 import statistics as st
+from collections import Counter
 from datetime import date, timedelta
 from html import escape
 
 from config import EASY_SHARE, LT1, LTHR
 from config import REF_HR
-from .common import CLIMB_GRADE, CLIMB_SEG, DATA, DAYS, DIST_U, FOOTBALL, OBS, OBS_BODY_TAGS, OTHER, PHASES, PLAN, REVIEWS, RUNS, UPDATED, V150_AIM, V150_BY, V150_DAYS, V150_MIN, V150_ROUGH, V150_TYPES, V150_WARN, box, day, dist_txt, fdate, pace, page, parts_txt, points, rich, score_badge, score_cls, table, v150_cls, v150_delta, v150_review, v150_txt, v150_weekly, weekly_km
+from .common import CLIMB_GRADE, CLIMB_SEG, DATA, DAYS, DIST_U, TEAM, team_txt, OBS, OBS_BODY_TAGS, OTHER, PHASES, PLAN, REVIEWS, RUNS, UPDATED, V150_AIM, V150_BY, V150_DAYS, V150_MIN, V150_ROUGH, V150_TYPES, V150_WARN, box, day, dist_txt, fdate, pace, page, parts_txt, points, rich, score_badge, score_cls, table, v150_cls, v150_delta, v150_review, v150_txt, v150_weekly, weekly_km
 from .load import BUCKETS, BUCKET_I, BUCKET_NAME, lb_bullet, mix_cell, phase_on
 from .fitness import rep_hrr_cell
 from .races import QUAL_FAST_ZERO, QUAL_HR_ZERO, QUAL_SLOW_ZERO, QUAL_TOL, race_execution, race_rating, rating_badge
@@ -53,16 +54,16 @@ def drift_cell(x):
 
 
 def review_runs(r):
-    """Every run and football session in the reviewed weeks, built from the data (not typed into the review)."""
+    """Every run and team-sport session in the reviewed weeks, built from the data (not typed into the review)."""
     rows = []
     for wk in r["weeks"]:
         s0 = date.fromisoformat(wk)
         ev = [(r_["start_local"], "run", r_) for r_ in RUNS if s0 <= day(r_) < s0 + timedelta(days=7)]
-        ev += [(a["start_local"], "football", a) for a in OTHER if s0 <= date.fromisoformat(a["start_local"][:10]) < s0 + timedelta(days=7)]
+        ev += [(a["start_local"], "team", a) for a in OTHER if a["sport"] in TEAM and s0 <= date.fromisoformat(a["start_local"][:10]) < s0 + timedelta(days=7)]
         for t, kind, x in sorted(ev, key=lambda e: e[0]):
             d = fdate(t[:10])
-            if kind == "football":
-                rows.append([d, "⚽ Football" + (f" · {x['played'] / 60:.0f}' played" if x.get("played") else ""), "–", "–", "–", f'{x["avg_hr"]:.0f}' if x.get("avg_hr") else "–", "–", "–", '<span class="small">medium session</span>'])
+            if kind == "team":
+                rows.append([d, f'{TEAM[x["sport"]]["emoji"]} {TEAM[x["sport"]]["label"]}' + (f" · {x['played'] / 60:.0f}' played" if x.get("played") else ""), "–", "–", "–", f'{x["avg_hr"]:.0f}' if x.get("avg_hr") else "–", "–", "–", '<span class="small">medium session</span>'])
                 continue
             km = (x.get("distance") or 0) / 1000
             pc = pace(x["moving_time"] / km) if km and x.get("moving_time") else "–"
@@ -312,7 +313,7 @@ def week_score(s0: date, upto: date):
         parts["easy"] = sum(min(1, max(0, (r["easy_share"] - EASY_ZERO) / (EASY_SHARE - EASY_ZERO))) * (r.get("moving_time") or 1) for r in easy) / w
         notes += [f'{re.sub(r"^[^\w(]+", "", r["name"])} ({day(r).strftime("%a %-d")}): {100 * r["easy_share"]:.0f}% ≤ {LT1}' for r in easy if r["easy_share"] < EASY_SHARE]
 
-    # intensity of the running (planned football is scored under plan, so its anaerobic load doesn't count here):
+    # intensity of the running (planned team sports are scored under plan, so their anaerobic load doesn't count here):
     # each MIX_CHECKS bucket outside its side of the phase band costs points, MIX_ZERO points outside = 0.
     # Only once the week is complete: mid-week the mix depends on which sessions came first.
     split = [0.0, 0.0, 0.0]
@@ -333,30 +334,30 @@ def week_score(s0: date, upto: date):
                 notes.append(f"running {BUCKET_NAME[key].lower()} {v:.0f}% (target {lo}–{hi}%)")
         parts["mix"] = sum(sub) / len(sub)
 
-    # plan: each planned session that is due, matched to a run (long ↔ longest run, the rest in date order) or football
+    # plan: each planned session that is due, matched to a run (long ↔ longest run, the rest in date order) or a team-sport session
     qual = []  # execution of the quality sessions (quality_execution) and of a race plan's HR cap (race_execution), scored under intensity
     pw = plan_week(s0)
     if pw:
         days = week_days(pw)
         due = [(s0 + timedelta(days=i), x) for i, d in enumerate(DAYS) for x in days[d]
-               if x["t"] in RUN_SESSIONS + ("football",) and s0 + timedelta(days=i) <= upto]
+               if (x["t"] in RUN_SESSIONS or x["t"] in TEAM) and s0 + timedelta(days=i) <= upto]
         ill = any(o["tag"].startswith(("illness", "pain")) and s0 <= date.fromisoformat(o["date"]) < s0 + timedelta(days=7) for o in OBS)
         if due and ill:
             parts["sessions"] = 1.0
             notes.append("illness/pain noted this week: full plan marks")
         elif due:
             pool = list(runs)
-            fb = sum(1 for a in OTHER if s0 <= date.fromisoformat(a["start_local"][:10]) < end)
+            fb = Counter(a["sport"] for a in OTHER if a["sport"] in TEAM and s0 <= date.fromisoformat(a["start_local"][:10]) < end)
             got, tot = 0.0, 0.0
             plan_min = run_min = 0.0  # running time of the sessions with a readable prescription, plus any unplanned runs
             for dd, x in sorted(due, key=lambda t: (t[1]["t"] != "long", t[0])):  # long run first, so it takes the longest run
                 wt = 2 if x["t"] == "long" else 1
                 tot += wt
-                if x["t"] == "football":
-                    got += wt if fb else 0
-                    fb -= 1
-                    if fb < 0:
-                        notes.append(f"{dd.strftime('%a %-d')}: football not recorded")
+                if x["t"] in TEAM:
+                    got += wt if fb[x["t"]] > 0 else 0
+                    fb[x["t"]] -= 1
+                    if fb[x["t"]] < 0:
+                        notes.append(f"{dd.strftime('%a %-d')}: {TEAM[x['t']]['label'].lower()} not recorded")
                     continue
                 if not pool:
                     notes.append(f"{dd.strftime('%a %-d')}: {x['txt']} not run")
@@ -383,12 +384,13 @@ def week_score(s0: date, upto: date):
                     notes.append(f"{x['txt']}: ran " + (f"{actual:.0f}'" if pr[0] == "min" else dist_txt(actual, ".0f")))
             parts["sessions"] = got / tot
             # unplanned runs add to the week's running time; above TIME_CAP of the planned time the plan part shrinks, to 0 at TIME_ZERO.
-            # Unplanned football is noted but costs nothing, and football time never counts here.
+            # Unplanned team-sport sessions are noted but cost nothing, and their time never counts here.
             for r in pool:
                 run_min += (r.get("moving_time") or 0) / 60
                 notes.append(f'unplanned run: {re.sub(r"^[^\w(]+", "", r["name"])} ({day(r).strftime("%a %-d")})')
-            if fb > 0:
-                notes.append(f"unplanned football ({fb}x): noted, no points off")
+            for sp, n in fb.items():
+                if n > 0:
+                    notes.append(f"unplanned {TEAM[sp]['label'].lower()} ({n}x): noted, no points off")
             if plan_min and run_min / plan_min > TIME_CAP:
                 parts["sessions"] *= max(0.0, 1 - (run_min / plan_min - TIME_CAP) / (TIME_ZERO - TIME_CAP))
                 notes.append(f"running time {run_min:.0f}' vs {plan_min:.0f}' planned ({100 * run_min / plan_min:.0f}%)")
@@ -424,16 +426,16 @@ SCORE_LEGEND = (f'<div id="score-legend" data-toc="Score"><b>Score</b><p>0–100
                 f'<li><b>Intensity ({W["mix"]})</b>: the week\'s running load against the phase\'s target band, once the week is complete '
                 f'(mid-week the mix depends on which sessions came first). Too little low aerobic or too much anaerobic always costs points; '
                 f'too little high aerobic only in the {" and ".join(PHASES[p][0] for p in MIX_CHECKS[1][2])}, which are built around threshold work. '
-                f'{MIX_ZERO} points outside the band = 0. ' + ("Football doesn't count here. " if FOOTBALL else "") +
+                f'{MIX_ZERO} points outside the band = 0. ' + (f"{team_txt(sep=' and ').capitalize()} {'doesn' if len(TEAM) == 1 else 'don'}'t count here. " if TEAM else "") +
                 f'In a week with a quality session, how its reps were run counts as a third check, next to those two: each rep at the prescribed pace '
                 f'(a single pace = ± {QUAL_TOL} s/km) = full, 0 at {QUAL_FAST_ZERO} s/km faster or {QUAL_SLOW_ZERO} s/km slower; time above the session\'s '
                 f'HR cap takes off the rest, 0 at {QUAL_HR_ZERO:.0%} of the rep. The reps are the fastest stretches of the prescribed length. '
                 f'A race whose plan has an HR cap ("HR ≤ 172 on climbs") is checked the same way: 0 at {QUAL_HR_ZERO:.0%} of its time above the cap '
                 f'("on climbs" = {CLIMB_SEG} m stretches rising ≥ {CLIMB_GRADE:.0%}). How the race went overall is its own rating, on Races.</li>'
                 f'<li><b>Plan ({W["sessions"]})</b>: each planned session done at its prescribed length: {PLAN_FULL[0]:.0%}–{PLAN_FULL[1]:.0%} = full marks, '
-                f'0 at {PLAN_ZERO[0]:.0%} or {PLAN_ZERO[1]:.0%}. Strides add {STRIDE_S}" each (the stride and its walk-back), so 45\' + 6 strides = {45 + 6 * STRIDE_S / 60:.0f}\'. The long run counts double; quality sessions' + (' and planned football' if FOOTBALL else '') + ' count as done or not. '
+                f'0 at {PLAN_ZERO[0]:.0%} or {PLAN_ZERO[1]:.0%}. Strides add {STRIDE_S}" each (the stride and its walk-back), so 45\' + 6 strides = {45 + 6 * STRIDE_S / 60:.0f}\'. The long run counts double; quality sessions' + (f' and planned {team_txt(sep=" and ")}' if TEAM else '') + ' count as done or not. '
                 f'More km in the same time costs nothing. Running time over {TIME_CAP:.0%} of the plan (unplanned runs included) scales this part down, '
-                f'to 0 at {TIME_ZERO:.0%}. ' + ('Unplanned football is only noted. ' if FOOTBALL else '') + 'Weeks with illness or pain noted get full plan marks.</li>'
+                f'to 0 at {TIME_ZERO:.0%}. ' + (f'Unplanned {team_txt()} is only noted. ' if TEAM else '') + 'Weeks with illness or pain noted get full plan marks.</li>'
                 '<li><b>Cost points</b> under each score lists exactly what lost points.</li></ul></div>')
 SUMMARY_LEGEND = (f'<div id="summary-legend" data-toc="Summary table"><b>Summary table</b><ul>'
                   f'<li><b>Load mix</b>: share of 28-day load that was low aerobic (HR ≤ {LT1}), high aerobic ({LT1}–{LTHR}) and anaerobic, '
@@ -470,7 +472,7 @@ def review_head(weeks, volume, sc, sub, draft=False, extra="", v150=None):
 
 
 def draft_review():
-    """Weeks after the last reviewed one that already have runs or football: an unreviewed entry built only from the data.
+    """Weeks after the last reviewed one that already have runs or team-sport sessions: an unreviewed entry built only from the data.
     Not stored in reviews.json; it disappears once /sports-run-review adds an entry covering those weeks."""
     today = date.fromisoformat(UPDATED)
     reviewed = [date.fromisoformat(w) for r in REVIEWS for w in r["weeks"]]

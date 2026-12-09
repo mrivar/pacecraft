@@ -7,10 +7,10 @@ from datetime import date, timedelta
 from html import escape
 
 from config import BODYWEIGHT_KG, DAY_LOG_SOURCE
-from metrics import ATTEMPT_RISE, ATTEMPT_SMOOTH, DAY_LOG_SPORTS, PLAY_HR, PLAY_MIN_S
+from metrics import ATTEMPT_RISE, ATTEMPT_SMOOTH, DAY_LOG_SPORTS
 
 from . import common
-from .common import BREAKS_FROM, BREAK_CONTEXT, DIST_U, LB_PER_KG, LEG_ROUTINES, OTHER, OTHER_SPORTS, RUNS, STRENGTH, STRENGTH_ORDER, STRENGTH_PLANS, STRENGTH_REVIEWS, UPDATED, WEIGHT_U, box, by_period, card, day, details, dist_txt, dur, fdate, ms, page, period_of, period_start, plugin_result, plugin_routine, points, rich, slot, sources_html, table, tiles, when_txt, win_panes, win_toggle, wt_txt
+from .common import TEAM, team_txt, BREAKS_FROM, BREAK_CONTEXT, DIST_U, LB_PER_KG, LEG_ROUTINES, OTHER, OTHER_SPORTS, RUNS, STRENGTH, STRENGTH_ORDER, STRENGTH_PLANS, STRENGTH_REVIEWS, UPDATED, WEIGHT_U, box, by_period, card, day, details, dist_txt, dur, fdate, ms, page, period_of, period_start, plugin_result, plugin_routine, points, rich, slot, sources_html, table, tiles, when_txt, win_panes, win_toggle, wt_txt
 from .load import load_events, load_scale
 
 
@@ -447,19 +447,30 @@ def strength_page():
     n_sets = sum(x["sets"] for x in STRENGTH)
     n_rpe = sum(x["rpe_sets"] for x in STRENGTH)
 
-    # ── football, one match at a time: HR with the minutes played shaded (Other sports tab)
-    matches = [a for a in OTHER if a["sport"] == "football" and a.get("hr10")][::-1]
-    foot = []
-    for a in matches:
-        def state(t, a=a):
-            return "on court" if any(p0 <= t < p1 for p0, p1 in a["play"]) else "bench"
-        foot.append({"label": date.fromisoformat(a["start_local"][:10]).strftime("%a %-d %b"),
-                     "bands": [{"x0": p0 / 60, "x1": p1 / 60} for p0, p1 in a["play"]],
-                     "points": [{"x": i / 6, "y": h, "title": f"{i // 6}:{i % 6}0 · {state(i * 10)}"} for i, h in enumerate(a["hr10"]) if h]})
+    # ── team sports (config.json → sports.load with play_hr), one match at a time: HR with the minutes played shaded
     def rec(a):  # seconds the watch was recording (the 10 s HR trace has None in pauses)
         return sum(10 for h in a["hr10"] if h)
-    foot_rows = [[date.fromisoformat(a["start_local"][:10]).strftime("%a %-d %b %Y"), f'{rec(a) / 60:.0f}\'' + (f' <span class="small">of {a["duration"] / 60:.0f}\'</span>' if a["duration"] - rec(a) > 120 else ""), f'{a["played"] / 60:.0f}\'',
-                  f'{len(a["play"])}', f'{a["avg_hr"]:.0f}', str((a.get("coros") or {}).get("load") or "–")] for a in matches]
+    team_data, team_html = {}, ""
+    for sp, t in TEAM.items():
+        matches = [a for a in OTHER if a["sport"] == sp and a.get("hr10")][::-1]
+        if not matches or not t["play_hr"]:  # no on-court threshold: nothing to shade
+            continue
+        foot = []
+        for a in matches:
+            def state(tt, a=a):
+                return "on court" if any(p0 <= tt < p1 for p0, p1 in a["play"]) else "bench"
+            foot.append({"label": date.fromisoformat(a["start_local"][:10]).strftime("%a %-d %b"),
+                         "bands": [{"x0": p0 / 60, "x1": p1 / 60} for p0, p1 in a["play"]],
+                         "points": [{"x": i / 6, "y": h, "title": f"{i // 6}:{i % 6}0 · {state(i * 10)}"} for i, h in enumerate(a["hr10"]) if h]})
+        team_data[sp] = {"matches": foot, "playHr": t["play_hr"]}
+        rows = [[date.fromisoformat(a["start_local"][:10]).strftime("%a %-d %b %Y"), f'{rec(a) / 60:.0f}\'' + (f' <span class="small">of {a["duration"] / 60:.0f}\'</span>' if a["duration"] - rec(a) > 120 else ""), f'{a["played"] / 60:.0f}\'',
+                 f'{len(a["play"])}', f'{a["avg_hr"]:.0f}', str((a.get("coros") or {}).get("load") or "–")] for a in matches]
+        team_html += (f'<h2>{escape(t["label"])}</h2>\n'
+                      + card(f"c-team-{sp}", "Match by match", f"Heart rate from the watch; shaded = on court. A stretch counts as played when the 30-second median HR is {t['play_hr']}+ bpm "
+                             f"(on court HR stays high, on the bench it falls within a couple of minutes); bench breaks under {t['play_min_s']} s count as play and play bursts under {t['play_min_s']} s (warm-up) don't. "
+                             "HR falls more slowly than it rises, so each shift reads about half a minute long. Gaps in the line = the recording was paused. Hover for the minute; pick a match above the chart.")
+                      + f'''\n<div class="card"><h3>Every match</h3><p class="desc">Recorded = time the watch was recording (when it was paused, "of" gives start to end); shifts = stretches on court. COROS load is the watch's own figure.</p>
+{table(["Date", "Recorded", "Played", "Shifts", "Avg HR", "COROS load"], rows, num_cols=range(1, 6))}</div>\n''')
 
     # ── other sports, per season or year (the header switch)
     def o_cell(xs):  # hours only when every session has a duration (days from a log don't)
@@ -510,7 +521,7 @@ def strength_page():
                    str(a["avg_hr"] or "–"), str(a["attempts"]["attempts"]), f'{a["attempts"]["per_hour"]:.0f}', str(a["attempts"]["peak"]),
                    str(a["attempts"]["max"]), f'{a["attempts"]["rest"] // 60}:{a["attempts"]["rest"] % 60:02d}' if a["attempts"]["rest"] else "–"]
                   for a in reversed(c_watch)]
-    climb = []  # one session at a time: HR with each attempt shaded (rise start → peak), like football's match chart
+    climb = []  # one session at a time: HR with each attempt shaded (rise start → peak), like a team sport's match chart
     for a in reversed(c_watch):
         if not a["attempts"].get("hr10"):
             continue
@@ -552,7 +563,7 @@ def strength_page():
     focus_note = "; ".join(f"{lab.lower()} {sum(1 for x in STRENGTH if x['focus'] == k)}" for k, lab, _ in FOCUS)
     data = {"weeks": {"cats": cats, "series": wseries}, "patterns": {"cats": mcats, "series": pseries},
             "lifts": [{"group": m["group"], "name": m["name"], "recent": m["recent"], "last": date.fromisoformat(m["last"]).strftime("%-d %b %Y"), "variants": [{"name": n, "points": hist[n]} for n in m["variants"]]} for m in lifts], "gload": gload, "sess": sess,
-            "easyLoad": round(st.median(easy_loads)) if easy_loads else None, "foot": foot, "playHr": PLAY_HR, "climb": climb}
+            "easyLoad": round(st.median(easy_loads)) if easy_loads else None, "team": team_data, "climb": climb}
     body = f"""
 <h1>Strength</h1>
 <div class="toggle tabs" role="tablist"><button data-tab="plan" class="on">Plan</button><button data-tab="progress">Progress</button><button data-tab="other-sports">Other sports</button></div>
@@ -600,7 +611,7 @@ Coloured = doing the sport, dashed = a break, ticks inside it = the short return
 <div class="card"><h3>Rest and effort by movement</h3><p class="desc">Sets paired with Hevy since {w0.strftime("%b %Y")}. Rest = until the next set started (pauses over {REST_MAX // 60}' left out).
 Peak HR = highest in the set and the {20} s after it; drop = how far HR fell in the first minute of rest. For strength, heavy compound sets want 2–3' of rest; under {SHORT_REST} s suits accessories.</p>
 {table(["Movement", "Sets", "Set time", "Median rest", f"Rests < {SHORT_REST} s", "Peak HR", "HR drop 1'"], mv_rows, num_cols=(1, 2, 3, 4, 5, 6))}</div>
-{card("c-gload", "Load per gym session", f"From heart rate, the same way as runs and football, in COROS units. For scale, an easy run since {w0.strftime('%b %Y')}: {data['easyLoad'] or '–'}. Heart rate misses most of what lifting costs the muscles, so this is the floor of a session's cost, not the whole of it.")}
+{card("c-gload", "Load per gym session", f"From heart rate, the same way as runs{' and ' + team_txt(sep=' and ') if TEAM else ''}, in COROS units. For scale, an easy run since {w0.strftime('%b %Y')}: {data['easyLoad'] or '–'}. Heart rate misses most of what lifting costs the muscles, so this is the floor of a session's cost, not the whole of it.")}
 <div class="grid two">
 <div class="card"><h3>By focus</h3>{table(["Focus", "Sessions", "Avg HR", "Max HR", "Load", "Median rest"], focus_rows, num_cols=(1, 2, 3, 4, 5))}</div>
 {box("tip", "Log reps in reserve", f"<p>{n_rpe} of {n_sets} working sets have an RPE in Hevy. Log it on the <b>last set of each exercise</b>: RPE 10 = 0 reps left (failure), 9 = 1, 8 = 2, 7 = 3. "
@@ -613,16 +624,11 @@ Peak HR = highest in the set and the {20} s after it; drop = how far HR fell in 
 </section>
 <section data-tab="other-sports" hidden>
 <h2>Other sports</h2>
-<div class="card"><h3>Gym, climbing, swimming, padel and more</h3><p class="desc">Sessions that aren't runs or football: count · hours per season or year, and median average HR.
+<div class="card"><h3>Gym, climbing, swimming, padel and more</h3><p class="desc">Sessions that aren't runs{' or ' + team_txt() if TEAM else ''}: count · hours per season or year, and median average HR.
 The gym row is every Hevy session, hours from Hevy, HR only from the watch-recorded ones.{slot("strength.html", "other-sports-desc")}
 {log_txt}Not in the training load yet.</p>
 {by_period(o_table)}</div>
-{"<h2>Football</h2>" if foot else ""}
-{card("c-foot", "Match by match", f"Heart rate from the watch; shaded = on court. A stretch counts as played when the 30-second median HR is {PLAY_HR}+ bpm "
-      f"(on court HR stays high, on the bench it falls within a couple of minutes); bench breaks under {PLAY_MIN_S} s count as play and play bursts under {PLAY_MIN_S} s (warm-up) don't. "
-      "HR falls more slowly than it rises, so each shift reads about half a minute long. Gaps in the line = the recording was paused. Hover for the minute; pick a match above the chart.") if foot else ""}
-{f'''<div class="card"><h3>Every match</h3><p class="desc">Recorded = time the watch was recording (when it was paused, "of" gives start to end); shifts = stretches on court. COROS load is the watch's own figure.</p>
-{table(["Date", "Recorded", "Played", "Shifts", "Avg HR", "COROS load"], foot_rows, num_cols=range(1, 6))}</div>''' if foot_rows else ""}
+{team_html}
 {"<h2>Climbing</h2>" if climbs or c_att_rows else ""}
 {f'''<div class="card"><h3>Per {by_period(lambda m: m, "span")}</h3><p class="desc">Session days logged in {DAY_LOG_SOURCE} or recorded on the watch. Per week counts every week of the period up to today (from the first log, {climbs[0].strftime("%-d %b %Y") if climbs else ""}).</p>
 {by_period(c_table)}</div>''' if climbs else ""}
@@ -659,9 +665,11 @@ if(DATA.lifts.length){const pk=document.createElement('div');pk.className='liftp
 const sessBox=$('#c-sess');const drawSess=i=>{const S=DATA.sess[i];fresh(sessBox,h=>lineChart(h,{height:260,x:{type:'num',fmt:'int'},y:{fmt:'bpm',title:'bpm'},
   bands:S.bands,series:[{name:'HR',color:'var(--s6)',points:S.points,width:1.5}],legend:false,crosshair:true}))};
 if(DATA.sess.length){toggle(sessBox,DATA.sess.map((s,i)=>({label:s.label,value:i,on:i===0})),drawSess);sessBox.previousElementSibling.classList.add('wrap');drawSess(0)}
-const footBox=$('#c-foot');const drawFoot=i=>{const F=DATA.foot[i];fresh(footBox,h=>lineChart(h,{height:260,x:{type:'num',fmt:'int',title:'min'},y:{fmt:'bpm',title:'bpm'},
-  bands:F.bands,hlines:[{y:DATA.playHr,text:'on court ≥ '+DATA.playHr}],series:[{name:'HR',color:'var(--s6)',points:F.points,width:1.5,gap:0.5}],legend:false,crosshair:true}))};
-if(footBox&&DATA.foot.length){toggle(footBox,DATA.foot.map((f,i)=>({label:f.label,value:i,on:i===0})),drawFoot);footBox.previousElementSibling.classList.add('wrap');drawFoot(0)}
+// one match chart per team sport (DATA.team: {sport: {matches, playHr}}), each with its own match picker
+for(const [sp,T] of Object.entries(DATA.team||{})){const box=$('#c-team-'+sp);if(!box||!T.matches.length)continue;
+  const draw=i=>{const F=T.matches[i];fresh(box,h=>lineChart(h,{height:260,x:{type:'num',fmt:'int',title:'min'},y:{fmt:'bpm',title:'bpm'},
+    bands:F.bands,hlines:[{y:T.playHr,text:'on court ≥ '+T.playHr}],series:[{name:'HR',color:'var(--s6)',points:F.points,width:1.5,gap:0.5}],legend:false,crosshair:true}))};
+  toggle(box,T.matches.map((f,i)=>({label:f.label,value:i,on:i===0})),draw);box.previousElementSibling.classList.add('wrap');draw(0)}
 const climbBox=$('#c-climb');const drawClimb=i=>{const C=DATA.climb[i];fresh(climbBox,h=>lineChart(h,{height:260,x:{type:'num',fmt:'int',title:'min'},y:{fmt:'bpm',title:'bpm'},
   bands:C.bands,series:[{name:'HR',color:'var(--s6)',points:C.points,width:1.5,gap:0.5}],legend:false,crosshair:true}))};
 if(climbBox&&DATA.climb.length){toggle(climbBox,DATA.climb.map((c,i)=>({label:c.label,value:i,on:i===0})),drawClimb);climbBox.previousElementSibling.classList.add('wrap');drawClimb(0)}

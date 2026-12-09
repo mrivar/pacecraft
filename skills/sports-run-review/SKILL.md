@@ -16,6 +16,10 @@ flagged, changed and said to watch: each `watch_next` item gets answered in this
 - From the user's message take: pain (where, how bad 0–10, gone by the next morning?), illness, missed or moved
   sessions, travel, fixed dates (matches, races), how sessions felt. If something decisive is missing, ask **one**
   short question; otherwise go on and state the assumption.
+- **Team-sport dates** (a sport in `config.json → sports.load`: football, basketball…): dates the athlete gives are
+  fixed. Record them in `plan.json → sport_dates → <sport>` (anything to remember in `sport_notes`), put the match in
+  that week (`{"t": "<sport>", "txt": …}` on its day) and rearrange the week as `plan.json → swaps → <sport>` says (or
+  agree how with the athlete the first time, and write it there). Weeks that may still take it list it in `open`.
 - **Pain, always** (`docs/coaching.md` → Pain: ask, log, follow up): if they said nothing about pain, fold it into
   that one question ("any pain or niggles this week?"). List the open pain observations (no *Resolved* point yet)
   and ask how each one is now. Every pain mentioned gets an observation or a dated update to its open one.

@@ -76,7 +76,7 @@ file, not here.
   `hr.rest` to `hr.max`. Each point goes to a bucket: **low aerobic** HR ≤ LT1; **high aerobic** LT1–LTHR;
   **anaerobic** if the 30 s speed ≥ 1.03 × threshold speed (`threshold_pace_s_per_km`; scored at max HR because HR
   lags behind short repeats) **or** HR ≥ LTHR unless the pace is slower than 0.90 × threshold speed (then it's cardiac
-  drift on a slow or hot run and stays high aerobic). Sports without usable speed (football) use the HR rules only.
+  drift on a slow or hot run and stays high aerobic). Sports without usable speed (team sports) use the HR rules only.
   With the watch's own loads (COROS training effect snapshots) the totals are shown in watch units (× the median
   watch / TRIMP ratio over matched activities, at least 5), else in TRIMP. Targets are **shares of 28-day load** per
   plan phase (`plan.json → load_targets`, defaults in build/pages/common.py → `LOAD_TARGETS`); load weighs hard minutes

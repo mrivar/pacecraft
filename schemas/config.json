@@ -239,6 +239,32 @@
        },
        "play_min_s": {
         "type": "integer"
+       },
+       "label": {
+        "type": "string",
+        "description": "how the pages name it, e.g. Basketball (known sports have a default)"
+       },
+       "emoji": {
+        "type": "string"
+       },
+       "abbr": {
+        "type": "string",
+        "description": "the calendar's short code, e.g. Bb"
+       },
+       "days": {
+        "type": "array",
+        "items": {
+         "enum": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+         ]
+        },
+        "description": "weekdays it can take instead of a run (an \"or <sport>\" pill in weeks whose plan lists it in open)"
        }
       }
      }

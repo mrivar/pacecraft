@@ -45,6 +45,11 @@ KM_PER_UNIT = 1.609344 if IMPERIAL else 1  # km in one displayed distance unit
 DIST_U, PACE_U = ("mi", "/mi") if IMPERIAL else ("km", "/km")
 FT_PER_M = 3.28084 if IMPERIAL else 1  # displayed elevation unit per metre
 ELEV_U = "ft" if IMPERIAL else "m"
+# trail measures: climbing per distance (1 m per km = 5.28 ft per mile), climbing speed, and effort-distance
+# (distance + climbing as one distance: docs/metrics.md → Races and trail)
+GRADE_K, GRADE_U = (5.28, "ft/mi") if IMPERIAL else (1, "m/km")
+VAM_U = "ft/h" if IMPERIAL else "m/h"
+EFF_U = "effort-mi" if IMPERIAL else "effort-km"
 LB_PER_KG = 2.20462 if IMPERIAL else 1  # displayed weight unit per kg (Hevy logs kg)
 WEIGHT_U = "lb" if IMPERIAL else "kg"
 LOCAL_TZ = ZoneInfo(CFG["timezone"])

@@ -34,3 +34,15 @@ wins.
 **Sources:** every formula, threshold or claim from outside shown on a page is listed in that page's Sources section
 (`SOURCES` + `PAGE_SOURCES` in build/pages/common.py, rendered by `sources_html()`; plan.html keeps its own "Where this comes from"). A reference is added only after checking it exists; anything
 without one goes under *Own methods and rules of thumb*, saying how it was set.
+
+## Viewing the pages in Obsidian
+
+The pages are plain HTML files, so they open in any browser. If your project folder sits inside an
+[Obsidian](https://obsidian.md) vault, they can also be read inside Obsidian, next to your notes:
+
+- Install the community plugin **HTML Reader** (`obsidian-html-plugin`) and set its operating mode to
+  **Unrestricted**: the charts, tabs and theme switch are scripts, and the safer modes switch scripts off.
+- Open `index.html` from the file explorer. Links between pages and to sections (`plan.html#weeks`) open inside
+  Obsidian rather than in a browser: a small script in every page (`OBSIDIAN_JS` in build/template.py) notices it is
+  running inside Obsidian and hands the link to Obsidian's own file opener. In a browser it does nothing.
+- Dark mode follows the page's own switch (or your system), not Obsidian's theme.

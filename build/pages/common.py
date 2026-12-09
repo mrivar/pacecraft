@@ -9,9 +9,8 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 from html import escape
 
-from config import ATHLETE_FILE, CFG, REF_HR, DRIFT_FROM, MODULES, RECENT_FROM, ROOT, TRIMP_A, TRIMP_B, DIST_U, EASY_SHARE, ELEV_U, FT_PER_M, IMPERIAL, KM_PER_UNIT, LB_PER_KG, LT1, LTHR, PACE_U, SEASON_START, SHOE_LIMIT_KM, SHOE_WARN_KM, WEIGHT_U, ZONES, ZONES_COMPARE
+from config import ATHLETE_FILE, CFG, EFF_U, REF_HR, DRIFT_FROM, MODULES, RECENT_FROM, ROOT, TRIMP_A, TRIMP_B, DIST_U, EASY_SHARE, ELEV_U, FT_PER_M, IMPERIAL, KM_PER_UNIT, LB_PER_KG, LT1, LTHR, PACE_U, SEASON_START, SHOE_LIMIT_KM, SHOE_WARN_KM, WEIGHT_U, ZONES, ZONES_COMPARE
 import template
-from metrics import PLAY_HR
 
 
 DATA = ROOT / "data"
@@ -92,7 +91,21 @@ CHECKPOINTS = PLAN.get("checkpoints", [])  # [{date, name}]: dated decisions sho
 LOAD_SPORTS = [v["name"] for v in CFG.get("sports", {}).get("load", {}).values()]
 RUNS_AND = "Runs" + "".join(f" and {x}" for x in LOAD_SPORTS)  # "Runs and football"
 RUNS_PLUS = " + ".join(["runs"] + LOAD_SPORTS)  # "runs + football"
-FOOTBALL = "football" in LOAD_SPORTS
+# Team sports that affect running (config.json → sports.load): what the plan, calendar and reviews call them. Each may set
+# label, emoji, abbr (calendar code) and days (weekdays it can take instead of a run, e.g. ["tue"]); known names default.
+_TEAM_NAMES = {"football": ("Football", "⚽", "Fb"), "basketball": ("Basketball", "🏀", "Bb"), "handball": ("Handball", "🤾", "Hb"),
+               "rugby": ("Rugby", "🏉", "Rg"), "volleyball": ("Volleyball", "🏐", "Vb"), "hockey": ("Hockey", "🏑", "Hk"),
+               "tennis": ("Tennis", "🎾", "Tn"), "padel": ("Padel", "🎾", "Pd")}
+TEAM = {}
+for _v in CFG.get("sports", {}).get("load", {}).values():
+    _lab, _emo, _abbr = _TEAM_NAMES.get(_v["name"], (_v["name"].capitalize(), "🏅", _v["name"][:2].capitalize()))
+    TEAM[_v["name"]] = {"label": _v.get("label", _lab), "emoji": _v.get("emoji", _emo), "abbr": _v.get("abbr", _abbr),
+                        "days": _v.get("days", []), "play_hr": _v.get("play_hr"), "play_min_s": _v.get("play_min_s", 60)}
+
+
+def team_txt(names=None, sep=" or ") -> str:
+    """The team sports' names for a sentence: "football", "football or basketball"."""
+    return sep.join(TEAM[n]["label"].lower() for n in (names or TEAM))
 
 
 # ── slots: named places on a page where data/insights.json and plugins add content ───────────────────────────
@@ -356,7 +369,7 @@ PAGE_SOURCES = {
         [(f"Bucket rules (HR ≤ {LT1}, {LT1}–{LTHR}, the pace rule for anaerobic)", f"own thresholds from your races and runs (Zones in {ATHLETE_FILE})"),
          ("Max HR, LTHR and LT1 (≈ 85% of LTHR)", "estimated from your own races; LT1 is the least certain"),
          *([("Scaling TRIMP to COROS units", "median COROS / TRIMP ratio over your own activities")] if MODULES.get("recovery") == "coros" else []),
-         *([("Minutes played in football", f"own method: HR ≥ {PLAY_HR} bpm on a 30 s median")] if FOOTBALL else [])]),
+         *[(f"Minutes played in {t['label'].lower()}", f"own method: HR ≥ {t['play_hr']} bpm on a 30 s median") for t in TEAM.values() if t["play_hr"]]]),
     "fitness.html": (
         [("Drift (aerobic decoupling) under 5% = aerobic endurance is sound", ["friel_drift"])],
         [(f"Pace at {REF_HR} bpm", f"own method: steady segments moved onto {REF_HR} bpm along your between-run HR/speed slope"),
@@ -366,8 +379,9 @@ PAGE_SOURCES = {
         [("Endurance curve t₂ = t₁ · (d₂ / d₁)<sup>k</sup>; k = 1.06 is the usual value for running", ["riegel"])],
         [("Your own exponent", "fitted to your best efforts"),
          ("Typical marathon build-ups (50–70 km a week, several 28–32 km runs)", "common coaching practice, not a single study"),
-         ("Effort-km (1 km per 100 m of climbing)", "a common trail rule of thumb; a personal factor could not be fitted yet"),
-         ("Effort-km/h at HR 170", f"own method: shifted along your between-run HR/speed slope, as pace at {REF_HR} bpm"),
+         (f"{EFF_U.capitalize()} ({'1 mi per 528 ft' if IMPERIAL else '1 km per 100 m'} of climbing)"  # TRAIL_CLIMB_M in races.py
+        , "a common trail rule of thumb; a personal factor could not be fitted yet"),
+         (f"{EFF_U.capitalize()}/h at HR 170", f"own method: shifted along your between-run HR/speed slope, as pace at {REF_HR} bpm"),
          ("Race rating and the controlled-race time estimate", "own method; weights and thresholds set by hand (2026-11-15), explained under All races")]),
     "recovery.html": (
         [("Resting HR as a daily monitoring tool, read against your own normal", ["buchheit"]),

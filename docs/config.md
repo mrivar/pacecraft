@@ -10,7 +10,7 @@ Only `timezone`, `hr` and `threshold_pace_s_per_km` are required. With nothing e
 |---|---|---|
 | `athlete_file` | the athlete's notes the agent reads first (context, constraints, decisions) | `ATHLETE.md` |
 | `sex` | `male` or `female`: the TRIMP load weighting (Morton: 0.64 · e^1.92x or 0.86 · e^1.67x) | `male` |
-| `units` | `metric` or `imperial`: how distances, paces, elevation and weights are shown (text, tables, chart ticks). Trail measures (effort-km/h, m/km, climb VAM) stay metric | `metric` |
+| `units` | `metric` or `imperial`: how distances, paces, elevation and weights are shown (text, tables, chart ticks), trail measures included (effort-mi/h, ft/mi, climbing in ft/h). Data and this config stay metric | `metric` |
 | `timezone` | IANA name, e.g. `Europe/Berlin`: local dates and times | required |
 | `day_starts_h` | a gym or other-sports session started before this hour counts as the previous day (as sleep is dated by the wake-up day); runs keep Strava's date | 4 |
 | `season_start_month` | running seasons run from this month to the one before it (`2025/26`); every per-year analysis can be grouped by season or calendar year | 9 |
@@ -36,7 +36,7 @@ Only `timezone`, `hr` and `threshold_pace_s_per_km` are required. With nothing e
 | `sports.coros` | COROS sport code (as a string key) → sport | none |
 | `sports.by_name` | `[[sport, regex, sport]]`: a sport refined by the activity's name (a Workout named boxing → boxing) | none |
 | `sports.custom_codes`, `sports.custom_by_name` | COROS custom modes say nothing about the sport: `[[regex, sport]]` on the mode's name decides | none |
-| `sports.load` | `{COROS code: {name, play_hr, play_min_s}}`: HR sports counted in the load balance next to runs (e.g. football). With `play_hr`, minutes played are read from HR (see [metrics.md](metrics.md)) | none |
+| `sports.load` | `{COROS code: {name, play_hr, play_min_s, label, emoji, abbr, days}}`: **team sports that affect running** (football, basketball, handball…), counted in the load balance next to runs. With `play_hr` (and `play_min_s`, default 60), minutes played are read from HR and each match gets a chart (see [metrics.md](metrics.md)). `label` / `emoji` / `abbr` (the calendar's code) default for known sports; `days` (e.g. `["tue"]`) = the weekdays it can take instead of a run: a plan week that lists it in `open` shows an "or <sport>" pill there. A plan session `{"t": "<name>"}` is a planned match | none |
 | `sports.day_logs` | `{source, sports}`: sports whose session days come from an app (snapshots `<sport>_<date>.json`), e.g. a habit tracker | none |
 | `sports.calendar` | `{sport: abbreviation}`: other sports shown on the overview calendar | none |
 | `data_sources` | the footer line naming where the data comes from | none |

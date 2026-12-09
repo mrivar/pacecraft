@@ -188,7 +188,7 @@ details summary{cursor:pointer;color:var(--ink-3);font-size:12.5px}
 .chip{display:block;border-left:3px solid var(--ink-3);padding:1px 0 1px 6px;margin:3px 0;line-height:1.35}
 .chip b{font-weight:650;font-size:11.5px;display:block;color:var(--ink-2)}
 .chip.easy{border-color:var(--s1)} .chip.long{border-color:var(--s3)} .chip.quality{border-color:var(--s2)}
-.chip.race{border-color:var(--s4)} .chip.legs{border-color:var(--s5)} .chip.football{border-color:var(--s2)} .chip.rest{border-color:var(--rule);color:var(--ink-3)}
+.chip.race{border-color:var(--s4)} .chip.legs{border-color:var(--s5)} .chip.team{border-color:var(--s2)} .chip.rest{border-color:var(--rule);color:var(--ink-3)}
 tr.now td{background:var(--soft)} tr.now td:first-child{box-shadow:inset 3px 0 var(--s2)}
 .plan{table-layout:fixed;min-width:860px} .plan td{font-size:12.5px} .plan th:first-child{width:9%} .plan th:nth-child(3){width:19%}
 @media (max-width:760px){.wk{grid-template-columns:1fr 1fr}.wk .d{min-height:0}}
@@ -238,7 +238,7 @@ tr.now td{background:var(--soft)} tr.now td:first-child{box-shadow:inset 3px 0 v
 .cal-race{font-size:10px}
 .ci{display:block;border-left:3px solid var(--ink-3);padding-left:4px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink-2)}
 .ci b{display:none;font-weight:650} .ci i{font-style:normal}
-.ci.easy{border-color:var(--s1)} .ci.long{border-color:var(--s3)} .ci.quality,.ci.football{border-color:var(--s2)} .ci.race{border-color:var(--s4)}
+.ci.easy{border-color:var(--s1)} .ci.long{border-color:var(--s3)} .ci.quality,.ci.team{border-color:var(--s2)} .ci.race{border-color:var(--s4)}
 .ci.legs{border-color:var(--s5)} .ci.upper{border-color:var(--s5)} .ci.other{border-color:var(--s4)} .ci.run{border-color:var(--s1)}
 .ci.todo{opacity:.55;border-left-style:dashed}
 .cal-d .ci.hot{padding-bottom:3px}.cal-d .ci.hot i,.cal-det .done.hot{text-decoration:underline wavy;text-underline-offset:2px;text-decoration-thickness:1px}.cal-d:has(.rd.warn) .ci.hot i,.cal-det .done.hot{text-decoration-color:var(--warn)} .cal-d:has(.rd.bad) .ci.hot i{text-decoration-color:var(--bad)}
@@ -334,6 +334,8 @@ const FMT={
   month:v=>new Date(v).toLocaleDateString('en-GB',{month:'short',year:'numeric'}),
   day:v=>new Date(v).toLocaleDateString('en-GB',{day:'numeric',month:'short'}),
 };
+const INT_FMT=new Set(['int','ms','bpm']);  // formats that print whole numbers: no gridline at 0.25 labelled "0"
+const offTick=(fmt,v)=>INT_FMT.has(fmt)&&!Number.isInteger(v);
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 function el(tag,attrs,parent){const e=document.createElementNS(NS,tag);for(const k in attrs){
   if(k==='style')e.setAttribute('style',attrs[k]);else if(k==='text')e.textContent=attrs[k];else e.setAttribute(k,attrs[k]);}
@@ -385,10 +387,10 @@ function lineChart(root,opts){
     const paceTicks=()=>{const st=(y1-y0)>150?60:30,o=[];for(let v=Math.ceil(y0/st)*st;v<=y1;v+=st)o.push(v);return o};
     const durTicks=()=>{const st=[60,120,300,600,900,1800,3600].find(s=>(y1-y0)/s<=5)||3600,o=[];for(let v=Math.ceil(y0/st)*st;v<=y1;v+=st)o.push(v);return o};
     const yt=opts.y.ticks||(opts.y.fmt==='pace'?paceTicks():opts.y.fmt==='dur'?durTicks():niceTicks(y0,y1,opts.y.n||4));const g=el('g',{class:'axis'},svg);
-    for(const v of yt){if(v<y0||v>y1)continue;el('line',{x1:m.l,x2:W-m.r,y1:Y(v),y2:Y(v)},g);
+    for(const v of yt){if(v<y0||v>y1||offTick(opts.y.fmt,v))continue;el('line',{x1:m.l,x2:W-m.r,y1:Y(v),y2:Y(v)},g);
       el('text',{x:m.l-6,y:Y(v)+4,'text-anchor':'end',text:FMT[opts.y.fmt||'num'](v)},g)}
     let xticks;if(xt==='time')xticks=timeTicks(xlo,xhi,W-m.l-m.r);else xticks=(opts.x.ticks||niceTicks(x0,x1,6)).map(v=>({v,t:FMT[opts.x.fmt||'num'](v)}));
-    let lastX=-99;for(const t of xticks){const px=X(t.v);if(px<m.l-1||px>W-m.r+1||Math.abs(px-lastX)<34)continue;lastX=px;
+    let lastX=-99;for(const t of xticks){const px=X(t.v);if(px<m.l-1||px>W-m.r+1||Math.abs(px-lastX)<34||(xt!=='time'&&offTick(opts.x.fmt,t.v)))continue;lastX=px;
       el('line',{x1:px,x2:px,y1:H-m.b,y2:H-m.b+4},g);el('text',{x:px,y:H-m.b+17,'text-anchor':'middle',text:t.t},g)}
     if(opts.y.title)el('text',{x:m.l,y:m.t-1,text:opts.y.title,class:'lbl'},svg);if(opts.x.title)el('text',{x:W-m.r,y:m.t-1,'text-anchor':'end',text:opts.x.title+' →',class:'lbl'},svg);
     for(const h of opts.hlines||[]){el('line',{x1:m.l,x2:W-m.r,y1:Y(h.y),y2:Y(h.y),style:'stroke:var(--ink-3);stroke-width:1'},svg);
@@ -431,8 +433,9 @@ function barChart(root,opts){  // series[].hollow: drawn as an outline only (e.g
     const W=Math.max(root.clientWidth,280),H=opts.height||240,m={l:opts.ml||42,r:8,t:10,b:28};
     const svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':opts.aria||''},root);
     const n=opts.cats.length,tot=opts.cats.map((_,i)=>opts.series.reduce((a,s)=>a+(s.values[i]||0),0));
+    if(!opts.pct&&!opts.y.max&&!tot.some(t=>t>0)){const p=document.createElement('p');p.className='small';p.textContent='Nothing to show yet.';root.replaceChildren(p);return}
     const ymax=opts.pct?100:(opts.y.max||Math.max(...tot)*1.05||1);const Y=v=>H-m.b-v/ymax*(H-m.t-m.b);
-    const g=el('g',{class:'axis'},svg);for(const v of (opts.pct?[0,25,50,75,100]:opts.y.ticks||niceTicks(0,ymax,4))){el('line',{x1:m.l,x2:W-m.r,y1:Y(v),y2:Y(v)},g);
+    const g=el('g',{class:'axis'},svg);for(const v of (opts.pct?[0,25,50,75,100]:opts.y.ticks||niceTicks(0,ymax,4))){if(!opts.pct&&offTick(opts.y.fmt,v))continue;el('line',{x1:m.l,x2:W-m.r,y1:Y(v),y2:Y(v)},g);
       el('text',{x:m.l-6,y:Y(v)+4,'text-anchor':'end',text:opts.pct?v+'%':FMT[opts.y.fmt||'num'](v)},g)}
     const slot=(W-m.l-m.r)/n,bw=Math.min(24,Math.max(3,slot-4));let lastLab=-99;
     opts.cats.forEach((c,i)=>{const cx=m.l+slot*i+slot/2;let acc=0;const T=tot[i]||1;
