@@ -27,14 +27,18 @@ So adding a source means writing one more snapshot kind or one more script; the 
 | **Activity-file folder** | files | runs from any FIT / GPX / TCX files: a Garmin, COROS or Suunto bulk export, single exports, a watch's USB folder | all running pages, without Strava | nothing | supported |
 | **A folder that fills itself** (`folder`) | files | new runs from files a phone app or Syncthing drops into folders you name (`config.json → activity_folders`) | new runs, for watches with no API (Xiaomi, Huawei…) | the app that exports (HealthFit on iPhone, Health Sync or Gadgetbridge on Android) | supported (new, tested on sample files) |
 | **intervals.icu** | API | new runs with their original files, shoes, and wellness (HRV, resting HR, sleep, load) from many devices; later planned workouts sent to Garmin and COROS watches | new runs and Recovery for any watch it connects to; later workouts on the watch | a free intervals.icu account, the watch connected to it directly, and its personal API key | runs, shoes, wellness: supported (new, tested on sample answers); workouts: planned |
+| **Garmin personal API** (`garmin`) | API | new runs with their original files; HRV with Garmin's normal range, sleep (stages, score), resting HR, stress | new runs and Recovery for Garmin watches | a Garmin Connect personal API key (free; up to a year, then a new one) | supported (new, tested on sample answers) |
+| **Polar AccessLink** (`polar`) | API | new runs from the last 30 days with their files; nightly HRV and sleep | new runs and Recovery for Polar watches | a free API client and one authorisation in the browser | supported (new, tested on sample answers) |
+| **Garmin, unofficial** (`garmin_unofficial`) | library | new runs, files and **shoes**, signing in with your Garmin password through the phone app's sign-in | shoes for Garmin athletes | `pip install garminconnect` and signing in once | opt-in, **unofficial** (Garmin may break it at any time; tested on sample answers) |
 
 **Strava since June 2026:** its API needs a Strava subscription, and its API policy forbids putting API data into any
 AI tool (section 5.3) except through Strava's own MCP (3.5), and any scraping (5.5). The free bulk export stays every
 athlete's right (6.6). So without a subscription: the archive for the history, and new runs from the watch's side
 (intervals.icu, COROS's MCP, a folder). Pacecraft ships no Strava scraper.
 
-Garmin directly: Garmin Connect has offered a personal API key since October 2026 (planned here, after reading its
-documentation); until then intervals.icu's official Garmin connection is the way in.
+Garmin directly: Garmin Connect has offered a personal API key for individuals since October 2026 (the `garmin`
+connector). It has no shoes; the unofficial `garmin_unofficial` connector adds them, at the cost of signing in with your
+password through endpoints Garmin doesn't offer for this.
 
 ## By watch
 
@@ -45,8 +49,8 @@ a live account).
 | Watch | History | New runs | Recovery page | Workouts on the watch | Planned |
 |---|---|---|---|---|---|
 | **COROS** | Strava archive, or its own export | Strava MCP, or COROS MCP | ✓ COROS MCP | ✓ COROS MCP | |
-| **Garmin** | Strava archive, or Garmin's data export | Strava MCP, or intervals.icu | ✓ via intervals.icu | – | Garmin's personal API; workouts via intervals.icu |
-| **Polar** | Strava archive | Strava MCP, or intervals.icu | ✓ via intervals.icu | – | |
+| **Garmin** | Strava archive, or Garmin's data export | Garmin's personal API, intervals.icu, or Strava MCP (shoes: Strava MCP or the unofficial connector) | ✓ Garmin's personal API, or intervals.icu | – | workouts via intervals.icu |
+| **Polar** | Strava archive, or Polar Flow's exports | Polar AccessLink (last 30 days: refresh monthly), intervals.icu, or Strava MCP | ✓ Polar AccessLink (HRV, sleep), or intervals.icu | – | |
 | **Suunto** | Strava archive, or the Suunto app's export | Strava MCP, or intervals.icu | ✓ via intervals.icu | – | |
 | **Apple Watch** | Strava archive | Strava MCP, or HealthFit / BreakAway → intervals.icu, or HealthFit → a folder | ✓ via intervals.icu through a sync app | – | |
 | **Xiaomi, Huawei…** (bands) | Strava archive | Strava MCP, or the phone's health app → HealthFit / Health Sync → intervals.icu or a folder | where the band's data reaches intervals.icu | – | setup guides |
@@ -134,6 +138,10 @@ pain score, a habit) can start as a `config.json → refresh` script plus a plug
   [open API](https://www.intervals.icu/features/open-api/), [planned workouts to Garmin](https://forum.intervals.icu/t/upload-planned-workouts-to-garmin-connect/1521?page=7)
 - Garmin export layout: [Garmin forum](https://forums.garmin.com/apps-software/mobile-apps-web/f/garmin-connect-web/366712/how-do-i-export-fit-file-in-batch)
 - COROS: [Requesting a bulk export of COROS data](https://support.coros.com/hc/en-us/articles/25002333092500-Requesting-a-Bulk-Export-of-COROS-Data)
-- Polar: [Exporting training sessions from Polar Flow](https://support.polar.com/us-en/export-training-sessions-flow)
+- Polar: [Exporting training sessions from Polar Flow](https://support.polar.com/us-en/export-training-sessions-flow),
+  [AccessLink API](https://www.polar.com/accesslink-api/) (OpenAPI: `swagger.yaml` there)
+- Garmin personal API: [FAQ](https://developer.garmin.com/gc-developer-program/personal/personal-faq/),
+  [Swagger docs](https://developer.garmin.com/gc-developer-program/personal/swagger-docs/)
+- Unofficial Garmin library: [python-garminconnect](https://github.com/cyberjunky/python-garminconnect)
 - Suunto: [file types the Suunto app exports](https://www.suunto.com/en-dk/Support/faq-articles/suunto-app/what-type-of-files-can-i-export-from-the-suunto-app/),
   [forum: data export](https://forum.suunto.com/topic/5003/data-export)

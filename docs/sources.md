@@ -86,6 +86,41 @@ pictures for custom exercises are uploaded in the app. The spec is embedded in
 - The endpoint and fields follow intervals.icu's forum documentation; the converter is tested against a sample answer,
   not yet a live account. A 401 / 403 means the key is wrong.
 
+## Garmin personal API
+
+- `build/sources/garmin.py`. Key: Garmin Connect (web) → Personal API → Create Key; shown once; expires after 30 days to
+  a year (Garmin emails a week before). Each pull exchanges it for a 24-hour token:
+  `POST https://personal.connectapi.garmin.com/personalapitoken-service/personal-api/personal-api-key/token` with
+  `Authorization: ApiKey <key>`; then `Authorization: Bearer <token>`. No refresh tokens.
+- Spec: embedded in the Swagger docs page (OpenAPI 3, 28 read-only paths). Used: activity search (`activityType=running`
+  covers its subtypes; `startTimeLocal` is `yyyy-MM-dd HH:mm:ss`), `download-service/files/activity/{id}` (the original
+  file **zipped**), HRV daily (`lastNightAvg`, `baseline.balancedLow / balancedUpper`), sleep summaries (**31 days a
+  call**), daily summaries (`heartRate.restingValue`, `stress.avgLevel`; a year a call). Dates are wake-up days.
+- No gear endpoint: no shoes. Untested on a live account (sample answers only).
+
+## Polar AccessLink
+
+- `build/sources/polar.py`. A client from admin.polaraccesslink.com (redirect `http://localhost`), then **once, by the
+  athlete in a terminal**: `python3 build/connectors.py pull polar --authorize` (needs POLAR_CLIENT_ID / SECRET; the
+  browser consent gives a code, exchanged at `https://polarremote.com/v2/oauth2/token`; the user is then registered with
+  `POST /v3/users`, 409 = already). The access token doesn't expire: POLAR_ACCESS_TOKEN.
+- **Only the last 30 days** of exercises (28 for Nightly Recharge and sleep), and only what reached Polar Flow after the
+  authorisation: refresh at least monthly. `GET /v3/exercises` (non-transactional; `duration` is ISO 8601,
+  `start_time` local with `start_time_utc_offset`), `/v3/exercises/{id}/fit`, `/v3/users/nightly-recharge`
+  (`heart_rate_variability_avg`), `/v3/users/sleep` (stages in seconds, `sleep_score`). No names, no shoes, no resting HR.
+- A 403 means the athlete hasn't accepted Polar's mandatory consents in Flow. Untested on a live account.
+
+## Garmin, unofficial (python-garminconnect)
+
+- `build/sources/garmin_unofficial.py`, opt-in. The only connector with a package outside the standard library
+  (`PACKAGES = ["garminconnect"]`): without it, refresh skips it and says so. Signs in as the athlete through the phone
+  app's sign-in (it broke in March 2026 when Garmin changed it; garth, the older library, was retired then).
+- **Sign-in once, by the athlete in a terminal**: `python3 build/connectors.py pull garmin_unofficial --login` (email,
+  password, two-factor code). The password isn't stored; tokens go to `~/.garminconnect` (or GARMINTOKENS).
+- Used for: runs (`get_activities_by_date(…, "running")`), original files (`download_activity(…, ORIGINAL)`, a zip),
+  shoes (`get_gear(profile_id)` + `get_gear_stats(uuid)`; `get_activity_gear(id)` per run). The gear fields aren't
+  documented by the library: read defensively. Tested against a stand-in for the library, not a live account.
+
 ## Other files
 
 - Some FIT parsers mis-read COROS files (distance rebuilt as 0 when the file has no distance field): that's why

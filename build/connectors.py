@@ -50,8 +50,8 @@ def cmd_list(connectors, problems):
         flags = [c.kind, c.cost or "?", "official" if c.official else "unofficial", f"tested: {c.tested}"]
         print(f"{c.name:16} {c.label}  ({', '.join(flags)}){'  [yours]' if c.own else ''}")
         print(f"{'':16} provides: {', '.join(k for k in CAPABILITIES if k in c.provides)}")
-        if c.env:
-            print(f"{'':16} needs: {', '.join(c.env)}")
+        if c.env or c.packages:
+            print(f"{'':16} needs: {', '.join([*c.env, *(f'pip install {x}' for x in c.packages)])}")
     for p in problems:
         print(f"problem: {p}")
 
@@ -65,8 +65,8 @@ def cmd_plan():
             if c.own:
                 how = f"agent: follow {c.path.with_suffix('.md')} → ## {cap}"
         elif c.kind == "script":
-            missing = c.missing_env()
-            how = "script: refresh.py runs it" + (f" (not set: {', '.join(missing)}, so the last pull is used)" if missing else "")
+            why = c.not_ready()
+            how = "script: refresh.py runs it" + (f" ({why}, so the last pull is used)" if why else "")
         elif c.runnable:
             how = "files: refresh.py reads the folders"
         else:

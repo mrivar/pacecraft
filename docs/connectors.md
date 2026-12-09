@@ -83,6 +83,8 @@ LABEL = "intervals.icu"            # as the athlete knows it
 KIND = "script"                    # script | agent | files
 PROVIDES = {"wellness"}            # capabilities, from the table above
 ENV = ["INTERVALS_API_KEY"]        # environment variables it needs
+PACKAGES = []                      # packages beyond the standard library: only for unofficial connectors; missing =
+                                   # skipped with the reason (connectors.py plan, refresh.py)
 COST = "free"                      # what the athlete pays, in a few words
 OFFICIAL = True                    # the source's own documented way in (False: a login scraper or similar)
 TESTED = "live"                    # live: run on a real account · sample: only on saved sample answers
@@ -107,11 +109,21 @@ The rules each connector keeps:
 - **Stdlib only**, like the rest of the engine. Keys come from the environment, never from a file that's committed.
 - **Imports are free of side effects**: `connectors.py` imports every connector to read its declaration.
 
+## Signing in once
+
+Some sources need the athlete once, at the keyboard: `python3 build/connectors.py pull polar --authorize` (Polar's
+browser consent) and `python3 build/connectors.py pull garmin_unofficial --login` (Garmin's password). They ask
+questions, so the athlete runs them in a terminal of their own; the agent never asks for or types a password. What they
+print or save (a token) goes in the environment, never in a committed file.
+
 ## Writing one
 
 1. Pick the capabilities and look at their schemas in `schemas/`.
-2. Copy the closest connector (`intervals.py` for an API with a key, `strava_mcp.py` + `.md` for an MCP) into
-   `sources/` in the project folder, and change the declaration and the pull.
+2. Copy the closest connector (`intervals.py` for an API with a key, `polar.py` for OAuth, `strava_mcp.py` + `.md` for
+   an MCP) into
+   `sources/` in the project folder, and change the declaration and the pull. `sources/_common.py` has what they share:
+   HTTP with retries (`Http`), saved answers for tests (`Saved`, `--from-dir`), activity files (`save_file` unzips and
+   sniffs), run rows (`row`), the pull window (`runs_from`) and snapshots (`write`).
 3. Add it to `config.json → sources`; `python3 build/connectors.py check`, then `connectors.py pull <name>` and
    `python3 build/validate.py`.
 4. Something other athletes could use: propose it upstream ([customising.md](customising.md)).

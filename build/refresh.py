@@ -56,9 +56,9 @@ def main():
         print("── isolated project: no API pulls, no extra scripts")
     else:
         for c, caps in scripts_to_run(steps):
-            missing = c.missing_env()
-            if missing:
-                print(f"── {c.label}: {', '.join(missing)} not set, using the last pull")
+            why = c.not_ready()
+            if why:
+                print(f"── {c.label}: {why}, using the last pull")
             else:
                 run(c.label, c.command(caps), must=False)
     for script in [] if ISOLATED else CFG.get("refresh", []):

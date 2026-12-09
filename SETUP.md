@@ -16,6 +16,8 @@ walks you through everything below, starting with the slow part (the Strava arch
 | **Strava MCP** (`https://mcp.strava.com/mcp`) | recommended | new runs after the archive | needs a Strava subscription. Without it, new runs come from intervals.icu, COROS's MCP or a folder that fills itself ([docs/connectors.md](docs/connectors.md)), or re-download the archive now and then |
 | COROS watch + **COROS MCP** (`https://mcpeu.coros.com/mcp`) | optional | Recovery page, FIT files, training effect, pushing workouts to the watch | `sources`: `coros_mcp` ([docs/connectors.md](docs/connectors.md)) |
 | **intervals.icu** (free) + API key | optional | Recovery page for Garmin, Polar, Suunto, Apple Watch, Oura, WHOOP… | intervals.icu → Settings → Developer Settings; connect your watch to intervals.icu there; `sources.wellness: "intervals"` |
+| **Garmin** personal API key | optional | new runs, files, Recovery for Garmin watches | Garmin Connect → Personal API → Create Key; `GARMIN_API_KEY`; `sources`: `garmin` ([docs/connectors.md](docs/connectors.md)) |
+| **Polar** AccessLink client | optional | new runs (last 30 days), Recovery for Polar watches | admin.polaraccesslink.com → API client; then `python3 build/connectors.py pull polar --authorize` in a terminal; `POLAR_ACCESS_TOKEN` |
 | **Hevy Pro** + API key | optional | Strength page | Hevy → Settings → Developer; `sources.strength: "hevy"` |
 | Chrome or Chromium (+ `pip install pillow`) | optional | screenshots the agent uses to check the pages | `skills/sports-refresh/scripts/shot.sh` |
 

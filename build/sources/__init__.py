@@ -15,6 +15,8 @@ A connector is a Python file: the engine's in this folder, the athlete's own in 
                                           # files: the athlete puts files in a folder
     PROVIDES = {"wellness"}               # capabilities (CAPABILITIES below)
     ENV = ["INTERVALS_API_KEY"]           # environment variables it needs (script)
+    PACKAGES = []                         # Python packages it needs beyond the standard library (only unofficial
+                                          # connectors: the engine itself is stdlib only); missing = skipped, said why
     COST = "free"                         # what the athlete pays for it, in a few words
     OFFICIAL = True                       # the source's own, documented way in (not a login scraper)
     TESTED = "live"                       # live: run on a real account · sample: only on saved sample answers
@@ -58,6 +60,7 @@ class Connector:
     kind: str
     provides: frozenset
     env: tuple
+    packages: tuple
     cost: str
     official: bool
     tested: str
@@ -68,6 +71,15 @@ class Connector:
 
     def missing_env(self) -> list[str]:
         return [v for v in self.env if not os.environ.get(v)]
+
+    def missing_packages(self) -> list[str]:
+        return [p for p in self.packages if importlib.util.find_spec(p) is None]
+
+    def not_ready(self) -> str:
+        """Why refresh.py can't run it now ("" when it can): a key not set, a package not installed."""
+        env, pkgs = self.missing_env(), self.missing_packages()
+        return "; ".join(filter(None, [f"{', '.join(env)} not set" if env else "",
+                                       f"needs pip install {' '.join(pkgs)}" if pkgs else ""]))
 
     def instructions(self, capability: str | None = None) -> str:
         """An agent connector's steps: the whole .md, or one capability's `## ` section of it."""
@@ -104,7 +116,7 @@ def _load(path: Path, own: bool) -> Connector:
     if mod.KIND == "agent" and not path.with_suffix(".md").exists():
         raise ValueError(f"an agent connector needs {path.with_suffix('.md').name} with its steps")
     return Connector(name=path.stem, label=mod.LABEL, kind=mod.KIND, provides=frozenset(mod.PROVIDES),
-                     env=tuple(getattr(mod, "ENV", ())), cost=getattr(mod, "COST", ""), official=getattr(mod, "OFFICIAL", True),
+                     env=tuple(getattr(mod, "ENV", ())), packages=tuple(getattr(mod, "PACKAGES", ())), cost=getattr(mod, "COST", ""), official=getattr(mod, "OFFICIAL", True),
                      tested=getattr(mod, "TESTED", "sample"), setup=getattr(mod, "SETUP", "").strip(), path=path, own=own,
                      runnable=callable(getattr(mod, "main", None)))
 
