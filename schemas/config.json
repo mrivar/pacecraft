@@ -168,6 +168,13 @@
    },
    "description": "folders that fill themselves with new activity files (a phone app's export, Syncthing…), absolute or relative to the project folder: read by the folder connector (sources.activities: folder)"
   },
+  "saved_answers": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "string"
+   },
+   "description": "isolated projects (the demo, test copies): {connector: folder of saved API answers}; refresh.py runs those connectors with --from-dir instead of the network"
+  },
   "modules": {
    "type": "object",
    "properties": {

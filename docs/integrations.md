@@ -31,18 +31,35 @@ So adding a source means writing one more snapshot kind or one more script; the 
 | **Polar AccessLink** (`polar`) | API | new runs from the last 30 days with their files; nightly HRV and sleep | new runs and Recovery for Polar watches | a free API client and one authorisation in the browser | supported (new, tested on sample answers) |
 | **Garmin, unofficial** (`garmin_unofficial`) | library | new runs, files and **shoes**, signing in with your Garmin password through the phone app's sign-in | shoes for Garmin athletes | `pip install garminconnect` and signing in once | opt-in, **unofficial** (Garmin may break it at any time; tested on sample answers) |
 
-**Strava since June 2026:** its API needs a Strava subscription, and its API policy forbids putting API data into any
-AI tool (section 5.3) except through Strava's own MCP (3.5), and any scraping (5.5). The free bulk export stays every
-athlete's right (6.6). So without a subscription: the archive for the history, and new runs from the watch's side
-(intervals.icu, COROS's MCP, a folder). Pacecraft ships no Strava scraper.
+See [Why not Strava's API](#why-not-stravas-api) for what Strava allows since June 2026.
 
 Garmin directly: Garmin Connect has offered a personal API key for individuals since October 2026 (the `garmin`
 connector). It has no shoes; the unofficial `garmin_unofficial` connector adds them, at the cost of signing in with your
 password through endpoints Garmin doesn't offer for this.
 
+## Why not Strava's API
+
+Since 1 June 2026 ([API Policy](https://www.strava.com/legal/api_policy)):
+
+- **The API needs a Strava subscription** (section 3.3), personal apps that read only your own data included: existing
+  ones stopped working on 30 June 2026.
+- **Strava API data may not go into any AI tool**, "ingestion into a context window" included (5.3), **except through
+  Strava's own MCP** (3.5), itself for subscribers only. An agent reading your runs is such a tool.
+- **No scraping** (5.5), and no other MCP or middleman passing Strava data on (5.16). So the community Strava libraries
+  and MCP servers don't help: they need the paid API, and the policy forbids the use.
+- **The bulk export stays free** for every athlete, and the policy says nothing in it limits that (6.6).
+- Services that import from Strava (intervals.icu among them) may not pass Strava-sourced activities on through their
+  own API.
+
+What pacecraft does: the archive for the history, Strava's MCP for subscribers, and for everyone else new runs from
+the watch's side, where the data is made: COROS's MCP, Garmin's personal API, Polar AccessLink, intervals.icu
+connected to the watch, or a folder a phone app fills ([connectors.md](connectors.md) → Routes). It ships no Strava
+scraper.
+
 ## By watch
 
-What works today, and what the planned parts add. History: the Strava archive, or the watch's own export. New runs
+What works today, and what the planned parts add (the steps for each: `python3 build/routes.py <watch> --phone
+<ios|android>`, [connectors.md](connectors.md) → Routes). History: the Strava archive, or the watch's own export. New runs
 without a Strava subscription: the column "New runs" (intervals.icu and the folder are tested on sample data, not yet on
 a live account).
 

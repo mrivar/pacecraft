@@ -12,6 +12,17 @@
         "requested": {"type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "$comment": "the day the Strava archive was requested"}
       }
     },
+    "devices": {
+      "type": "object",
+      "$comment": "how new runs come in (build/routes.py, build/sources/routes.json): the watch, the phone, a Strava subscription, the route chosen, and whether its first check passed (connectors.py check-run)",
+      "properties": {
+        "watch": {"type": "string"},
+        "phone": {"enum": ["ios", "android", "any"]},
+        "strava_subscription": {"type": "boolean"},
+        "route": {"type": "string"},
+        "checked": {"type": "boolean"}
+      }
+    },
     "connections": {
       "type": "object",
       "$comment": "strava, coros, hevy, intervals… as the agent checked them",

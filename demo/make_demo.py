@@ -1,6 +1,6 @@
 """Make the demo athlete: a year of synthetic runs, watch health data, a plan, a review and races, ending today.
 
-    python3 demo/make_demo.py            # writes demo/data/, demo/strava-export/ and demo/.cache/ (all ignored by git)
+    python3 demo/make_demo.py            # writes demo/data/, demo/strava-export/, demo/.cache/ and demo/samples/ (ignored by git)
     SPORTS_ROOT=demo python3 build/refresh.py
 
 Nothing here is real: the runner, the places and every number are invented, with a fitness that improves over the
@@ -58,6 +58,22 @@ def pace(sec_per_km):
     return 1000 / sec_per_km
 
 
+RECENT = TODAY - timedelta(days=14)  # the last two weeks' runs come in through intervals.icu (saved answers), not Strava
+SAMPLE = HERE / "samples" / "intervals"  # config.json → saved_answers: the demo pulls them with the real connector
+
+
+def gpx(st: dict, start: datetime) -> str:
+    """A run's GPX file (time, a straight track north as long as the run, elevation, heart rate), as watch apps write."""
+    pts = []
+    for t, d, hr, alt in zip(st["t"], st["d"], st["hr"], st["alt"]):
+        when = datetime.fromtimestamp(start.timestamp() + t, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        ext = f"<extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>{round(hr)}</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions>" if hr else ""
+        pts.append(f'<trkpt lat="{51.5 + d / 111320:.7f}" lon="-0.1000000"><ele>{alt}</ele><time>{when}</time>{ext}</trkpt>')
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="pacecraft demo" '
+            'xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1">'
+            f'<trk><type>running</type><trkseg>{"".join(pts)}</trkseg></trk></gpx>\n')
+
+
 def session(kind, d, week_i):
     """(name, segments, tags, hilly) for one run."""
     e = pace(60 * 6.75 - 25 * (d - START).days / 365)  # easy pace speeds up with fitness
@@ -90,11 +106,13 @@ GOAL = TODAY + timedelta(weeks=5) + timedelta(days=(6 - TODAY.weekday()))
 
 
 def main():
-    for sub in ("data", "strava-export", ".cache"):
+    for sub in ("data", "strava-export", ".cache", "samples"):
         shutil.rmtree(HERE / sub, ignore_errors=True)
     (HERE / "data" / "snapshots").mkdir(parents=True)
     (HERE / "strava-export").mkdir()
     (HERE / ".cache" / "streams").mkdir(parents=True)
+    (SAMPLE / "files").mkdir(parents=True)
+    acts = []  # intervals.icu's answer for the last two weeks
 
     # an empty bulk export: every run comes in through a Strava snapshot, as a new user's recent runs do
     with open(HERE / "strava-export" / "activities.csv", "w") as fh:
@@ -128,14 +146,23 @@ def main():
         start = datetime(d.year, d.month, d.day, hour, rnd.randint(0, 50), tzinfo=timezone.utc)
         st = stream(d, seg, hilly)
         st["start"] = int(start.timestamp())
+        gain = sum(max(0, b - a) for a, b in zip(st["alt"], st["alt"][1:]))
+        if d >= RECENT and not race:  # through intervals.icu: a GPX file and its summary, as its API gives them
+            (SAMPLE / "files" / f"i{rid}.gpx").write_text(gpx(st, start))
+            acts.append({"id": f"i{rid}", "start_date_local": (start + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%S"),
+                         "type": "Run", "name": name, "distance": st["d"][-1], "moving_time": len(st["t"]),
+                         "elapsed_time": len(st["t"]) + 30, "total_elevation_gain": round(gain, 1), "source": "GARMIN_CONNECT",
+                         "race": False, "gear": {"id": "g2", "name": "Red trainers", "distance": 380000}})
+            d += timedelta(days=1)
+            continue
         with gzip.open(HERE / ".cache" / "streams" / f"{rid}.json.gz", "wt") as fh:
             json.dump(st, fh)
-        gain = sum(max(0, b - a) for a, b in zip(st["alt"], st["alt"][1:]))
         runs.append({"id": str(rid), "name": name, "start_local": (start + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%S"),
                      "distance": st["d"][-1], "moving_time": len(st["t"]), "elapsed_time": len(st["t"]) + 30,
                      "elevation_gain": round(gain, 1), "relative_effort": None, "tags": tags, "coros_label_id": None,
                      "gear_id": "g1" if d < TODAY - timedelta(weeks=20) else "g2"})
         d += timedelta(days=1)
+    (SAMPLE / "activities.json").write_text(json.dumps(acts, ensure_ascii=False, indent=1))
     snap = lambda kind, key, rows, **kw: (HERE / "data" / "snapshots" / f"{kind}_{TODAY.isoformat()}.json").write_text(
         json.dumps({"source": "demo (synthetic)", "fetched": TODAY.isoformat(), "notes": "invented data", **kw, key: rows}, ensure_ascii=False, indent=1))
     snap("runs", "runs", runs, range=f"{START.isoformat()} → {TODAY.isoformat()}")

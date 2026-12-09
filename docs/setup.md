@@ -17,7 +17,7 @@ The keys are the ones `data/setup.json → answered` records and guide.html show
 | `days` | Days a week to run, days never possible, long-run day | 7 |
 | `health` | Injuries in the last 2 years, current niggles | 8 |
 | `sports` | Gym and other sports: which, which days, recorded where | 2 |
-| `apps` | Watch brand, Strava (subscription?), Hevy, intervals.icu | 3 |
+| `apps` | Watch brand, phone (iPhone / Android), Strava subscription?, Hevy | 3 |
 
 ## Later (a default until the athlete changes it)
 
@@ -56,8 +56,8 @@ The sections below are the full reference: what each answer is for and where it 
 
 | Ask | Then |
 |---|---|
-| Watch: COROS, Garmin, Apple, Polar, other? | COROS → recovery and workouts on the watch (`sources`: `coros_mcp`). Others: runs through Strava; recovery through intervals.icu if they have (or want) a free account connected to their watch (`sources.wellness: "intervals"`, `INTERVALS_API_KEY`) |
-| Strava: subscription (for the Strava MCP)? archive downloaded? | MCP connected → new runs automatically; no subscription → re-download the archive to refresh. Archive → `strava-export/`. No Strava at all → the watch's own export (Garmin, COROS, Suunto…) into `activity-files/`; new runs by dropping new files there |
+| Watch (COROS, Garmin, Polar, Suunto, Apple Watch, Xiaomi, Samsung, Huawei, phone only, other)? Phone (iPhone, Android)? A Strava subscription? | The route for new runs and recovery: `python3 build/routes.py <watch> --phone <ios\|android> --strava <yes\|no>` lists the ways in, best first, with the steps; the athlete picks one (default: the first). Its `config.json → sources`, its guides, its check (`connectors.py check-run`); `data/setup.json → devices` |
+| Strava: archive downloaded? Since when on Strava? | Archive → `strava-export/` (the history). No Strava at all → the watch's own export (Garmin, COROS, Suunto…) into `activity-files/` |
 | Hevy Pro (gym logs)? | `HEVY_API_KEY`, `sources.strength: "hevy"` |
 | Anything else you track (sleep app, pain or mood in a habit tracker)? | a plugin or day log later (`docs/plugins.md`); noted in `ATHLETE.md` |
 | Which to connect now, which later? | connect now only what's needed for the first build; the rest is listed in `ATHLETE.md` → Next steps |

@@ -109,6 +109,33 @@ The rules each connector keeps:
 - **Stdlib only**, like the rest of the engine. Keys come from the environment, never from a file that's committed.
 - **Imports are free of side effects**: `connectors.py` imports every connector to read its declaration.
 
+## Routes: which connectors for which watch
+
+A **route** is a way in for a watch and phone: which connector feeds each capability, the step-by-step guides the
+athlete follows (their app's settings, a key, a sign-in), and what to check after. They live in
+`build/sources/routes.json` (watches → routes in order of preference by phone; routes → sources, guides, check;
+guides → steps with who does each, and `"level": "check"` when a fact comes from forums or an app listing rather than
+the maker's documentation). `build/routes.py` reads it:
+
+```bash
+python3 build/routes.py xiaomi --phone ios --strava no   # the ways in, best first, with their steps
+python3 build/routes.py --route apple_healthfit           # one route and its config.json → sources
+python3 build/routes.py --check                           # every route's connectors exist and provide what it says
+python3 build/connectors.py check-run [connector]         # after the first runs: is their heart rate detailed enough?
+```
+
+With a Strava subscription, Strava's MCP goes first for runs, names and shoes, and the route's copy of each run fills
+in its file and heart rate. The setup skill (step 2) uses all this, records the choice in `data/setup.json → devices`,
+and guide.html shows it as a checklist. Adding a watch or an app is an edit to `routes.json`, not code.
+
+## Saved answers (the demo, tests)
+
+An isolated project (`config.json → isolated`: the demo, test copies) never calls the network. Its
+`config.json → saved_answers` (`{"intervals": "samples/intervals"}`) names a folder of saved API answers per connector,
+and `refresh.py` runs those connectors with `--from-dir` on it. The demo uses it: its last two weeks of runs come in
+through the `intervals` connector, from GPX files `demo/make_demo.py` writes, so every demo build runs a connector end
+to end. A script connector supports `--from-dir` by reading its answers through `_common.Saved`.
+
 ## Signing in once
 
 Some sources need the athlete once, at the keyboard: `python3 build/connectors.py pull polar --authorize` (Polar's

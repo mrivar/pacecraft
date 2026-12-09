@@ -28,6 +28,8 @@ import textwrap
 from datetime import date
 from pathlib import Path
 
+import routes  # build/routes.py: how a watch's data reaches pacecraft (reads only its JSON: fine before config.json)
+
 ENGINE = Path(__file__).resolve().parent.parent
 
 
@@ -57,12 +59,14 @@ ASK = [
     ("“I finished my race”", "Race debrief: result, pacing, what it says about the next targets.", "sports-run-review"),
     ("“Show X” / “track my knee”", "A change to the pages or a new thing to follow: settings, your data or a plugin, "
      "kept across upgrades.", ""),
+    ("“I changed watch” / “my runs stopped coming in”", "Shows the ways in for your watch and phone, best first, step by "
+     "step, and switches to the one you pick.", "sports-setup"),
     ("“Back up my data”", "Moves your plan and history into a git repo of their own, with pacecraft inside it, so "
      "they're versioned and updates still never clash.", ""),
     ("“Update pacecraft”", "Installs the new version without losing your settings, notes or changes.", "sports-upgrade"),
     ("“Set me up” / “the archive is here”", "Setup, or picking it up where it stopped.", "sports-setup"),
 ]
-WHERE = [("config.json", "your settings: zones, units, modules, other sports (docs/config.md)"),
+WHERE = [("config.json", "your settings: zones, units, where your data comes from, other sports (docs/config.md)"),
          ("ATHLETE.md", "your context: goals, constraints, injuries, decisions. Every review reads it first"),
          ("data/", "your plan, races, reviews and observations, and the raw pulls (docs/data.md)"),
          ("plugins/", "your own additions to the pages (docs/plugins.md)"),
@@ -78,7 +82,7 @@ LATER = [("units", "Units, timezone, season start", "metric, your timezone, Sept
          ("watch", "Workouts on the watch", "ask before each push"),
          ("scores", "Daily scores (pain, soreness)", "none until something recurs")]
 APPS = {"strava": ("Strava", "new runs as they happen, and your recent runs on day one (needs a Strava subscription "
-                             "for its MCP; without it, re-download the archive to update)", "recommended"),
+                             "for its MCP; without it, your route above brings them)", "recommended"),
         "coros": ("COROS", "COROS watches: heart rate on day one, recovery, workouts on the watch", "optional"),
         "intervals": ("intervals.icu", "recovery for Garmin, Polar, Suunto, Apple Watch, Oura, WHOOP…", "optional"),
         "hevy": ("Hevy", "if you log the gym there: the Strength page", "optional")}
@@ -132,10 +136,39 @@ def history_state(st):
                     "(Garmin, COROS, Suunto…) or any FIT / GPX / TCX files go in <code>activity-files/</code>." + also)
 
 
+def route_html(dev: dict) -> str:
+    """The chosen route as a checklist (who does each step), its notes and check, and the other options folded."""
+    rid, watch = dev.get("route"), dev.get("watch")
+    r = routes.ROUTES.get(rid)
+    if not r:
+        return ""
+    checked = dev.get("checked")
+    code = lambda t: re.sub(r"((?:python3|pip|claude) .+?)(?=[.,;:](?:\s|$)|\s\(|$)", r"<code>\1</code>", E(t))  # commands as code
+    lis = "".join(f'<li class="g-{"done" if checked else "todo"}"><span class="who">{"you" if x["who"] == "you" else "agent"}</span> '
+                  f'{code(x["text"])}{" <span class=small>(check in the app: from forums or its listing)</span>" if x["level"] == "check" else ""}</li>'
+                  for x in routes.steps(rid, watch))
+    notes = "".join(f'<p class="small">{E(n)}</p>' for n in routes.notes(rid))
+    after = (f'<p class="small">{"✓ Checked" if checked else "Then"}: {E(r["check"])}.</p>' if r.get("check") else "")
+    others = [o for o in routes.recommend(watch, dev.get("phone") or "any", bool(dev.get("strava_subscription"))) if o != rid] if watch in routes.WATCHES else []
+    alt = ("<details><summary>Other ways in for your watch</summary><ul class=\"plain\">"
+           + "".join(f"<li><b>{E(routes.ROUTES[o]['title'])}</b>: {E(routes.ROUTES[o]['summary'])}</li>" for o in others)
+           + "</ul></details>") if others else ""
+    label = routes.WATCHES.get(watch, {}).get("label", watch or "")
+    return (f'<div class="g-route"><p><b>Your route: {E(r["title"])}</b> <span class="small">({E(label)}'
+            f'{", " + {"ios": "iPhone", "android": "Android"}.get(dev.get("phone"), "") if dev.get("phone") in ("ios", "android") else ""})</span><br>'
+            f'<span class="small">{E(r["summary"])}</span></p><ul class="g-checks g-steps">{lis}</ul>{notes}{after}{alt}</div>')
+
+
 def connections_state(st):
+    dev = st.get("devices") or {}
+    lead = route_html(dev) or ('<p>Which watch and phone you use, and whether you pay for Strava, decide how new runs reach '
+                               'pacecraft: tell the agent, and it shows you the way in for yours, step by step.</p>')
     con = st.get("connections") or {}
     rows = []
-    for key in list(APPS) + [k for k in con if k not in APPS]:
+    # with a route chosen, only the apps that matter to it: Strava, Hevy, what the athlete connected, what the route uses
+    used = {c for v in (routes.ROUTES.get(dev.get("route"), {}).get("sources") or {}).values() for c in [v]}
+    shown = [k for k in APPS if not dev.get("route") or k in con or k in ("strava", "hevy") or k in used or (k == "coros" and dev.get("watch") == "coros")]
+    for key in shown + [k for k in con if k not in APPS]:
         name, what, level = APPS.get(key, (key, "", "optional"))
         c = con.get(key)
         mark = {"ok": ("done", "connected"), "todo": ("todo", "to connect"), "later": ("later", "later"),
@@ -143,8 +176,10 @@ def connections_state(st):
         status = f' <span class="gtag g-{mark[0]}">{mark[1]}</span>' if mark[1] else ""
         rows.append(f'<li class="g-{mark[0]}"><b>{E(name)}</b> {lvl(level)}{status}'
                     f'<br><span class="small">{E((c or {}).get("note") or what)}</span></li>')
-    pending = not con or any(c["status"] == "todo" for c in con.values())
-    return ("todo" if pending else "done"), f'<ul class="g-checks">{"".join(rows)}</ul>'
+    pending = not con or any(c["status"] == "todo" for c in con.values()) or not dev.get("route")
+    unchecked = bool(dev.get("route")) and not dev.get("checked") and routes.ROUTES.get(dev["route"], {}).get("check")
+    state = "todo" if pending else "partly" if unchecked else "done"
+    return state, lead + f'<ul class="g-checks">{"".join(rows)}</ul>'
 
 
 def about_state(st):
@@ -258,6 +293,29 @@ def where_html():
     return f'<ul class="plain">{rows}</ul><p class="small">More: {links}.</p>'
 
 
+def data_html(st) -> str:
+    """After setup: the route the data comes by, and the connectors config.json → sources names."""
+    dev = st.get("devices") or {}
+    r = routes.ROUTES.get(dev.get("route"))
+    cfg = jload(ROOT / "config.json", {})
+    src = cfg.get("sources") or {}
+    if not r and not src:
+        return ""
+    try:  # the connectors' own labels (config.json exists here, so the registry can load)
+        from sources import load_all
+        label = {n: c.label for n, c in load_all()[0].items()}
+    except (Exception, SystemExit):  # noqa: BLE001: fall back to the names
+        label = {}
+    caps = {"activities": "New runs", "gear": "Shoes", "fit_files": "Run files", "training_effect": "Training effect",
+            "other_sports": "Other sports", "wellness": "Recovery (HRV, sleep)", "strength": "Gym", "workouts_out": "Workouts to the watch"}
+    rows = "".join(f"<li><b>{E(caps.get(cap, cap))}</b>: {E(', '.join(label.get(x, x) for x in (v if isinstance(v, list) else [v])))}</li>"
+                   for cap, v in src.items())
+    head = f'<p><b>{E(r["title"])}</b>: {E(r["summary"])}</p>' if r else ""
+    return (f'<h2>Where your data comes from</h2>{head}<ul class="plain">{rows}</ul>'
+            '<p class="small">Changed watch or phone, or a route stopped working? Tell the agent: it shows the other ways in '
+            '(<code>python3 build/routes.py</code>) and switches.</p>')
+
+
 def body(st, states, in_setup):
     n_done = sum(1 for s, _ in states.values() if s in ("done", "skipped"))
     asked = st.get("asked")
@@ -283,6 +341,7 @@ rebuilds these pages. A normal week: you run as usual, say “update my pages”
 week go?” once a week. Pain, any day.</p>
 <h2>What you can ask</h2>
 {ask_html()}
+{data_html(st)}
 <h2>Where things live</h2>
 {where_html()}
 {later_html}
@@ -311,6 +370,8 @@ ul.g-checks{list-style:none;padding:0;margin:4px 0}ul.g-checks li{padding:2px 0 
 ul.g-checks li:before{position:absolute;left:0;top:2px;width:16px;text-align:center}
 ul.g-checks li.g-done:before{content:"✓";color:var(--good);font-weight:700}ul.g-checks li.g-todo:before{content:"○";color:var(--ink-3)}
 ul.g-checks li.g-later:before{content:"–";color:var(--ink-3)}
+.g-route{border:1px solid var(--rule);border-radius:10px;padding:8px 12px;margin:6px 0 10px;background:var(--soft)}.g-route p{margin:2px 0}
+ul.g-steps .who{display:inline-block;min-width:44px;font-size:11.5px;font-weight:600;color:var(--ink-3)}
 details summary{cursor:pointer;color:var(--ink-2);font-size:13.5px;margin-top:4px}details.setup{margin-top:34px}
 ul.plain{padding-left:18px;color:var(--ink-2);max-width:760px}ul.plain li{margin:4px 0}ul.plain b{color:var(--ink)}
 .tw{overflow-x:auto}table.ask{border-collapse:collapse;width:100%;max-width:900px;font-size:14px}

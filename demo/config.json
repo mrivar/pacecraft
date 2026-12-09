@@ -3,7 +3,8 @@
   "athlete_file": "ATHLETE.md",
   "units": "metric",
   "timezone": "Europe/London",
-  "sources": {"activities": "strava_mcp", "gear": "strava_mcp", "fit_files": "coros_mcp", "wellness": "coros_mcp", "strength": "hevy"},
+  "sources": {"activities": ["strava_mcp", "intervals"], "gear": "strava_mcp", "fit_files": ["coros_mcp", "intervals"], "wellness": "coros_mcp", "strength": "hevy"},
+  "saved_answers": {"intervals": "samples/intervals"},
   "plugins": ["../examples/plugins/daily_score.py", "../examples/plugins/skill_progression.py"],
   "hr": {
     "rest": 52, "max": 190, "lt1": 150, "lthr": 172, "ref": 150,

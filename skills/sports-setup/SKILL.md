@@ -1,6 +1,6 @@
 ---
 name: sports-setup
-description: Say "Set me up" / "the archive is here" - Welcome and set up a new athlete - explain what pacecraft does and the steps ahead, start the run-history download first, ask the essentials a few at a time, connect their apps, pull their recent runs so the pages work the same day, estimate heart-rate zones, and end with what they came for (usually a first plan, via sports-plan). Keeps a setup page (guide.html) current and can be resumed. Use when the user asks to set up, install or start pacecraft, when there is no config.json in the project folder (whatever they asked for), or when data/setup.json is not done.
+description: Say "Set me up" / "the archive is here" - Welcome and set up a new athlete - explain what pacecraft does and the steps ahead, start the run-history download first, ask the essentials a few at a time, connect their apps, pull their recent runs so the pages work the same day, estimate heart-rate zones, and end with what they came for (usually a first plan, via sports-plan). Keeps a setup page (guide.html) current and can be resumed. Use when the user asks to set up, install or start pacecraft, when there is no config.json in the project folder (whatever they asked for), when data/setup.json is not done, or when they changed watch or phone or their runs stopped coming in (step 2: the route).
 argument-hint: "[what they want, e.g. 'a plan for the Valencia half']"
 ---
 
@@ -78,17 +78,33 @@ a submodule of their project). Ask early, while little is written, in one questi
   it yourself). `backup: "git"` in `data/setup.json`.
 - **No:** `backup: "no"`; the setup page shows the step as skipped, and "back up my data" does it any time later.
 
-## 2. Connect the apps
+## 2. Connect the apps: the route for new runs
 
-Ask which they use (watch brand, Strava subscription, Hevy for the gym, intervals.icu), then connect only what the
-first pages need now; the rest goes to `later`. Check each with a cheap call before relying on it, and record it in
-`connections`:
+Ask three things at once: **which watch** (or phone only), **iPhone or Android**, and **do they pay for Strava**. Then
+`python3 build/routes.py <watch> --phone <ios|android> --strava <yes|no>` lists the ways in, best first: what each
+brings, what it costs, whether it's automatic, and the steps (who does each). Show the first two or three in a few
+lines each and recommend the first; mention when one is unofficial or by hand. Strava's paid MCP is never presented
+as needed: without it, a route brings new runs (docs/integrations.md → Strava since June 2026).
+
+Once they pick: record `data/setup.json → devices` (`watch`, `phone`, `strava_subscription`, `route`), rebuild the
+setup page (it shows the route as a checklist) and walk the steps one at a time: theirs with the exact clicks, yours
+done and said. Steps marked "check" come from forums or app listings: say so ("the menu may be named a little
+differently"). **Signing in with a password or a browser consent** (`connectors.py pull polar --authorize`,
+`pull garmin_unofficial --login`): the athlete runs it in a terminal of their own; never ask for or type a password.
+Write the route's `config.json → sources` (`python3 build/routes.py --route <id> --strava <yes|no>` prints it) and
+`python3 build/connectors.py check`. **The route's check** (`after:` in routes.py): once a run has come through,
+`python3 build/connectors.py check-run`; "fine" → `devices.checked: true`; "coarse" or "no heart rate" → say what it
+means (the heart-rate pages need detail the route doesn't give) and offer the next route. Anything left to do (a run
+to record first) goes in `later`. Same procedure, any time later, when they change watch or runs stop coming in.
+
+Then the other apps, only what the first pages need now; the rest goes to `later`. Check each with a cheap call before
+relying on it, and record it in `connections`:
 - **Strava MCP** (needs a Strava subscription): `get_athlete_profile`. Not connected: in Claude Code,
   `claude mcp add --transport http strava https://mcp.strava.com/mcp`, then `/mcp` to sign in (SETUP.md → Connect
   the MCP servers); a new MCP server may need the agent restarted: say so, and that setup resumes where it was.
 - **COROS MCP** (COROS watches): `queryUserInfo`. Gives FIT files with heart rate, recovery, workouts on the watch.
-- **Hevy** (Hevy Pro): `HEVY_API_KEY`. **intervals.icu** (recovery for other watches): `INTERVALS_API_KEY`, checked
-  with `python3 build/connectors.py pull intervals --days 7`. Keys go where the agent sees them (Claude Code:
+- **Hevy** (Hevy Pro): `HEVY_API_KEY`. Keys a route needs (`INTERVALS_API_KEY`, `GARMIN_API_KEY`,
+  `POLAR_ACCESS_TOKEN`) come with its steps. Keys go where the agent sees them (Claude Code:
   `.claude/settings.local.json → env`), never in a file that's committed.
 - `python3 --version` ≥ 3.12, quietly; only mention it if it fails.
 
@@ -114,6 +130,8 @@ Don't wait for the archive:
   `python3 build/connectors.py show strava_mcp activities`). Summaries only: distances, times, names, but no heart rate.
 - **COROS:** also download the FIT files of those runs (`connectors.py show coros_mcp fit_files`; 50 a day): they carry heart rate,
   so zones and the HR pages work before the archive arrives.
+- **A script route** (intervals.icu, Garmin, Polar, a folder): `refresh.py` pulls them itself; the first pull reaches
+  back to the history's last run, or 120 days without one (Polar: 30).
 - `cd build && python3 refresh.py`. Pages that need heart rate show a "waiting for your data" note until it comes.
   Open the overview with them and say in two lines what it shows now and what fills in later.
 

@@ -9,7 +9,8 @@ this. Steps:
 1. validate.py: every input file against its schema; stops here if one is broken. Without a Strava archive,
    import_files.py then turns activity-files/ into the archive's table (docs/integrations.md).
 2. The script connectors in config.json → sources (build/sources/: Hevy, intervals.icu…; plain HTTP), each once with
-   the capabilities it feeds. One whose key isn't set, or whose pull fails, is reported; the last data is used.
+   the capabilities it feeds. An isolated project (the demo, test copies) runs only those with saved answers
+   (config.json → saved_answers: {connector: folder}, passed as --from-dir), never the network. One whose key isn't set, or whose pull fails, is reported; the last data is used.
 3. config.json → refresh: the athlete's own extra scripts (e.g. a habit tracker's API), paths relative to the project
    folder; a failure is reported and the refresh goes on.
 4. extract.py, metrics.py, build.py.
@@ -52,8 +53,12 @@ def main():
     steps, problems = refresh_steps()
     for p in problems:
         print(f"── connectors: {p}")
+    saved = CFG.get("saved_answers", {})
     if ISOLATED:  # the demo or a test copy: only its own files, never the athlete's accounts (config.py → ISOLATED)
-        print("── isolated project: no API pulls, no extra scripts")
+        print("── isolated project: no API pulls, no extra scripts" + (f"; saved answers for {', '.join(saved)}" if saved else ""))
+        for c, caps in scripts_to_run(steps):  # connectors with saved answers run on them (--from-dir): the demo's test
+            if c.name in saved:
+                run(f"{c.label} (saved answers)", [*c.command(caps), "--from-dir", str((ROOT / saved[c.name]).resolve())], must=False)
     else:
         for c, caps in scripts_to_run(steps):
             why = c.not_ready()

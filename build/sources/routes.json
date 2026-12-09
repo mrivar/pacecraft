@@ -1,0 +1,708 @@
+{
+ "$comment": "The ways a watch's data reaches pacecraft (build/routes.py reads this; docs/connectors.md → Routes). watches: per watch, its routes in order of preference, by phone (any, ios, android); a Strava subscription puts strava_mcp first. routes: which connector feeds each capability, the guides to follow, and what to check after. guides: steps for the athlete or the agent; facts marked 'check' come from forums or app listings, not the maker's documentation. Brand and app names only, no personal data.",
+ "watches": {
+  "coros": {
+   "label": "COROS",
+   "routes": {
+    "any": [
+     "coros",
+     "intervals_direct",
+     "strava_archive"
+    ]
+   }
+  },
+  "garmin": {
+   "label": "Garmin",
+   "routes": {
+    "any": [
+     "garmin_api",
+     "intervals_direct",
+     "garmin_unofficial",
+     "strava_archive"
+    ]
+   }
+  },
+  "polar": {
+   "label": "Polar",
+   "routes": {
+    "any": [
+     "polar_api",
+     "intervals_direct",
+     "strava_archive"
+    ]
+   }
+  },
+  "suunto": {
+   "label": "Suunto",
+   "routes": {
+    "any": [
+     "intervals_direct",
+     "strava_archive",
+     "files"
+    ]
+   }
+  },
+  "wahoo": {
+   "label": "Wahoo",
+   "routes": {
+    "any": [
+     "intervals_direct",
+     "strava_archive"
+    ]
+   }
+  },
+  "huawei": {
+   "label": "Huawei",
+   "routes": {
+    "any": [
+     "intervals_direct",
+     "strava_archive"
+    ],
+    "android": [
+     "intervals_direct",
+     "android_health_sync",
+     "strava_archive"
+    ]
+   }
+  },
+  "apple_watch": {
+   "label": "Apple Watch",
+   "routes": {
+    "ios": [
+     "apple_healthfit",
+     "apple_breakaway",
+     "apple_healthfit_folder",
+     "strava_archive"
+    ]
+   }
+  },
+  "xiaomi": {
+   "label": "Xiaomi (Smart Band, Redmi Watch)",
+   "routes": {
+    "ios": [
+     "apple_healthfit",
+     "strava_archive",
+     "apple_healthfit_folder"
+    ],
+    "android": [
+     "android_health_sync",
+     "strava_archive",
+     "android_gadgetbridge"
+    ]
+   }
+  },
+  "samsung": {
+   "label": "Samsung Galaxy Watch",
+   "routes": {
+    "android": [
+     "android_health_sync",
+     "strava_archive"
+    ]
+   }
+  },
+  "phone_only": {
+   "label": "Phone only (no watch)",
+   "routes": {
+    "ios": [
+     "apple_healthfit",
+     "strava_archive"
+    ],
+    "android": [
+     "android_health_sync",
+     "strava_archive"
+    ]
+   }
+  },
+  "other": {
+   "label": "Another watch",
+   "routes": {
+    "any": [
+     "strava_archive",
+     "intervals_direct",
+     "files"
+    ],
+    "ios": [
+     "apple_healthfit",
+     "strava_archive",
+     "files"
+    ],
+    "android": [
+     "android_health_sync",
+     "strava_archive",
+     "files"
+    ]
+   }
+  }
+ },
+ "routes": {
+  "strava_mcp": {
+   "title": "Strava's MCP",
+   "summary": "New runs, their names, Strava's Race and Workout tags and your shoes, straight from Strava. Needs a Strava subscription. Heart rate comes from the archive, or from another route below for new runs.",
+   "sources": {
+    "activities": "strava_mcp",
+    "gear": "strava_mcp",
+    "other_sports": "strava_mcp"
+   },
+   "guides": [
+    "strava_mcp"
+   ],
+   "auto": true,
+   "cost": "a Strava subscription",
+   "needs_subscription": true
+  },
+  "coros": {
+   "title": "COROS's MCP",
+   "summary": "Everything from the watch: runs with their files, recovery (HRV, sleep), training effect, and planned workouts on the watch.",
+   "sources": {
+    "activities": "coros_mcp",
+    "fit_files": "coros_mcp",
+    "training_effect": "coros_mcp",
+    "other_sports": "coros_mcp",
+    "wellness": "coros_mcp",
+    "workouts_out": "coros_mcp"
+   },
+   "guides": [
+    "coros_mcp"
+   ],
+   "auto": true,
+   "cost": "free"
+  },
+  "garmin_api": {
+   "title": "Garmin's personal API",
+   "summary": "Runs with their files, HRV with Garmin's own normal range, sleep, resting heart rate. No shoes (Strava's MCP or the unofficial route can add them).",
+   "sources": {
+    "activities": "garmin",
+    "fit_files": "garmin",
+    "wellness": "garmin"
+   },
+   "guides": [
+    "garmin_key"
+   ],
+   "auto": true,
+   "cost": "free",
+   "check": "renew the key before it expires (Garmin emails a week before)"
+  },
+  "garmin_unofficial": {
+   "title": "Garmin, unofficial (with your password)",
+   "summary": "Runs, files and your shoes, through the sign-in Garmin's phone app uses. Garmin doesn't offer it for this and may break it at any time: only for the shoes, next to the personal API.",
+   "sources": {
+    "activities": "garmin_unofficial",
+    "fit_files": "garmin_unofficial",
+    "gear": "garmin_unofficial"
+   },
+   "guides": [
+    "garmin_unofficial"
+   ],
+   "auto": true,
+   "cost": "free",
+   "official": false
+  },
+  "polar_api": {
+   "title": "Polar AccessLink",
+   "summary": "Runs with their files, nightly HRV and sleep. Polar keeps only the last 30 days: refresh at least once a month. Runs have no names.",
+   "sources": {
+    "activities": "polar",
+    "fit_files": "polar",
+    "wellness": "polar"
+   },
+   "guides": [
+    "polar_client"
+   ],
+   "auto": true,
+   "cost": "free"
+  },
+  "intervals_direct": {
+   "title": "intervals.icu, connected to the watch",
+   "summary": "intervals.icu (free) connects to the watch maker's account and passes on runs with their files, shoes and recovery. One key for many brands.",
+   "sources": {
+    "activities": "intervals",
+    "fit_files": "intervals",
+    "gear": "intervals",
+    "wellness": "intervals"
+   },
+   "guides": [
+    "intervals_account",
+    "intervals_connect_watch"
+   ],
+   "auto": true,
+   "cost": "free",
+   "check": "the first runs came in with heart rate (connectors.py check-run intervals.icu)"
+  },
+  "apple_healthfit": {
+   "title": "Apple Health → HealthFit → intervals.icu",
+   "summary": "The watch's app writes workouts into Apple Health; HealthFit sends each one to intervals.icu as a file; pacecraft pulls them from there, with recovery.",
+   "sources": {
+    "activities": "intervals",
+    "fit_files": "intervals",
+    "wellness": "intervals"
+   },
+   "guides": [
+    "to_apple_health",
+    "intervals_account",
+    "healthfit_intervals",
+    "intervals_key_only",
+    "check_one_run"
+   ],
+   "auto": true,
+   "cost": "HealthFit (a small one-off price)",
+   "check": "one run's heart rate is detailed enough (the phone app may pass on only a few points a minute)"
+  },
+  "apple_breakaway": {
+   "title": "Apple Health → BreakAway → intervals.icu",
+   "summary": "Like HealthFit, with BreakAway's Apple Health sync to intervals.icu: workouts and daily health (HRV, sleep) from one app.",
+   "sources": {
+    "activities": "intervals",
+    "fit_files": "intervals",
+    "wellness": "intervals"
+   },
+   "guides": [
+    "to_apple_health",
+    "intervals_account",
+    "breakaway_intervals",
+    "intervals_key_only",
+    "check_one_run"
+   ],
+   "auto": true,
+   "cost": "BreakAway (subscription for the sync: check in the app)",
+   "check": "one run's heart rate is detailed enough"
+  },
+  "apple_healthfit_folder": {
+   "title": "Apple Health → HealthFit → a folder",
+   "summary": "HealthFit exports each workout as a FIT file into a cloud folder that syncs to this computer; pacecraft reads the folder. No intervals.icu account, but no recovery either.",
+   "sources": {
+    "activities": "folder"
+   },
+   "guides": [
+    "to_apple_health",
+    "healthfit_folder",
+    "folder_config",
+    "check_one_run"
+   ],
+   "auto": true,
+   "cost": "HealthFit, and a cloud folder on this computer (Dropbox, Google Drive…)",
+   "check": "one run's heart rate is detailed enough"
+  },
+  "android_health_sync": {
+   "title": "Health Connect → Health Sync → intervals.icu",
+   "summary": "The watch's app writes into Android's Health Connect; the Health Sync app copies workouts and health to intervals.icu; pacecraft pulls them from there.",
+   "sources": {
+    "activities": "intervals",
+    "fit_files": "intervals",
+    "wellness": "intervals"
+   },
+   "guides": [
+    "to_health_connect",
+    "intervals_account",
+    "health_sync_intervals",
+    "intervals_key_only",
+    "check_one_run"
+   ],
+   "auto": true,
+   "cost": "Health Sync (a small subscription after its trial: check in the app)",
+   "check": "one run's heart rate is detailed enough"
+  },
+  "android_gadgetbridge": {
+   "title": "Gadgetbridge → a folder (no cloud)",
+   "summary": "Gadgetbridge, an open-source Android app, talks to the band directly instead of its maker's app and exports each workout as a file, which Syncthing copies to this computer. For tinkerers: the band's own app stops being used.",
+   "sources": {
+    "activities": "folder"
+   },
+   "guides": [
+    "gadgetbridge",
+    "folder_config",
+    "check_one_run"
+   ],
+   "auto": true,
+   "cost": "free",
+   "official": false,
+   "check": "workouts with GPS sync (Gadgetbridge has known issues there with some bands)"
+  },
+  "strava_archive": {
+   "title": "Strava, free: the archive now and then",
+   "summary": "The watch's app keeps syncing to Strava as now; whenever you want the pages current, request Strava's archive (free) and drop it in. Complete (names, shoes, files) but by hand, and Strava allows about one request a week.",
+   "sources": {},
+   "guides": [
+    "strava_to_watch_app",
+    "strava_archive"
+   ],
+   "auto": false,
+   "cost": "free"
+  },
+  "files": {
+   "title": "Files by hand",
+   "summary": "Export each new run from the watch's app and drop the file into activity-files/new/. Works with anything that exports FIT, GPX or TCX.",
+   "sources": {
+    "activities": "folder"
+   },
+   "guides": [
+    "files_by_hand",
+    "folder_config"
+   ],
+   "auto": false,
+   "cost": "free"
+  }
+ },
+ "guides": {
+  "strava_mcp": {
+   "title": "Connect Strava's MCP",
+   "steps": [
+    {
+     "who": "agent",
+     "text": "Add Strava's MCP server (https://mcp.strava.com/mcp) to the agent; in Claude Code: claude mcp add --transport http strava https://mcp.strava.com/mcp, then /mcp."
+    },
+    {
+     "who": "you",
+     "text": "Sign in to Strava when the agent's browser window asks."
+    },
+    {
+     "who": "agent",
+     "text": "Check it with get_athlete_profile."
+    }
+   ],
+   "sources": [
+    "https://support.strava.com/hc/en-us/articles/46190267796237-Strava-MCP-Connector"
+   ]
+  },
+  "coros_mcp": {
+   "title": "Connect COROS's MCP",
+   "steps": [
+    {
+     "who": "agent",
+     "text": "Add the COROS MCP server (Europe: https://mcpeu.coros.com/mcp) to the agent."
+    },
+    {
+     "who": "you",
+     "text": "Sign in with your COROS account when asked."
+    },
+    {
+     "who": "agent",
+     "text": "Check it with queryUserInfo."
+    }
+   ]
+  },
+  "garmin_key": {
+   "title": "Make a Garmin personal API key",
+   "steps": [
+    {
+     "who": "you",
+     "text": "Garmin Connect on the web → your account → Personal API → Create Key; accept the terms; pick how long it lasts (up to a year)."
+    },
+    {
+     "who": "you",
+     "text": "Copy the key: it's shown only once. Give it to the agent, which keeps it as GARMIN_API_KEY in the agent's local settings (never in a file that's shared)."
+    },
+    {
+     "who": "agent",
+     "text": "Check it: python3 build/connectors.py pull garmin --days 7."
+    }
+   ],
+   "sources": [
+    "https://developer.garmin.com/gc-developer-program/personal/personal-faq/"
+   ]
+  },
+  "garmin_unofficial": {
+   "title": "Sign in to Garmin, unofficially",
+   "steps": [
+    {
+     "who": "agent",
+     "text": "Install the library: pip install garminconnect."
+    },
+    {
+     "who": "you",
+     "text": "In a terminal of your own (not in the agent's chat): python3 build/connectors.py pull garmin_unofficial --login, then your Garmin email, password and two-factor code. The password isn't stored; the sign-in is kept in ~/.garminconnect."
+    },
+    {
+     "who": "agent",
+     "text": "Check it: python3 build/connectors.py pull garmin_unofficial gear."
+    }
+   ],
+   "sources": [
+    "https://github.com/cyberjunky/python-garminconnect"
+   ]
+  },
+  "polar_client": {
+   "title": "Connect Polar",
+   "steps": [
+    {
+     "who": "you",
+     "text": "Sign in at admin.polaraccesslink.com with your Polar Flow account and create an API client: any name, redirect URL http://localhost."
+    },
+    {
+     "who": "you",
+     "text": "Give the agent its client id and secret (kept as POLAR_CLIENT_ID and POLAR_CLIENT_SECRET)."
+    },
+    {
+     "who": "you",
+     "text": "In a terminal of your own: python3 build/connectors.py pull polar --authorize. Open the page it shows, allow access, paste back the address you land on (an error page there is fine). It prints POLAR_ACCESS_TOKEN: give it to the agent."
+    },
+    {
+     "who": "agent",
+     "text": "Check it: python3 build/connectors.py pull polar. Only runs uploaded after the authorisation come through; older ones from the archive."
+    }
+   ],
+   "sources": [
+    "https://www.polar.com/accesslink-api/"
+   ]
+  },
+  "intervals_account": {
+   "title": "Make a free intervals.icu account",
+   "steps": [
+    {
+     "who": "you",
+     "text": "Sign up at intervals.icu (free)."
+    }
+   ]
+  },
+  "intervals_connect_watch": {
+   "title": "Connect the watch to intervals.icu",
+   "steps": [
+    {
+     "who": "you",
+     "text": "intervals.icu → Settings → Connections → the watch's brand (Garmin, COROS, Polar, Suunto, Wahoo, Huawei…). Connect the watch's own account, not Strava: runs that reach intervals.icu through Strava can't be passed on."
+    },
+    {
+     "who": "you",
+     "text": "intervals.icu → Settings → Developer Settings → API key: give it to the agent (kept as INTERVALS_API_KEY)."
+    },
+    {
+     "who": "agent",
+     "text": "Check it: python3 build/connectors.py pull intervals activities --days 7."
+    }
+   ],
+   "sources": [
+    "https://www.intervals.icu/integrations/"
+   ]
+  },
+  "intervals_key_only": {
+   "title": "Give the agent intervals.icu's key",
+   "steps": [
+    {
+     "who": "you",
+     "text": "intervals.icu → Settings → Developer Settings → API key: give it to the agent (kept as INTERVALS_API_KEY)."
+    },
+    {
+     "who": "agent",
+     "text": "After your next run: python3 build/connectors.py pull intervals."
+    }
+   ]
+  },
+  "to_apple_health": {
+   "title": "Let the watch's app write into Apple Health",
+   "steps": [
+    {
+     "who": "you",
+     "text": "Mi Fitness (Xiaomi bands and watches): Profile → Third-party data → Health → allow the data you want (workouts, heart rate, sleep). Then iPhone Health app → your picture → Privacy → Apps → Mi Fitness → allow the same.",
+     "for": [
+      "xiaomi"
+     ],
+     "level": "verified"
+    },
+    {
+     "who": "you",
+     "text": "Apple Watch: nothing to do, its workouts are in Apple Health already.",
+     "for": [
+      "apple_watch"
+     ]
+    },
+    {
+     "who": "you",
+     "text": "Other apps: find Apple Health in the app's settings (often under Third-party, Connections or Integrations) and allow workouts and heart rate; then Health → your picture → Privacy → Apps → that app → allow the same.",
+     "for": [
+      "other",
+      "phone_only",
+      "huawei"
+     ]
+    },
+    {
+     "who": "you",
+     "text": "Record a run, sync the watch's app, and check that the run is in Health → Browse → Activity → Workouts.",
+     "level": "check"
+    }
+   ],
+   "note": "Users report that some watch apps (Mi Fitness among them) pass heart rate to Apple Health as a few points a minute, not every second. The last step, checking one run, tells.",
+   "sources": [
+    "https://www.mi.com/global/support/faq/details/KA-517375/"
+   ]
+  },
+  "healthfit_intervals": {
+   "title": "HealthFit: send workouts to intervals.icu",
+   "steps": [
+    {
+     "who": "you",
+     "text": "Install HealthFit (App Store), let it read Apple Health."
+    },
+    {
+     "who": "you",
+     "text": "In HealthFit, connect intervals.icu (its list of services) and turn on automatic sync, so each new workout is sent as a file.",
+     "level": "check"
+    },
+    {
+     "who": "you",
+     "text": "Optional: HealthFit can sync your whole workout history once; runs the Strava archive already has are matched, not doubled."
+    }
+   ],
+   "sources": [
+    "https://apps.apple.com/app/id1202650514"
+   ]
+  },
+  "breakaway_intervals": {
+   "title": "BreakAway: Apple Health sync to intervals.icu",
+   "steps": [
+    {
+     "who": "you",
+     "text": "Install BreakAway: Indoor Training (App Store) and turn on its Apple Health → intervals.icu sync, for workouts and for wellness (HRV, sleep, resting heart rate).",
+     "level": "check"
+    },
+    {
+     "who": "you",
+     "text": "If the sync stops with an error, enable the same wellness fields in intervals.icu → Settings → Wellness (a known cause, from its forum).",
+     "level": "check"
+    }
+   ],
+   "note": "HRV written into Apple Health by many apps is SDNN, not RMSSD; pacecraft reads it against your own baseline, so the kind doesn't matter as long as it stays the same.",
+   "sources": [
+    "https://forum.intervals.icu/t/apple-health-apple-watch-sync-intervals-icu-apple-watch-via-breakaway-indoor-training/50358"
+   ]
+  },
+  "healthfit_folder": {
+   "title": "HealthFit: export each workout into a folder",
+   "steps": [
+    {
+     "who": "you",
+     "text": "Install HealthFit (App Store), let it read Apple Health."
+    },
+    {
+     "who": "you",
+     "text": "In HealthFit, turn on automatic export of FIT files to a cloud folder that this computer also syncs (Dropbox, Google Drive…).",
+     "level": "check"
+    },
+    {
+     "who": "you",
+     "text": "Tell the agent where that folder is on this computer."
+    }
+   ],
+   "sources": [
+    "https://apps.apple.com/app/id1202650514"
+   ]
+  },
+  "to_health_connect": {
+   "title": "Let the watch's app write into Health Connect",
+   "steps": [
+    {
+     "who": "you",
+     "text": "In the watch's app (Mi Fitness, Samsung Health, Huawei Health…), find Health Connect in its settings and allow workouts, heart rate and sleep."
+    },
+    {
+     "who": "you",
+     "text": "Android Settings → Health Connect → App permissions: check the watch's app may write those."
+    }
+   ],
+   "note": "Some apps write only parts of a workout to Health Connect. The last step, checking one run, tells."
+  },
+  "health_sync_intervals": {
+   "title": "Health Sync: Health Connect to intervals.icu",
+   "steps": [
+    {
+     "who": "you",
+     "text": "Install Health Sync (Google Play). Source: Health Connect; destination: intervals.icu; data: activities, plus sleep, heart rate and HRV if offered.",
+     "level": "check"
+    },
+    {
+     "who": "you",
+     "text": "Let it sync once, then record a run and check it reaches intervals.icu."
+    }
+   ],
+   "sources": [
+    "https://healthsync.app/about/",
+    "https://forum.intervals.icu/t/health-sync-now-supports-intervals-icu/92287"
+   ]
+  },
+  "gadgetbridge": {
+   "title": "Gadgetbridge with Syncthing",
+   "steps": [
+    {
+     "who": "you",
+     "text": "Install Gadgetbridge (F-Droid). Pairing a Xiaomi band needs its key from the maker's app: follow Gadgetbridge's page for the band.",
+     "level": "check"
+    },
+    {
+     "who": "you",
+     "text": "In Gadgetbridge, turn on the automatic export of workouts (FIT) into a phone folder; for GPS runs, lengthen the band's GPS wait in its Workout settings.",
+     "level": "check"
+    },
+    {
+     "who": "you",
+     "text": "Install Syncthing on the phone and this computer and share that folder."
+    }
+   ],
+   "note": "The band's own app is no longer used for it. Gadgetbridge lists the Smart Band 9 as mostly supported.",
+   "sources": [
+    "https://gadgetbridge.org/gadgets/wearables/xiaomi/"
+   ]
+  },
+  "folder_config": {
+   "title": "Point pacecraft at the folder",
+   "steps": [
+    {
+     "who": "agent",
+     "text": "Add the folder to config.json → activity_folders (activity-files/new for files by hand; the synced folder's path otherwise), set sources.activities to folder, and run python3 build/connectors.py pull folder."
+    }
+   ]
+  },
+  "check_one_run": {
+   "title": "Check one run",
+   "steps": [
+    {
+     "who": "you",
+     "text": "Go for a run (or use your last one) and let it sync."
+    },
+    {
+     "who": "agent",
+     "text": "Pull it and run python3 build/connectors.py check-run: it says whether the heart rate is detailed enough for the pages (a point every few seconds) or too coarse. Too coarse: switch to the next route in the list."
+    }
+   ]
+  },
+  "strava_to_watch_app": {
+   "title": "Keep the watch's app syncing to Strava",
+   "steps": [
+    {
+     "who": "you",
+     "text": "Nothing new if it already does. Otherwise connect Strava in the watch's app (often under Third-party, Connections or Partners)."
+    }
+   ]
+  },
+  "strava_archive": {
+   "title": "Refresh with Strava's archive",
+   "steps": [
+    {
+     "who": "you",
+     "text": "Whenever you want the pages current (a weekly review, a race): Strava (web) → Settings → My Account → Download or Delete Your Account → Request your archive. Strava emails a link, usually within hours; about one request a week is allowed."
+    },
+    {
+     "who": "you",
+     "text": "Tell the agent the zip is here (or unzip it into strava-export/)."
+    },
+    {
+     "who": "agent",
+     "text": "Replace the archive and refresh. Runs since the last archive show up only then."
+    }
+   ],
+   "sources": [
+    "https://support.strava.com/hc/en-us/articles/216918437-Exporting-your-Data-and-Bulk-Export"
+   ]
+  },
+  "files_by_hand": {
+   "title": "Export files by hand",
+   "steps": [
+    {
+     "who": "you",
+     "text": "Export each new run from the watch's app or website as FIT (or GPX / TCX) and put it in activity-files/new/ in the project folder. The whole history, once: into activity-files/ itself."
+    },
+    {
+     "who": "agent",
+     "text": "At each refresh, new files are read and remembered."
+    }
+   ]
+  }
+ }
+}

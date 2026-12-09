@@ -50,12 +50,14 @@ SPORTS_ROOT=demo python3 build/refresh.py
 For yourself: clone it, open your agent in the folder and tell it what you want ("set me up", or straight away
 "I want a plan for my half marathon in March"). The agent guides you from there:
 
-1. **Your run history.** It asks you to request your Strava archive first, since Strava takes a few hours to send
-   it, or to use your watch's own export (Garmin, COROS, Suunto…).
-2. **Your apps.** It connects what you use: Strava for new runs, COROS or intervals.icu for recovery, Hevy for the gym.
+1. **Your run history.** It asks you to request your Strava archive first (free), since Strava takes a few hours to
+   send it, or to use your watch's own export (Garmin, COROS, Suunto…).
+2. **Your watch and apps.** It asks which watch and phone you use, and shows the ways your new runs can come in, best
+   first, step by step: your watch maker's own connection, intervals.icu, a phone app's export, or Strava's MCP if you
+   pay for Strava. Hevy for the gym.
 3. **A few questions,** three at a time with sensible defaults: your running now, goal, races, days you can run,
    injuries, other sports. Everything else can wait.
-4. **Pages the same day.** Your recent runs come straight from Strava, so you don't wait for the archive; your
+4. **Pages the same day.** Your recent runs come straight from your connections, so you don't wait for the archive; your
    heart-rate zones are estimated from your runs and shown to you with the evidence.
 5. **What you came for,** usually a first plan: you see a draft of it before anything is written.
 
@@ -64,18 +66,22 @@ come back later. Afterwards that page is your guide to what you can ask: the "?"
 
 ## Works with
 
-- **Runs:** any watch that syncs to Strava, or your watch's own export without Strava.
-- **Recovery:** COROS directly, or Garmin, Polar, Suunto, Apple Watch, Oura, WHOOP and others through intervals.icu.
+- **Runs, no Strava subscription needed:** COROS and Garmin and Polar directly, Suunto, Wahoo, Huawei and others
+  through intervals.icu, Apple Watch and bands (Xiaomi, Samsung…) through the phone's health app; or Strava's MCP with
+  a subscription. History: the Strava archive (free) or the watch's own export.
+- **Recovery:** COROS, Garmin and Polar directly, or Suunto, Apple Watch, Oura, WHOOP and others through intervals.icu.
 - **Workouts on the watch:** COROS.
 - **Gym:** Hevy.
 - **Agents:** Claude Code, Codex, or any agent that runs Python and calls MCP servers.
 
-Each connection, per brand: [docs/integrations.md](docs/integrations.md).
+Each connection, per brand: [docs/integrations.md](docs/integrations.md); why Strava's API isn't one of them:
+[Why not Strava's API](docs/integrations.md#why-not-stravas-api).
 
 ## Principles
 
 - **Your data stays yours:** everything lives in your folder; the only connections are the ones you set up.
-- **Nothing to install** beyond Python 3.12: no packages, and pages that open straight from disk.
+- **Nothing to install** beyond Python 3.12: no packages (the one exception is an opt-in, unofficial Garmin
+  connector), and pages that open straight from disk.
 - **The coaching is written down:** mostly easy running by heart rate, one quality session a week, gradual
   increases, recovery judged against your own baseline ([docs/coaching.md](docs/coaching.md)). Every number on the
   pages is defined ([docs/metrics.md](docs/metrics.md)).
@@ -86,19 +92,21 @@ Each connection, per brand: [docs/integrations.md](docs/integrations.md).
 ## For developers
 
 ```
- MCP servers ──(agent)──► data/snapshots/*.json ──┐
- Strava archive, Hevy API ────────────────────────┼──► build/refresh.py ──► the pages (*.html)
- config.json, plan.json, races.json, reviews ─────┘
-                                                       validate → pull → extract → metrics → build
+ MCP connectors (Strava, COROS) ──(agent)──► data/snapshots/ ──┐
+ API connectors (intervals.icu, Garmin, Polar, Hevy) ──────────┤
+ Strava archive, activity files, folders that fill themselves ─┼──► build/refresh.py ──► the pages (*.html)
+ config.json, plan.json, races.json, reviews ──────────────────┘
+                                                                    validate → pull → extract → metrics → build
 ```
 
-The agent only does what needs an agent: it calls the MCP servers, writes their results as JSON snapshots (each kind
+Every source is a connector (`build/sources/`, [docs/connectors.md](docs/connectors.md)): adding one never touches the
+metrics or the pages. The agent only does what needs an agent: it calls the MCP servers, writes their results as JSON snapshots (each kind
 has a schema in `schemas/`, checked before every build) and makes the coaching decisions with you. Scripts do the
 rest, the same way every time. Agents start at [AGENTS.md](AGENTS.md); the skills are in `skills/` (Claude Code
 finds them through `.claude/skills`).
 
 Docs: [pages](docs/pages.md) · [metrics](docs/metrics.md) · [coaching](docs/coaching.md) ·
-[config](docs/config.md) · [data](docs/data.md) · [integrations](docs/integrations.md) ·
+[config](docs/config.md) · [data](docs/data.md) · [connectors](docs/connectors.md) · [integrations](docs/integrations.md) ·
 [sources](docs/sources.md) · [customising](docs/customising.md) · [plugins](docs/plugins.md) ·
 [setup interview](docs/setup.md).
 
@@ -108,7 +116,7 @@ anything, so none of your own data goes with it.
 ## Roadmap
 
 - Workouts on Garmin watches, through intervals.icu.
-- New runs from intervals.icu, so a Strava subscription is never needed.
+- Live tests of the intervals.icu, Garmin and Polar connectors (so far on saved answers).
 - Other sports (gym heart rate, climbing…) from activity files too.
 - Tested with more agents.
 
