@@ -110,7 +110,7 @@ Summarise what you understood in a few lines and let them correct it. Then write
 
 Don't wait for the archive:
 - **Strava MCP:** `list_activities(range_start = 16 weeks back, include_tags=true, first=100)` (page if needed), keep
-  `sport_type == "Run"` → `data/snapshots/runs_<today>.json` (the refresh format:
+  `sport_type == "Run"` → `data/snapshots/runs_strava_<today>.json` (the refresh format:
   `python3 build/connectors.py show strava_mcp activities`). Summaries only: distances, times, names, but no heart rate.
 - **COROS:** also download the FIT files of those runs (`connectors.py show coros_mcp fit_files`; 50 a day): they carry heart rate,
   so zones and the HR pages work before the archive arrives.

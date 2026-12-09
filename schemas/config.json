@@ -161,6 +161,13 @@
    },
    "additionalProperties": false
   },
+  "activity_folders": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   },
+   "description": "folders that fill themselves with new activity files (a phone app's export, Syncthing…), absolute or relative to the project folder: read by the folder connector (sources.activities: folder)"
+  },
   "modules": {
    "type": "object",
    "properties": {

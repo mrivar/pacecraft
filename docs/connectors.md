@@ -16,12 +16,12 @@ In the order a refresh pulls them:
 | Capability | What | Written to |
 |---|---|---|
 | `history` | the whole past: every run with its file | read in place (`strava-export/` or `activity-files/`) |
-| `activities` | new runs since the history: name, date, distance, time, heart rate, shoe, tags | `runs_<date>.json` |
-| `gear` | shoes and their distance | `gear_<date>.json` |
-| `fit_files` | each new run's original file | `$SPORTS_CACHE_DIR/fit/<run id>.fit` |
+| `activities` | new runs since the history: name, date, distance, time, heart rate, shoe, tags | `runs_<connector>_<date>.json` |
+| `gear` | shoes and their distance | `gear_<connector>_<date>.json` |
+| `fit_files` | each new run's original file | `$SPORTS_CACHE_DIR/fit/<run id>.<fit, gpx or tcx>` |
 | `training_effect` | the watch's own load and training effect per activity | `coros_te_<date>.json` |
 | `other_sports` | other sports' sessions and their names | `coros_other_…`, `strava_other_…` |
-| `wellness` | daily health: HRV, resting HR, sleep, the watch's load | `coros_<date>.json`, `wellness_<date>.json` |
+| `wellness` | daily health: HRV, resting HR, sleep, the watch's load | `coros_<date>.json`, `wellness_<connector>_<date>.json` |
 | `strength` | gym sessions set by set | `$SPORTS_CACHE_DIR/hevy/` |
 | `workouts_out` | planned workouts sent to the watch (from the run review, not a refresh) | the watch |
 
@@ -51,10 +51,28 @@ runs and shoes, COROS's MCP (or intervals.icu) for health, Hevy for strength.
 |---|---|---|
 | `script` | `build/refresh.py`, no agent | runs the file as a program with the capabilities to pull; needs its keys in the environment |
 | `agent` | the agent, before `refresh.py` | an MCP server: `<name>.md` beside the file holds one `## <capability>` section of steps |
-| `files` | nobody | the athlete puts files in a folder; the build reads them |
+| `files` | the athlete, or an app | files in a folder: read by the build (the history), or by the connector's `main()`, which `refresh.py` runs like a script (`folder`) |
 
 A refresh: `python3 build/connectors.py plan` lists the steps in order, the agent follows each `agent:` line
 (`connectors.py show <name> <capability>`), then `refresh.py` runs the script connectors and builds.
+
+## Snapshot names
+
+A connector writes `<kind>_<connector>_<date>.json` (`runs_intervals_2026-12-10.json`; `build/snapshots.py → path_for`),
+so two connectors never overwrite each other's file. Older names without the connector (`runs_<date>`,
+`strava_runs_<date>`) are still read. Later snapshots override earlier ones by id (runs) or by date (health).
+
+## The same run from two sources
+
+The history and a connector, or two connectors, can bring the same run. `metrics.py → load_runs` treats runs starting
+within 60 s of each other as one: **the first source to bring a run owns it** (the history first, then the snapshots
+by date) and keeps its id and name. The other copy only fills what the owner lacks (heart rate, elevation, a shoe); its
+id goes into the run's `alt_ids`, and its file stands in when the owner has none. Shoes: the newest gear snapshot of
+each connector, together.
+
+Run ids: Strava's (digits), intervals.icu's (`i…`), `coros-<labelId>`, `file-<UTC start>` (files). Pages link to
+Strava and intervals.icu by the id (`pages/common.py → activity_url`). Hand fixes keyed by a run's id (`run_types.json`,
+`fixes.json`, `races.json`) use the owner's id.
 
 ## The contract (version 1)
 

@@ -4,9 +4,24 @@ Quirks of the server (call limits, the 7-day HRV chunks, 50 FIT files a day): `d
 Snapshot formats: `schemas/`. More than 30 days since the last `coros_*.json`? The training load beyond 30 days is lost
 (the MCP only returns the last 30): tell the athlete.
 
+## activities
+
+New runs → `data/snapshots/runs_coros_<today>.json` with `"source": "coros"`. For athletes whose runs don't come from
+Strava; with Strava's MCP also listed, a run Strava already brought keeps Strava's name and id (the first source to
+bring a run owns it; metrics.py matches them by start time).
+
+`coros.querySportRecords(startDate, endDate, sportTypeCodes=[100,101,102,103], limit=100)` from the last
+`runs_coros_*` snapshot's date minus 30 days (renames come back), or from the history's last run the first time. Per
+record: `id` = `coros-<labelId>`, `name` = the record's name (shown as "Location"; verbatim, emoji included; the
+sport's name, e.g. "Outdoor Run", when it has none), `start_local` = `startTimestamp` in the athlete's timezone
+(`config.json → timezone`, ISO without offset), `distance` in metres, `moving_time` = the duration in seconds,
+`elapsed_time` = `endTimestamp − startTimestamp`, `avg_hr`, `coros_label_id` = the labelId, `tags` = []. No elevation
+here: metrics.py takes it from the FIT file. Then `fit_files` for these runs.
+
 ## fit_files
 
-Each new run's original file → `$SPORTS_CACHE_DIR/fit/<run id>.fit` (the id the run has in `runs_*.json`).
+Each new run's original file → `$SPORTS_CACHE_DIR/fit/<run id>.fit` (the id the run has in its runs snapshot:
+`coros-<labelId>` for COROS's own run list, Strava's id for Strava's). Skip a run that already has a file there.
 
 `coros.querySportRecords(startDate, endDate, sportTypeCodes=[100,101,102,103])` → match each new run by start time →
 `coros.queryActivityFitFileDownloadUrls(labelId, sportType=100)`, **one call per run** → `curl -f --retry 3`.

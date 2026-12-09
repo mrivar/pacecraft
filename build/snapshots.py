@@ -2,8 +2,8 @@
 
 A snapshot is named `<prefix><date>.json` and is only ever added, never edited; later ones override earlier ones (by id
 or date). Kinds are named after what they hold, not where it came from: any connector that provides runs writes
-`runs_<date>.json`, with its name in `source` (build/sources/). Older names are still read, so a project keeps its
-snapshots as they are: `strava_runs_` and `strava_gear_` (before pacecraft had connectors).
+`runs_<connector>_<date>.json` (build/sources/), with its source in `source`. Older names are still read, so a project
+keeps its snapshots as they are: `runs_<date>`, `strava_runs_` and `strava_gear_` (before pacecraft had connectors).
 """
 from pathlib import Path
 
@@ -42,9 +42,19 @@ def files(kind: str) -> list[Path]:
     """Every snapshot of a kind, oldest first (by date; on the same day an older name before the current one)."""
     prefixes = KINDS[kind][1]
     found = [p for p in DIR.glob("*.json") if p.name.startswith(prefixes) and kind_of(p.name) == kind]
-    return sorted(found, key=lambda p: (stamp(p), p.name.startswith(prefixes[0])))
+    return sorted(found, key=lambda p: (stamp(p), p.name.startswith(prefixes[0]), p.name))
 
 
-def path_for(kind: str, day: str) -> Path:
-    """Where a new snapshot of a kind goes (current name)."""
-    return DIR / f"{KINDS[kind][1][0]}{day}.json"
+def path_for(kind: str, day: str, source: str) -> Path:
+    """Where a connector's new snapshot of a kind goes: `<prefix><source>_<day>.json` (runs_intervals_2026-12-10.json),
+    so two connectors writing the same kind on the same day never overwrite each other."""
+    return DIR / f"{KINDS[kind][1][0]}{source}_{day}.json"
+
+
+def connector_of(p: Path) -> str:
+    """The connector a snapshot came from, by its name (runs_intervals_2026-12-10 → intervals); "" for the older names
+    without one (runs_2026-…, strava_runs_…), which were all Strava's MCP or a COROS pull."""
+    k = kind_of(p.name)
+    prefix = next(x for x in KINDS[k][1] if p.name.startswith(x)) if k else ""
+    middle = p.stem[len(prefix):].rsplit("_", 1)[0] if "_" in p.stem[len(prefix):] else ""
+    return middle

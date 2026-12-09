@@ -21,7 +21,7 @@ A connector is a Python file: the engine's in this folder, the athlete's own in 
     SETUP = "…"                           # how to connect it, for the athlete (one paragraph, plain words)
 
 A script connector also runs as a program: `python3 -m sources.<name> [capability …]` from build/ (none = all it
-provides), and pulls only what it's asked. An agent connector has `<name>.md` beside it, with one `## <capability>`
+provides), and pulls only what it's asked; so does a files connector with a main() (one that reads folders). An agent connector has `<name>.md` beside it, with one `## <capability>`
 section per capability: the steps the agent follows (connectors.py plan lists them in order).
 Which connector feeds each capability is `config.json → sources` (config.py → SOURCES).
 """
@@ -64,6 +64,7 @@ class Connector:
     setup: str
     path: Path
     own: bool  # the athlete's, from sources/ in the project folder
+    runnable: bool  # has main(): refresh.py runs it (every script connector; a files connector that reads folders)
 
     def missing_env(self) -> list[str]:
         return [v for v in self.env if not os.environ.get(v)]
@@ -98,11 +99,14 @@ def _load(path: Path, own: bool) -> Connector:
     unknown = set(mod.PROVIDES) - CAPABILITIES.keys()
     if unknown:
         raise ValueError(f"unknown capabilities {sorted(unknown)}")
+    if mod.KIND == "script" and not callable(getattr(mod, "main", None)):
+        raise ValueError("a script connector needs a main() that pulls")
     if mod.KIND == "agent" and not path.with_suffix(".md").exists():
         raise ValueError(f"an agent connector needs {path.with_suffix('.md').name} with its steps")
     return Connector(name=path.stem, label=mod.LABEL, kind=mod.KIND, provides=frozenset(mod.PROVIDES),
                      env=tuple(getattr(mod, "ENV", ())), cost=getattr(mod, "COST", ""), official=getattr(mod, "OFFICIAL", True),
-                     tested=getattr(mod, "TESTED", "sample"), setup=getattr(mod, "SETUP", "").strip(), path=path, own=own)
+                     tested=getattr(mod, "TESTED", "sample"), setup=getattr(mod, "SETUP", "").strip(), path=path, own=own,
+                     runnable=callable(getattr(mod, "main", None)))
 
 
 def load_all() -> tuple[dict[str, Connector], list[str]]:

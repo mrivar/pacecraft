@@ -100,3 +100,18 @@ def rows_to_stream(rows, degrees=False) -> dict:
             if any(x is not None for x in xs) else None
 
     return {"start": t0, "t": t, "d": clean(d), "hr": clean(hr), "alt": clean(alt)}
+
+
+def climb(alt) -> int | None:
+    """Elevation gain (m) of an altitude series: climbs of more than 2 m between turning points, to skip GPS and
+    barometer noise. None when the series has no altitude."""
+    gain, last, seen = 0.0, None, False
+    for a in alt or []:
+        if a is None:
+            continue
+        seen = True
+        if last is None or a < last:
+            last = a
+        elif a - last >= 2:
+            gain, last = gain + a - last, a
+    return round(gain) if seen else None

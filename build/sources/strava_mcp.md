@@ -4,7 +4,7 @@ Quirks of the server: `docs/sources.md` → Strava MCP. Snapshot formats: `schem
 
 ## activities
 
-New runs → `data/snapshots/runs_<today>.json` with `"source": "strava"`.
+New runs → `data/snapshots/runs_strava_<today>.json` with `"source": "strava"`.
 
 `strava.list_activities(range_start = 30 days back, include_tags=true, first=100)`, keep `sport_type == "Run"`.
 Thirty days, not only since the last snapshot: runs get renamed or re-tagged days later. Fields: id, name, start_local,
@@ -19,7 +19,7 @@ Note other sports in the report (the run review needs them); they come in with `
 
 ## gear
 
-Shoes → `data/snapshots/gear_<today>.json` with `"source": "strava"`, only when something changed: a total, name or
+Shoes → `data/snapshots/gear_strava_<today>.json` with `"source": "strava"`, only when something changed: a total, name or
 retired flag, or a run's `gear_id` that isn't in the shoe list (a new pair). `strava.get_gear(gear_types=["Shoe"])`.
 A shoe with no km yet has no `total_distance`: store 0. Report any active shoe past `config.json → shoes.limit_km`
 (or newly past `warn_km`).

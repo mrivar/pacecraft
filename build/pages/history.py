@@ -42,9 +42,11 @@ def shoe_list():
     for s in RUNS_DOC.get("shoes", []):
         desc = s.get("description") or ""
         dmy = lambda m: date(int(m[3]), int(m[2]), int(m[1])) if m else None
-        out.append({"id": s["id"], "name": re.sub(r"\s*\(.*\)$", "", s["name"]), "model": f'{s["brand"]} {s["model"]}',
-                    "bought": dmy(re.search(r"(\d{1,2})/(\d{1,2})/(\d{4})", desc)),
-                    "retired_on": dmy(re.search(r"Retired\D{0,12}(\d{1,2})/(\d{1,2})/(\d{4})", desc, re.I)),  # the athlete writes it there
+        iso = lambda x: date.fromisoformat(x[:10]) if x else None
+        out.append({"id": s["id"], "name": re.sub(r"\s*\(.*\)$", "", s["name"]), "model": f'{s.get("brand", "")} {s.get("model", "")}'.strip(),
+                    # dates: the source's own (intervals.icu has them), else what the athlete wrote in the description (Strava)
+                    "bought": iso(s.get("bought")) or dmy(re.search(r"(\d{1,2})/(\d{1,2})/(\d{4})", desc)),
+                    "retired_on": iso(s.get("retired_on")) or dmy(re.search(r"Retired\D{0,12}(\d{1,2})/(\d{1,2})/(\d{4})", desc, re.I)),
                     "retired": s["retired"], "total": (s.get("total_m") or 0) / 1000})
     out.sort(key=lambda s: s["bought"] or date(1900, 1, 1))
     for i, s in enumerate(out):
@@ -132,7 +134,8 @@ def shoes_section(pkeys):
                     + [dist_txt(t_km[t], ".0f", False) if t_km[t] >= 0.5 else "" for t, _, _ in RUN_TYPES])
     nos = runs_of[None]
     no_desc = (f"{len(nos)} runs ({dist_txt(km(nos), ".0f")}, {nos[0]['start_local'][:4]}–{nos[-1]['start_local'][:4]}) have no shoe: they're from before the first shoe on Strava "
-               f"(bought {shoes[0]['bought'].strftime('%-d %b %Y')}): the dashed outline." if nos else "Every run has a shoe.")
+               + (f"(bought {shoes[0]['bought'].strftime('%-d %b %Y')})" if shoes[0]["bought"] else "") + ": the dashed outline."
+               if nos else "Every run has a shoe.")
     html = f"""
 <h2 id="shoes">Shoes</h2>{shoe_css()}
 <div class="card"><h3>Every pair</h3><p class="desc">Distance is Strava's total for each shoe (it includes hikes); the bar fills at {dist_txt(SHOE_LIMIT_KM)}, the usual point to replace a running shoe

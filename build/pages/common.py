@@ -32,6 +32,17 @@ RECENT = RECENT_D.isoformat()
 DRIFT = DRIFT_FROM or RECENT  # the drift chart's start
 
 
+def activity_url(i) -> str | None:
+    """An activity's page at its source, from its id: Strava (digits), intervals.icu (i…); None for the others
+    (imported files, COROS's own list: no public page)."""
+    i = str(i or "")
+    if i.isdigit():
+        return f"https://www.strava.com/activities/{i}"
+    if re.fullmatch(r"i\d+", i):
+        return f"https://intervals.icu/activities/{i}"
+    return None
+
+
 def since_txt(d) -> str:
     """"2023" for 1 Jan 2023, else "June 2023" (from a date or an ISO string)."""
     d = date.fromisoformat(d) if isinstance(d, str) else d

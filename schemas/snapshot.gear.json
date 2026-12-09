@@ -51,6 +51,21 @@
      },
      "model": {
       "type": "string"
+     },
+     "bought": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}",
+      "description": "purchase date, when the source has one (else History reads 'd/m/yyyy' in the description)"
+     },
+     "retired_on": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}"
      }
     }
    }

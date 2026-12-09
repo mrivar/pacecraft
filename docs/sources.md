@@ -26,7 +26,9 @@ in `schemas/`) → `build/refresh.py` does the rest. Plain HTTP APIs (Hevy, habi
 - `queryActivityFitFileDownloadUrls`: the date-range form errors ("Tool call anomalies detected"); use **one call per
   `labelId`** with its sport type. Limit: **50 FIT files per 24 h**. URLs are plain S3 links; download with
   `curl -f --retry 3`. Get labelIds from `querySportRecords`.
-- `querySportRecords`: activities go back further than the health data; average HR is included.
+- `querySportRecords`: activities go back further than the health data; average HR is included. It is also the run
+  list for athletes without Strava (`coros_mcp.md → activities`): the record's name shows as "Location", times come as
+  `startTimestamp` / `endTimestamp`, and there's no elevation (taken from the FIT file).
 - `getActivityDetail(labelId, sportType)`: compact (~150 tokens) and the only place with **training load, aerobic TE,
   anaerobic TE, training focus** (the FIT files don't carry TE in a usable form). Activities imported from elsewhere
   return 0.0 / 0.0.
@@ -63,6 +65,16 @@ pictures for custom exercises are uploaded in the app. The spec is embedded in
 
 ## intervals.icu API
 
+- **Runs, files, shoes** (spec: `https://intervals.icu/api/v1/docs`, OpenAPI JSON): `GET /athlete/0/activities?oldest&newest`
+  (types `Run`, `TrailRun`, `VirtualRun`; `id` like `i123`; `start_date_local` without offset; distance in m;
+  `average_heartrate`, `max_heartrate`, `total_elevation_gain`, `gear {id, name, distance}`, `race`, `source`),
+  `GET /activity/{id}/file` (the original file, **gzipped**: FIT, GPX or TCX), `GET /athlete/0/gear` (`type: "Shoes"`,
+  `distance` m, `purchased`, `retired` as a date). Activities with `source: "STRAVA"` have no file and are left out: the
+  watch must be connected to intervals.icu directly.
+- **Cloudflare** in front of the API may refuse Python's default user agent: the connector sends its own.
+- **Limits:** 10 calls a second, 2500 per 15 minutes, 5000 a day; a 429 carries `Retry-After`.
+- The connector's first runs pull starts at the history's last run (120 days back with no history); later ones at the
+  last pull minus 30 days, so renames and shoe changes come back.
 - `build/sources/intervals.py`, run by `build/refresh.py` when `config.json → sources.wellness` is `"intervals"` and
   `INTERVALS_API_KEY` is set (intervals.icu → Settings → Developer Settings). No agent needed.
 - `GET https://intervals.icu/api/v1/athlete/0/wellness?oldest=…&newest=…`, HTTP basic auth with the user name

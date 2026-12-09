@@ -80,6 +80,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import fit_lite
+from streams import climb
 from strava_export import ExportFiles
 import struct
 
@@ -628,24 +629,46 @@ def f(x):
 
 
 def load_shoes() -> list[dict]:
-    """Shoes from the newest gear snapshot (data/snapshots/gear_*.json, or the older strava_gear_*; [] if none)."""
-    snaps = snapshots.files("gear")
-    return json.loads(snaps[-1].read_text())["shoes"] if snaps else []
+    """Shoes from the newest gear snapshot of each connector (gear_<connector>_*.json; the older gear_* and strava_gear_*
+    were Strava's), together; [] if none. A shoe in two of them: the newer snapshot's."""
+    newest = {}
+    for snap in snapshots.files("gear"):  # oldest first: a later snapshot of a connector replaces its earlier one
+        newest[snapshots.connector_of(snap) or "strava"] = snap
+    shoes = {}
+    for snap in sorted(newest.values(), key=snapshots.stamp):
+        shoes.update({sh["id"]: sh for sh in json.loads(snap.read_text())["shoes"]})
+    return list(shoes.values())
+
+
+SAME_RUN_S = 60  # two sources' runs starting within this many seconds are the same run (as import_files.py)
+
+
+def _secs(start_local: str) -> float:
+    return (datetime.fromisoformat(start_local[:19]) - datetime(2000, 1, 1)).total_seconds()
 
 
 def load_runs(export_dir: Path) -> list[dict]:
     """Runs from the export CSV, then the runs snapshots (runs_*, or the older strava_runs_*). `shoe` = gear id: the export's
     "Activity Gear" (a name, matched to the shoe list), then a snapshot run's gear_id, and the gear snapshots' run maps
-    (backfill and re-tags) by date."""
+    (backfill and re-tags) by date.
+
+    Several sources can bring the same run (the history and a connector, or two connectors): a run belongs to the first
+    that brought it (the history, then the snapshots by date), and keeps its id and name. Another source's copy, starting
+    within SAME_RUN_S of it, only fills what it lacks (heart rate, elevation, a shoe), and its id goes into `alt_ids`, so
+    its file can stand in when the owner has none. A later snapshot of the owner's own id overrides as before."""
     shoes = load_shoes()
-    by_name = {f'{s["brand"]} {s["model"]} {s["name"]}': s["id"] for s in shoes}
+    by_name = {f'{s.get("brand", "")} {s.get("model", "")} {s["name"]}': s["id"] for s in shoes}
+    # shoes from a source without brand and model (intervals.icu): the archive's "Brand Model Name" ends with the name
+    by_tail = sorted(((s["name"].strip().lower(), s["id"]) for s in shoes if not s.get("brand") and s["name"].strip()), key=lambda x: -len(x[0]))
+    def shoe_of(gear: str):
+        return by_name.get(gear) or next((i for n, i in by_tail if gear.lower().endswith(n)), None)
     runs = {}
     with open(export_dir / "activities.csv", newline="") as fh:
         for r in csv.DictReader(fh):
             if r["Activity Type"] != "Run":
                 continue
             gear = r.get("Activity Gear") or ""
-            if gear and by_name and gear not in by_name:  # no gear snapshot at all: shoes are simply off
+            if gear and by_name and not shoe_of(gear):  # no gear snapshot at all: shoes are simply off
                 print(f"warning: export shoe {gear!r} (run {r['Activity ID']}) not in the gear snapshot")
             start = datetime.strptime(r["Activity Date"], "%b %d, %Y, %I:%M:%S %p").replace(tzinfo=timezone.utc)
             runs[r["Activity ID"]] = {
@@ -661,14 +684,38 @@ def load_runs(export_dir: Path) -> list[dict]:
                 "gap_speed": f(r["Average Grade Adjusted Pace"]),
                 "relative_effort": f(r["Relative Effort"]),
                 "tags": [],
-                "shoe": by_name.get(gear),
+                "shoe": shoe_of(gear) if gear else None,
             }
+    owner = {}  # another source's run id → the id of the run it was merged into
+    by_minute = {}  # start minute → run ids, to find the same run from another source
+    def index(rid):
+        by_minute.setdefault(int(_secs(runs[rid]["start_local"]) // 60), []).append(rid)
+    for rid in runs:
+        index(rid)
     for snap in snapshots.files("runs"):
         for r in json.loads(snap.read_text())["runs"]:
-            base = runs.get(r["id"], {})
             new = {k: v for k, v in r.items() if k not in ("coros_label_id", "gear_id")}
-            new["shoe"] = r["gear_id"] if "gear_id" in r else base.get("shoe")
-            runs[r["id"]] = {**base, **new}
+            rid = owner.get(r["id"], r["id"])
+            if rid not in runs:
+                t = _secs(r["start_local"])
+                rid = next((i for m in (int(t // 60) - 1, int(t // 60), int(t // 60) + 1) for i in by_minute.get(m, [])
+                            if abs(_secs(runs[i]["start_local"]) - t) <= SAME_RUN_S), r["id"])
+            if rid == r["id"]:  # the run's own source: it overrides (renames, re-tags)
+                base = runs.get(rid)
+                new["shoe"] = r["gear_id"] if "gear_id" in r else (base or {}).get("shoe")
+                runs[rid] = {**(base or {}), **new}
+                if base is None:
+                    index(rid)
+                continue
+            owner[r["id"]] = rid  # another source's copy: fills only what the owner lacks
+            run = runs[rid]
+            for k, v in new.items():
+                if k not in ("id", "name", "start_local") and v not in (None, [], "") and run.get(k) in (None, [], ""):
+                    run[k] = v
+            if not run.get("shoe") and r.get("gear_id"):
+                run["shoe"] = r["gear_id"]
+            if r["id"] not in run.setdefault("alt_ids", []):
+                run["alt_ids"].append(r["id"])
     # the gear snapshots' run maps win over older runs snapshots (date order: a later re-pull of a run wins over them again)
     stamp = snapshots.stamp
     for snap in snapshots.files("gear"):
@@ -1258,17 +1305,21 @@ def main():
     zf = ExportFiles(export_dir)
     for run in runs:
         run["type"] = classify(run, overrides)
-        stream = load_stream(cache, run["id"])
+        # the run's stream: its own, else that of another source's copy of it (load_runs → alt_ids)
+        sid = next((i for i in (run["id"], *run.get("alt_ids", [])) if (cache / f"{i}.json.gz").exists()), run["id"])
+        stream = load_stream(cache, sid)
         if stream and len(stream.get("t", [])) > 60:
             run.update(analyse(run, stream))
             run["stream"] = stream.get("source")
+            if run.get("elevation_gain") is None:  # a source without a summary climb (COROS's list, a folder file)
+                run["elevation_gain"] = climb(stream.get("alt"))
             if "rep_trace" in run:
-                laps = watch_laps(cache.parent / "fit" / f'{run["id"]}.fit', stream.get("start"))
+                laps = watch_laps(cache.parent / "fit" / f'{sid}.fit', stream.get("start"))
                 if laps:
                     run["laps"] = laps
             if run["type"] in REP_HRR_TYPES and run["id"] not in REP_HRR_SKIP:
                 laps = run.get("laps")
-                if not laps and (data := lap_file(run, stream, cache.parent, zf, files, dropped)):
+                if not laps and (data := lap_file({**run, "id": sid}, stream, cache.parent, zf, files, dropped)):
                     laps = watch_laps(data, stream.get("start"))
                 hrr = rep_recovery(laps, stream) if laps else None
                 if hrr:

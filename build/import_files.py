@@ -34,7 +34,7 @@ sys.dont_write_bytecode = True
 
 import fit_lite  # noqa: E402
 from config import LOCAL_TZ, ROOT  # noqa: E402
-from streams import parse_fit, parse_gpx, parse_tcx  # noqa: E402
+from streams import climb, parse_fit, parse_gpx, parse_tcx  # noqa: E402
 
 FILES = Path(os.environ.get("ACTIVITY_FILES_DIR") or ROOT / "activity-files").resolve()
 OUT = FILES / ".imported"
@@ -93,14 +93,7 @@ def summary(k: str, raw: bytes, session: dict | None) -> dict | None:
         if d and d[i] is not None and d[i - 1] is not None and 0 < dt <= 30 and (d[i] - d[i - 1]) / dt >= 0.5:
             moving += dt
     hrs = [h for h in hr if h]
-    gain, last = 0.0, None
-    for a in alt:  # climbs of more than 2 m between turning points, to skip GPS / barometer noise
-        if a is None:
-            continue
-        if last is None or a < last:
-            last = a
-        elif a - last >= 2:
-            gain, last = gain + a - last, a
+    gain = climb(alt) or 0
     s = session or {}
     return {"start": s.get("start") or stream["start"],
             "elapsed": s.get("elapsed") or t[-1], "moving": s.get("timer") or moving,
@@ -108,6 +101,24 @@ def summary(k: str, raw: bytes, session: dict | None) -> dict | None:
             "gain": s.get("ascent") if s.get("ascent") is not None else round(gain),
             "avg_hr": s.get("avg_hr") or (round(sum(hrs) / len(hrs)) if hrs else None),
             "max_hr": s.get("max_hr") or (max(hrs) if hrs else None)}
+
+
+def read_run(name: str, raw: bytes, assume_run: bool = False):
+    """One activity file → (status, ext, raw bytes ungzipped, summary). status: "run", "unknown", "other:<sport>",
+    "empty" or "error: …"; the summary only for a run. Also used by the folder connector (sources/folder.py)."""
+    k = kind(name)
+    if name.lower().endswith(".gz"):
+        raw = gzip.decompress(raw)
+    try:
+        sp, session = sport_of(k, raw)
+        if sp == "unknown" and assume_run and k == ".gpx":
+            sp = "run"
+        if sp != "run":
+            return sp, k, raw, None
+        s = summary(k, raw, session)
+    except Exception as exc:  # one bad file must not stop the import
+        return f"error: {exc!r}"[:100], k, raw, None
+    return ("run" if s else "empty"), k, raw, s
 
 
 def run_name(start_utc: datetime) -> str:
@@ -128,25 +139,11 @@ def main():
     counts = {"new": 0, "duplicate": 0, "other sports": 0, "unknown sport": 0, "unreadable": 0}
 
     def take(key, name, raw):
-        k = kind(name)
-        if name.lower().endswith(".gz"):
-            raw = gzip.decompress(raw)
-        try:
-            sp, session = sport_of(k, raw)
-            if sp == "unknown" and args.assume_run and k == ".gpx":
-                sp = "run"
-            if sp != "run":
-                seen[key] = sp
-                counts["unknown sport" if sp == "unknown" else "other sports"] += 1
-                return
-            s = summary(k, raw, session)
-        except Exception as exc:  # one bad file must not stop the import
-            seen[key] = f"error: {exc!r}"[:100]
-            counts["unreadable"] += 1
-            return
-        if not s:
-            seen[key] = "empty"
-            counts["unreadable"] += 1
+        status, k, raw, s = read_run(name, raw, args.assume_run)
+        if status != "run":
+            seen[key] = status
+            counts["unreadable" if status.startswith(("error", "empty")) else "unknown sport" if status == "unknown"
+                   else "other sports"] += 1
             return
         dup = next((rid for rid, r in runs.items() if abs(r["start"] - s["start"]) <= SAME_RUN_S), None)
         if dup and (runs[dup]["ext"] == ".fit" or k != ".fit"):

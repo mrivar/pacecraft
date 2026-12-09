@@ -8,7 +8,7 @@ from html import escape
 
 from config import CALENDAR_SPORTS, CAL_FROM, CFG, EASY_SHARE, LT1, MODULES, SEASON_START, SHORT_NIGHT_H
 from config import REF_HR
-from .common import CHECKPOINTS, HAS_HR, RECENT, RECENT_TXT, DATA, DAYS, DAY_NAMES, DIST_U, TEAM, team_txt, HEALTH, OTHER, OTHER_SPORTS, PACE_U, PHASES, PLAN, RACES_DOC, REVIEWS, RUNS, RUNS_PLUS, STRENGTH, UPDATED, V150_AIM, V150_BY, box, card, day, dist_txt, fdate, ms, pace, page, period_of, period_start, rolling_median, v150_cls, v150_hlines, v150_now, v150_point, v150_points, v150_trailing, v150_weekly, weekly_km, win_panes, win_toggle
+from .common import CHECKPOINTS, HAS_HR, activity_url, RECENT, RECENT_TXT, DATA, DAYS, DAY_NAMES, DIST_U, TEAM, team_txt, HEALTH, OTHER, OTHER_SPORTS, PACE_U, PHASES, PLAN, RACES_DOC, REVIEWS, RUNS, RUNS_PLUS, STRENGTH, UPDATED, V150_AIM, V150_BY, box, card, day, dist_txt, fdate, ms, pace, page, period_of, period_start, rolling_median, v150_cls, v150_hlines, v150_now, v150_point, v150_points, v150_trailing, v150_weekly, weekly_km, win_panes, win_toggle
 from .load import BUCKETS, LB_PANES, mix_bars, mix_cls, mix_txt
 from .races import race_plan_box
 from .strength import focus_label
@@ -116,7 +116,7 @@ def day_items(dd, planned, today, ready=None):
     dur_ = lambda r, k="moving_time": "" if not r.get(k) else (lambda t: f"{t // 3600}:{t % 3600 // 60:02d}:{t % 60:02d}" if t >= 3600 else f"{t // 60}:{t % 60:02d}")(int(r[k])) + " · " if k == "elapsed_time" else f"{round(r[k] / 60)}' · "
     spike = lambda r: f" · {spike_txt(*run_spikes()[r['id']])}" if r["id"] in run_spikes() else ""  # Frandsen et al. 2025
     run_line = lambda lab, r: f'{lab} · {r.get("name") or "Run"} · {dist_txt(km_(r), ".1f")} · {dur_(r)}{r.get("hr_med") or "–"} bpm{spike(r)}'
-    sv = lambda i: f"https://www.strava.com/activities/{i}" if i and str(i).isdigit() else None  # imported files: no Strava page
+    sv = activity_url  # imported files: no page
     gym_url = lambda x: sv((x.get("hr") or {}).get("strava_id"))
     leg_line = lambda lab, x: f'{focus_label(x) if x.get("parts") else lab} · {x["title"]} · {x["leg_sets"]} leg sets, {x["minutes"]}\''
     out, ri, li, k = [], 0, 0, 0

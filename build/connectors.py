@@ -36,10 +36,11 @@ def refresh_steps():
 
 
 def scripts_to_run(steps):
-    """[(connector, capabilities)] for the script connectors, each once, in the order of its first capability."""
+    """[(connector, capabilities)] for the connectors refresh.py runs (scripts, and files connectors with a main()),
+    each once, in the order of its first capability."""
     out = {}
     for cap, c in steps:
-        if c.kind == "script":
+        if c.kind != "agent" and c.runnable:
             out.setdefault(c.name, (c, set()))[1].add(cap)
     return list(out.values())
 
@@ -66,6 +67,8 @@ def cmd_plan():
         elif c.kind == "script":
             missing = c.missing_env()
             how = "script: refresh.py runs it" + (f" (not set: {', '.join(missing)}, so the last pull is used)" if missing else "")
+        elif c.runnable:
+            how = "files: refresh.py reads the folders"
         else:
             how = "files: read in place; ask the athlete for new files if they add them by hand"
         print(f"{i:2}. {cap:16} ← {c.label} ({c.name}): {how}")
@@ -98,8 +101,8 @@ def main():
         text = c.instructions(args.rest[1] if len(args.rest) > 1 else None)
         print(text or (c.setup if c.kind != "agent" else f"{c.name} has no section for that"))
     elif args.command == "pull":
-        if not args.rest or args.rest[0] not in connectors or connectors[args.rest[0]].kind != "script":
-            sys.exit(f"which script connector? one of: {', '.join(sorted(n for n, c in connectors.items() if c.kind == 'script'))}")
+        if not args.rest or args.rest[0] not in connectors or not connectors[args.rest[0]].runnable:
+            sys.exit(f"which connector? one of: {', '.join(sorted(n for n, c in connectors.items() if c.runnable))}")
         if ISOLATED:
             sys.exit("isolated project (config.json → isolated): no API pulls")
         c = connectors[args.rest[0]]

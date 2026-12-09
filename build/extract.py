@@ -7,9 +7,9 @@ $SPORTS_CACHE_DIR/streams/<strava_id>.json.gz with 1 Hz-ish arrays:
     hr  heart rate (bpm)              may be null
     alt altitude (m)                  may be null
 
-Runs newer than the export are fetched as original FIT files through the COROS
-MCP (queryActivityFitFileDownloadUrls) and saved as
-$SPORTS_CACHE_DIR/fit/<strava_id>.fit; they are extracted the same way, so
+Runs newer than the export come as their original files from a connector
+(the COROS MCP, intervals.icu, a folder: build/sources/), saved as
+$SPORTS_CACHE_DIR/fit/<run id>.<fit|gpx|tcx>; they are extracted the same way, so
 everything downstream reads a single cache.
 
 Non-run activities used for the load balance (football) are downloaded the same
@@ -55,9 +55,9 @@ CACHE_DIR = env_path("SPORTS_CACHE_DIR") / "streams"
 def extract_one(job):
     activity_id, member, out_dir = job
     out = out_dir / f"{activity_id}.json.gz"
-    if Path(member).is_absolute():  # a COROS FIT download, not an export member
+    if Path(member).is_absolute():  # a connector's download (COROS, intervals.icu, a folder), not an export member
         raw = Path(member).read_bytes()
-        source = "coros_fit"
+        source = "watch_file"
     else:
         with ExportFiles(EXPORT_DIR) as zf:
             raw = zf.read(member)
@@ -123,7 +123,7 @@ def main():
     other_dir = CACHE_DIR.parent / "streams_other"
     other_dir.mkdir(exist_ok=True)
     for fit_dir, out_dir in ((CACHE_DIR.parent / "fit", CACHE_DIR), (CACHE_DIR.parent / "fit_other", other_dir)):
-        for fit in sorted(fit_dir.glob("*.fit")):
+        for fit in sorted(p for ext in ("*.fit", "*.gpx", "*.tcx") for p in fit_dir.glob(ext)):
             if force or not (out_dir / f"{fit.stem}.json.gz").exists():
                 jobs.append((fit.stem, str(fit), out_dir))
     print(f"{len(runs)} export runs with files, {len(jobs)} to extract")

@@ -66,8 +66,9 @@ skills/              procedures (any agent): setup, plan, refresh, run review, s
 build/
   refresh.py         after the MCP pulls: validate → script connectors → extra scripts → extract → metrics → build
   connectors.py      the connectors: list, this project's refresh plan, an agent connector's steps, check, pull one
-  sources/           one connector per source (docs/connectors.md): strava_archive, files, strava_mcp (+ .md: the
-                     agent's steps), coros_mcp (+ .md), hevy (Hevy API → cache), intervals (wellness → snapshots)
+  sources/           one connector per source (docs/connectors.md): strava_archive, files, folder (folders that fill
+                     themselves), strava_mcp (+ .md: the agent's steps), coros_mcp (+ .md), hevy (Hevy API → cache),
+                     intervals (runs, files, shoes, wellness)
   snapshots.py       the snapshot kinds: file names (and older names still read) and schemas
   validate.py        inputs against schemas/
   check_same.py      regression check: outputs vs a saved folder or a git commit
@@ -101,7 +102,7 @@ inside a project as a subfolder such as `engine/` (a git submodule: commands the
    `python3 build/connectors.py plan` lists this project's refresh in order.
 2. **The agent's pulls** (MCP connectors: Strava, COROS): for each `agent:` line of the plan,
    `python3 build/connectors.py show <connector> <capability>` and follow it. It writes snapshots in `data/snapshots/`
-   (`runs_<today>.json`, `gear_…`, `coros_…`; formats in `schemas/`). Runs: the last 30 days, not just since the last
+   (`runs_<connector>_<today>.json`, `gear_…`, `coros_…`; formats in `schemas/`). Runs: the last 30 days, not just since the last
    snapshot (renamed or re-tagged runs are re-sent); names verbatim.
 3. **FIT files** go to `$SPORTS_CACHE_DIR/fit/<run id>.fit`; COROS: 50 a day.
 4. **Health:** missing values omitted, never 0. COROS's training load: last 30 days only, pull at least monthly.
