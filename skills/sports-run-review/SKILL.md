@@ -16,6 +16,9 @@ flagged, changed and said to watch: each `watch_next` item gets answered in this
 - From the user's message take: pain (where, how bad 0–10, gone by the next morning?), illness, missed or moved
   sessions, travel, fixed dates (matches, races), how sessions felt. If something decisive is missing, ask **one**
   short question; otherwise go on and state the assumption.
+- **Pain, always** (`docs/coaching.md` → Pain: ask, log, follow up): if they said nothing about pain, fold it into
+  that one question ("any pain or niggles this week?"). List the open pain observations (no *Resolved* point yet)
+  and ask how each one is now. Every pain mentioned gets an observation or a dated update to its open one.
 
 ## 2. No plan yet?
 
@@ -75,7 +78,8 @@ sessions in the description of that day's run. Dates within 90 days. Push only w
 
 Lead with the verdict in a sentence, then what happened (planned vs actual), flags, what changed and why, what's on
 the watch, what to watch next week. Name runs and dates; quote numbers from the data, never estimates. Not medical
-advice: pain beyond the pain rule → suggest a physio.
+advice: pain beyond the pain rule → suggest a physio. Say which pains are being followed and how they're going, and
+end with the standing invitation: tell me about any pain as soon as it appears, between reviews too.
 
 Then insert the review at the top of `data/reviews.json` as in `docs/coaching.md` → Recording a review (`weeks` must
 list every week covered), run `python3 build/validate.py data/reviews.json data/plan.json`, and rebuild

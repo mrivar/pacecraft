@@ -71,7 +71,7 @@ corrects. → `config.json → hr` (with `hr.ref`), `threshold_pace_s_per_km`; t
 
 | Ask | Goes to |
 |---|---|
-| Injuries in the last 2 years, current niggles, anything a physio said | `ATHLETE.md` → Health; a watch rule if needed |
+| Injuries in the last 2 years, current niggles, anything a physio said | `ATHLETE.md` → Health; a watch rule if needed; current niggles also as observations, followed up at each review |
 | Anything to track daily (a pain score, sleep) | `ATHLETE.md`; a plugin later |
 
 ## 9. How the agent works with you

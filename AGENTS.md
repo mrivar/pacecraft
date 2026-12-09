@@ -30,6 +30,8 @@ wins. Then use the docs below as needed.
 - **Stdlib Python 3.12, no packages; pages without external dependencies** (no CDN, no JS libraries).
 - Generated files (`*.html`, `assets/`, `data/runs.json`, `activities.json`, `strength.json`, `load.json`,
   `health.json`, `v150_*.json`) are never edited by hand: the next build rewrites them.
+- **Pain mentioned in any conversation is logged** as an observation the same day and followed up at the next
+  reviews (docs/coaching.md → Pain: ask, log, follow up). The coach also asks about it at every review.
 - Ask before anything that writes to the athlete's accounts (watch calendar, Hevy routines): propose, discuss, then
   send once they say yes.
 

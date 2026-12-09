@@ -643,7 +643,8 @@ After them, the <b>observations</b> (data/observations.json): events worth remem
 <h2>Reviews</h2>
 {cards or '<p class="small">No reviews yet.</p>'}
 <h2>Observations</h2>
-<p class="sub">Events between reviews, newest first. An <i>illness</i> or <i>pain</i> tag gives that week full plan marks in the score; ? = unsure.
+<p class="sub">Events between reviews, newest first. Tell your agent about any pain as soon as it appears, even a small one: it is logged here and followed up at every review until it's gone.
+An <i>illness</i> or <i>pain</i> tag gives that week full plan marks in the score; ? = unsure.
 Click a group below to show only it; each card links back to its week's review, and each review lists its observations.</p>
 <p class="small obs-legend" id="obs-filter">{" ".join(f'<button type="button" class="grp" data-g="{g}" aria-pressed="false" title="Show only these; click again for all">{" ".join(obs_pill(x) for x in tags)} {escape(name)}</button>' for g, name, tags in OBS_GROUPS)}</p>
 {obs_html or '<p class="small">No observations yet.</p>'}

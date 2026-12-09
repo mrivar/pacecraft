@@ -25,6 +25,18 @@ a physio.
 - **Pain:** up to 3/10 while running is OK if it's gone by the next morning. More than that, or still there the next
   morning: replace the next run with rest or cross-training and skip quality until it's gone. Two weeks in a row: see
   a physio.
+- **Pain: ask, log, follow up.** Niggles caught early are what keeps an athlete running, so the coach never waits
+  to be told:
+  - **Ask** at every review, even when the athlete says nothing about it: one short question (where, how bad 0–10,
+    during or after running, gone by the next morning?).
+  - **Invite** them to report it any day, not only at reviews: say so at setup and whenever pain comes up ("tell me
+    as soon as something hurts, even a little: I'll log it and keep an eye on it").
+  - **Log** every pain mentioned, in any conversation, the same day as an observation (below): where, 0–10, when it
+    hurts, what was changed. Small ones too: a pattern across weeks is the point.
+  - **Follow up** every open pain at each review until it's gone: ask how it is now, add a dated line to its
+    *How it's going* point, and close it with *Resolved* once a week of normal training passes without it. A
+    pain that comes back gets a new entry that links the old one.
+  - **Act** with the rule above; not medical advice, so beyond it, suggest a physio.
 - **Readiness:** HRV below its normal range two nights running, or resting HR 5+ bpm above its 7-day average: make
   the quality session an easy run. Ill below the neck (fever, chest): no running.
 - **Missed sessions:** never make them up. Missed a week: repeat the previous week. Missed 2+ weeks: go back two

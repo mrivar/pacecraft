@@ -60,3 +60,10 @@ user and explain what each shows (docs/pages.md). Past races: ask which runs wer
 `races.json`. No plan yet: offer a first run review, which builds one with them.
 
 Don't commit anything unless the user asks.
+
+## 6. Before you finish
+
+Tell the athlete how the coaching works day to day, in two or three sentences: a review each week (or when they ask),
+and **pain reported any day, not only at reviews**: as soon as something hurts, even a little, they tell you; it is
+logged as an observation and followed up at every review until it's gone (`docs/coaching.md` → Pain: ask, log,
+follow up). Pain or injuries they mentioned in the interview are logged now, the same way.
