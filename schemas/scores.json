@@ -1,0 +1,29 @@
+{
+  "$comment": "data/scores.json: daily scores (pain, soreness…) shown by a daily-score plugin (examples/plugins/daily_score.py) and read by the run review. Written by the agent when the athlete reports a score, or by a script from an app.",
+  "type": "object",
+  "additionalProperties": {
+    "type": "object",
+    "required": ["label", "days"],
+    "properties": {
+      "label": {"type": "string", "$comment": "chart title, e.g. 'Right knee'"},
+      "what": {"type": "string", "$comment": "what the number means, e.g. 'Morning pain, 0–10'"},
+      "scale": {"type": "number", "$comment": "top of the scale (default 10)"},
+      "limit": {"type": ["number", "null"], "$comment": "at or above this, the rule applies; drawn as a dashed line"},
+      "rule": {"type": "string", "$comment": "what to do at the limit, as agreed with the athlete"},
+      "missing": {"type": ["number", "null"], "$comment": "a day with no entry counts as this (e.g. 0 = no pain); null or absent = a gap"},
+      "source": {"type": "string", "$comment": "who writes it: 'agent', 'habitify'…"},
+      "days": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["date", "score"],
+          "properties": {
+            "date": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+            "score": {"type": "number"},
+            "note": {"type": "string"}
+          }
+        }
+      }
+    }
+  }
+}

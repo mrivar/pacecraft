@@ -16,6 +16,8 @@ never edited by hand.
 | `strength_plans.json` | every strength plan version, oldest first (the last is current; a change is a new full entry): date, summary, priorities, week, rules, changes, `routines` [[name, duration, [[exercise as in Hevy, sets × reps, note]]]] (a note holding a link is `{"html": …}`), optional `why`. `order`: routine keys in the order of the Plan tab's buttons |
 | `strength_reviews.json` | one entry per strength review, newest first |
 | `insights.json` | optional commentary boxes `{entries: [{page, slot, kind, title, html}]}` shown at a page's slots |
+| `scores.json` | optional daily scores (pain, soreness…) `{key: {label, what, scale, limit, rule, missing, source, days: [{date, score, note}]}}`, written by the agent when the athlete reports one (or by a script from an app); read by the run review and shown by a daily-score plugin (examples/plugins/daily_score.py). Schema: `schemas/scores.json` |
+| `progressions/<name>.json` | optional skill ladders (steps, Hevy exercises, tests read from the logs) for a skill-progression plugin (examples/plugins/skill_progression.py). Schema: `schemas/progression.json` |
 | `shoes.json` | colours per Strava shoe id: `colour` [light, dark], `stripes`, `ring` [light, dark] for a pair whose colour is the card's own |
 | `breaks.json` | `from` (start of the breaks strip) + `notes` {a date inside a break: what happened} |
 | `fixes.json` | hand fixes for single activities: `watch_fold` (sets recorded per side), `rep_hrr_skip` {strava_id: why} |

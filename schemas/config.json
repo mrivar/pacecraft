@@ -9,6 +9,10 @@
   "threshold_pace_s_per_km"
  ],
  "properties": {
+  "isolated": {
+   "type": "boolean",
+   "description": "A demo or test project: STRAVA_EXPORT_DIR / SPORTS_CACHE_DIR / ACTIVITY_FILES_DIR are ignored (its own strava-export/, .cache/, activity-files/ only) and refresh.py makes no API pulls."
+  },
   "units": {
    "enum": [
     "metric",

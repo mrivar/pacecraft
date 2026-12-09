@@ -201,7 +201,67 @@ def main():
         {"date": (TODAY - timedelta(days=12)).isoformat(), "tag": "calf", "t": "Calf tight after intervals, 2/10",
          "points": [{"k": "What happened", "v": "Left calf **2/10** the morning after the 800s."}, {"k": "Adjustments", "v": "Easy run moved a day later."}]}]},
         ensure_ascii=False, indent=1))
-    print(f"demo: {len(runs)} runs from {START} to {TODAY}, {len(days)} days of health, plan to {GOAL}")
+    gym = examples()
+    print(f"demo: {len(runs)} runs from {START} to {TODAY}, {len(days)} days of health, plan to {GOAL}, {gym} gym sessions")
+
+
+def examples():
+    """Hevy workouts (a push and a leg day a week, handstand practice on a ladder) and a daily score, so the strength
+    module and both example plugins (examples/plugins/, switched on in demo/config.json) have something to show."""
+    tpl = {"t-bench": ("Bench Press (Barbell)", "weight_reps", "chest"), "t-row": ("Bent Over Row (Barbell)", "weight_reps", "upper_back"),
+           "t-squat": ("Squat (Barbell)", "weight_reps", "quadriceps"), "t-rdl": ("Romanian Deadlift (Barbell)", "weight_reps", "hamstrings"),
+           "t-calf": ("Standing Calf Raise", "weight_reps", "calves"), "t-hs1": ("Handstand – Chest to Wall", "duration", "shoulders"),
+           "t-hs2": ("Handstand – Shoulder Taps", "reps_only", "shoulders"), "t-hs3": ("Handstand – Wall Walk", "reps_only", "shoulders"),
+           "t-hollow": ("Hollow Body Hold", "duration", "abdominals")}
+    st = lambda kg=None, reps=None, s=None: {"type": "normal", "weight_kg": kg, "reps": reps, "duration_seconds": s, "rpe": None}
+    ex = lambda t, sets: {"exercise_template_id": t, "title": tpl[t][0], "sets": sets}
+    hs_start = TODAY - timedelta(weeks=5)
+    workouts, d = [], TODAY - timedelta(weeks=12)
+    while d < TODAY:
+        wk = (d - (TODAY - timedelta(weeks=12))).days // 7
+        exs, title = [], None
+        if d.weekday() == 0:
+            title, exs = "Push", [ex("t-bench", [st(50 + wk, 8)] * 3), ex("t-row", [st(45 + wk, 10)] * 3)]
+        elif d.weekday() == 3:
+            title, exs = "Legs", [ex("t-squat", [st(60 + 1.5 * wk, 6)] * 4), ex("t-rdl", [st(55 + wk, 8)] * 3), ex("t-calf", [st(40, 12)] * 3)]
+        elif d >= hs_start and d.weekday() in (2, 5):
+            title = "Handstand"
+        if d >= hs_start and title:  # handstand practice: holds grow over 3 weeks, then the wall drills (step 2)
+            day_i = (d - hs_start).days
+            hold = min(60, 30 + day_i * 1.6)
+            hs = [ex("t-hs1", [st(s=round(hold + 5)), st(s=round(hold + 2)), st(s=round(hold))])]  # 3 × 60" by week 3: step 1 passed
+            if day_i > 21:
+                hs = [ex("t-hs2", [st(reps=min(10, 4 + (day_i - 21) // 2))] * 2), ex("t-hs3", [st(reps=2)] * 2)]
+            exs = hs + [ex("t-hollow", [st(s=min(60, 25 + day_i))])] + exs
+        if exs:
+            t0 = datetime(d.year, d.month, d.day, 18, 30, tzinfo=timezone.utc)
+            workouts.append({"id": f"demo-{d.isoformat()}", "title": title, "start_time": t0.isoformat(),
+                             "end_time": (t0 + timedelta(minutes=55 if title != "Handstand" else 20)).isoformat(), "exercises": exs})
+        d += timedelta(days=1)
+    (HERE / ".cache" / "hevy").mkdir(parents=True, exist_ok=True)
+    (HERE / ".cache" / "hevy" / "workouts.json").write_text(json.dumps({"workouts": workouts, "templates": {
+        k: {"title": t, "type": ty, "primary_muscle_group": m, "secondary_muscle_groups": [], "equipment": None} for k, (t, ty, m) in tpl.items()}}, indent=1))
+    plan = {"order": ["push", "legs", "handstand"], "plans": [{
+        "date": (TODAY - timedelta(weeks=12)).isoformat(), "summary": "Demo plan: one push and one leg day a week, handstand practice",
+        "priorities": ["injury-proofing", "stronger", "handstand"],
+        "week": ["Mon: push", "Thu (evening, after the quality run): legs", "Wed and Sat: handstand, 10–15'"],
+        "rules": ["Leg day on the hard day, 48 h+ before the long run.", "Main lifts 4–8 reps with 1–2 in reserve."],
+        "changes": ["First plan."],
+        "routines": [["Push · chest + back", "Mon, ~50'", [["Bench Press (Barbell)", "3 × 6–8", ""], ["Bent Over Row (Barbell)", "3 × 8–10", ""]]],
+                     ["Legs · gym", "Thu PM, ~55'", [["Squat (Barbell)", "4 × 4–6", "2 in reserve"], ["Romanian Deadlift (Barbell)", "3 × 6–8", ""],
+                                                     ["Standing Calf Raise", "3 × 8–12", "slow, 3\" down"]]],
+                     ["Handstand", "Wed + Sat, 10–15'", [["Your current step", "10'", ""], ["Hollow Body Hold", "2 × 30–60\"", "the check before freestanding"]]]]}]}
+    (HERE / "data" / "strength_plans.json").write_text(json.dumps(plan, ensure_ascii=False, indent=1))
+    ladder = json.loads((HERE.parent / "examples" / "data" / "progressions" / "handstand.json").read_text())
+    (HERE / "data" / "progressions").mkdir(exist_ok=True)
+    (HERE / "data" / "progressions" / "handstand.json").write_text(json.dumps({**ladder, "start": hs_start.isoformat()}, ensure_ascii=False, indent=1))
+    calf = [{"date": (TODAY - timedelta(days=i)).isoformat(), "score": sc} for i, sc in
+            [(25, 0), (22, 1), (19, 0), (13, 1), (12, 2), (11, 2), (10, 1), (8, 1), (6, 0), (4, 0), (2, 0), (1, 0)]]
+    calf[5]["note"] = "the morning after the 800s"
+    (HERE / "data" / "scores.json").write_text(json.dumps({"calf": {
+        "label": "Left calf", "what": "Morning tightness, 0–10, logged by the coach when reported", "scale": 10, "limit": 3,
+        "rule": "3/10 or more → next run easy and short, no strides", "source": "agent", "days": calf}}, ensure_ascii=False, indent=1))
+    return len(workouts)
 
 
 if __name__ == "__main__":

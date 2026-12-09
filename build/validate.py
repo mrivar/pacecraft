@@ -91,12 +91,15 @@ def schema_for(f: Path):
         if any(f.name.startswith(s + "_") for s in SPORTS.get("day_logs", {}).get("sports", [])):
             return "snapshot.day_log"
         return None
+    if f.parent.name == "progressions":  # skill ladders (examples/plugins/skill_progression.py)
+        return "progression"
     return f.stem if (SCHEMAS / f.name).exists() and f.parent.name == "data" else None
 
 
 def main():
     files = [Path(a).resolve() for a in sys.argv[1:]] or (
-        [ROOT / "config.json"] + sorted((ROOT / "data").glob("*.json")) + sorted((ROOT / "data" / "snapshots").glob("*.json")))
+        [ROOT / "config.json"] + sorted((ROOT / "data").glob("*.json")) + sorted((ROOT / "data" / "snapshots").glob("*.json"))
+        + sorted((ROOT / "data" / "progressions").glob("*.json")))
     n_ok = n_skip = 0
     failed = []
     for f in files:

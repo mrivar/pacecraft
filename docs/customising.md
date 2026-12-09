@@ -8,7 +8,7 @@ X", "drop Y", "my zones are wrong", "add my pain score"), the agent puts it at t
 | A threshold, zone, unit, the modules and sports, run-name rules | `config.json` ([config.md](config.md)) | kept |
 | The plan, race plans, reviews, observations, texts about the athlete | `data/` ([data.md](data.md)) | kept |
 | A note or commentary box at a place on a page | `data/insights.json` → a slot ([plugins.md](plugins.md)) | kept |
-| Computed content, its own charts, a new tracker | a plugin in `plugins/` ([plugins.md](plugins.md)) | kept; checked against the new version |
+| Computed content, its own charts, a new tracker | a plugin in `plugins/` ([plugins.md](plugins.md)), often started from `examples/plugins/` | kept; checked against the new version |
 | A fix or an improvement other athletes would want too | a pull request to pacecraft | yours to keep once it is merged |
 | Anything else, just for this athlete | a **logged local change** to the engine (below) | re-applied by intent |
 

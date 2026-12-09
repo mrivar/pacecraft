@@ -1,8 +1,10 @@
 {
+  "isolated": true,
   "athlete_file": "ATHLETE.md",
   "units": "metric",
   "timezone": "Europe/London",
-  "modules": {"recovery": "coros"},
+  "modules": {"recovery": "coros", "strength": "hevy"},
+  "plugins": ["../examples/plugins/daily_score.py", "../examples/plugins/skill_progression.py"],
   "hr": {
     "rest": 52, "max": 190, "lt1": 150, "lthr": 172, "ref": 150,
     "zones": [[0, 150], [151, 157], [158, 165], [166, 171], [172, 999]],

@@ -1,0 +1,166 @@
+{
+ "$comment": "data/progressions/<name>.json: a skill ladder shown by a skill-progression plugin (examples/plugins/skill_progression.py; example ladder: examples/data/progressions/handstand.json).",
+ "type": "object",
+ "required": [
+  "title",
+  "routine",
+  "start",
+  "steps"
+ ],
+ "properties": {
+  "$comment": {
+   "type": "string"
+  },
+  "title": {
+   "type": "string",
+   "$comment": "the skill, e.g. 'Handstand'"
+  },
+  "routine": {
+   "type": "string",
+   "$comment": "key of the strength routine it attaches to (strength_plans.json: 'Handstand' → 'handstand')"
+  },
+  "start": {
+   "type": "string",
+   "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+   "$comment": "first day counted"
+  },
+  "pass_days": {
+   "type": "number",
+   "minimum": 1,
+   "$comment": "days the test must be met to move on (default 2)"
+  },
+  "current_days": {
+   "type": "number",
+   "minimum": 1,
+   "$comment": "current step = the highest logged in this many days (default 28)"
+  },
+  "aim_per_week": {
+   "type": "string",
+   "$comment": "sessions a week to aim for, as text ('4–5')"
+  },
+  "aliases": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "string"
+   },
+   "$comment": "an older Hevy exercise name → the step exercise it counts as"
+  },
+  "current_row": {
+   "type": "string",
+   "$comment": "the routine row replaced by the current step"
+  },
+  "current_note": {
+   "type": "string"
+  },
+  "pass_note": {
+   "type": "string"
+  },
+  "ready_note": {
+   "type": "string"
+  },
+  "prereqs_title": {
+   "type": "string"
+  },
+  "going_back": {
+   "type": "string",
+   "$comment": "HTML"
+  },
+  "steps": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "type": "object",
+    "required": [
+     "n",
+     "name",
+     "ex",
+     "do",
+     "test",
+     "auto"
+    ],
+    "properties": {
+     "n": {
+      "type": "number"
+     },
+     "name": {
+      "type": "string"
+     },
+     "ex": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "$comment": "Hevy exercise names"
+     },
+     "do": {
+      "type": "string",
+      "$comment": "HTML"
+     },
+     "test": {
+      "type": "string"
+     },
+     "auto": {
+      "type": "array",
+      "items": {
+       "type": "array",
+       "prefixItems": [
+        {
+         "type": "string"
+        },
+        {
+         "enum": [
+          "dur",
+          "reps"
+         ]
+        },
+        {
+         "type": "number"
+        },
+        {
+         "type": "number",
+         "minimum": 1
+        }
+       ],
+       "minItems": 4,
+       "maxItems": 4
+      },
+      "$comment": "[exercise, dur | reps, value, sets]: met when that many working sets reach the value"
+     },
+     "stages": {
+      "type": "array",
+      "items": {
+       "type": "number"
+      }
+     }
+    }
+   }
+  },
+  "prereqs": {
+   "type": "array",
+   "items": {
+    "type": "array",
+    "prefixItems": [
+     {
+      "type": "string"
+     },
+     {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     {
+      "type": [
+       "number",
+       "null"
+      ]
+     }
+    ],
+    "minItems": 3,
+    "maxItems": 3
+   },
+   "$comment": "[text, Hevy exercise or null, seconds or null]: ticked when that exercise's best reaches the seconds"
+  }
+ },
+ "additionalProperties": false
+}

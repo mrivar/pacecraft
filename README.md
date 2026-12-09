@@ -72,7 +72,8 @@ Each connection, per brand: [docs/integrations.md](docs/integrations.md).
   increases, recovery judged against your own baseline ([docs/coaching.md](docs/coaching.md)). Every number on the
   pages is defined ([docs/metrics.md](docs/metrics.md)).
 - **Make it yours without forking:** settings, your own notes and plugins survive every upgrade
-  ([docs/customising.md](docs/customising.md)).
+  ([docs/customising.md](docs/customising.md)); start a plugin from the examples (a daily pain score, a skill
+  progression read from Hevy).
 
 ## For developers
 

@@ -70,6 +70,23 @@ Build markup with the HTML helpers, not with the engine's CSS class names: a cla
 - colours: `var(--s1)` … `var(--s6)` (series), `var(--z1)` … `var(--z5)` (HR zones), `var(--good)`, `var(--warn)`,
   `var(--bad)`, `var(--ink-2)`, `var(--ink-3)`; text written by a script may use the classes `small` and `sub`.
 
+## Examples
+
+`examples/` holds plugins to **copy and adapt**, not plugins the engine maintains. Each follows the contract above
+(`REQUIRES`, the api only), explains its choices in comments, and runs in every demo build (`demo/config.json`), so a
+change to the engine that breaks one shows up there.
+
+| Example | What it shows | Data |
+|---|---|---|
+| `examples/plugins/daily_score.py` | daily scores (a pain, soreness…) as bar charts with the limit line, on Recovery after Sleep | `data/scores.json` (`schemas/scores.json`): label, what it means, scale, limit, rule, how a missing day counts, the days. The agent writes it when the athlete reports a score (docs/coaching.md → Pain) |
+| `examples/plugins/skill_progression.py` | a step ladder read from Hevy (handstand, pull-up…) under the strength routine of the same key: current step, the steps and tests, a chart per step against its test | `data/progressions/<name>.json` (`schemas/progression.json`); example ladder: `examples/data/progressions/handstand.json` (coaching practice, not trial-tested) |
+| `examples/scripts/habitify_scores.py` | a `refresh` script: scores logged in an app (Habitify) → `data/scores.json`; the pattern for any app with an API | needs `HABITIFY_API_KEY` |
+
+**To use one:** copy it into `plugins/` (or `scripts/`), add the path to `config.json → plugins` (or `refresh`),
+write its data file, and change what this athlete needs: the page and slot, the texts, the rule. Once copied it is
+the athlete's own plugin: an upgrade never changes it; the warning box and `PLUGIN PROBLEMS` tell when it needs
+adapting. If several athletes end up with near-identical copies, that's the signal to turn it into a feature.
+
 ## When a plugin breaks
 
 A plugin never stops the build, and it never disappears silently. One that declares no `REQUIRES` or another

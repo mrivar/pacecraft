@@ -25,10 +25,14 @@ CFG = json.loads(_PATH.read_text())
 
 # Where the archive and the stream cache are: the environment, else folders in the project (ignored by git). The
 # archive is Strava's (strava-export/) or, without one, the table import_files.py makes from activity-files/.
-_STRAVA, FILES_DIR = ROOT / "strava-export", Path(os.environ.get("ACTIVITY_FILES_DIR") or ROOT / "activity-files")
-FROM_FILES = not os.environ.get("STRAVA_EXPORT_DIR") and not (_STRAVA / "activities.csv").exists() and FILES_DIR.is_dir()
-EXPORT_DIR = Path(os.environ.get("STRAVA_EXPORT_DIR") or (FILES_DIR if FROM_FILES else _STRAVA)).resolve()
-CACHE_DIR = Path(os.environ.get("SPORTS_CACHE_DIR") or ROOT / ".cache").resolve()
+# An isolated project (config.json → isolated: the demo, test copies) ignores those variables and refresh.py makes no
+# API pulls for it: otherwise a shell set up for the athlete's own project would feed their data into it.
+ISOLATED = bool(CFG.get("isolated"))
+_ENV = {} if ISOLATED else os.environ
+_STRAVA, FILES_DIR = ROOT / "strava-export", Path(_ENV.get("ACTIVITY_FILES_DIR") or ROOT / "activity-files")
+FROM_FILES = not _ENV.get("STRAVA_EXPORT_DIR") and not (_STRAVA / "activities.csv").exists() and FILES_DIR.is_dir()
+EXPORT_DIR = Path(_ENV.get("STRAVA_EXPORT_DIR") or (FILES_DIR if FROM_FILES else _STRAVA)).resolve()
+CACHE_DIR = Path(_ENV.get("SPORTS_CACHE_DIR") or ROOT / ".cache").resolve()
 
 
 def require_export():

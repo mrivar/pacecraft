@@ -119,7 +119,10 @@ Name the evidence level when recommending.
   - **Invite** them to report it any day, not only at reviews: say so at setup and whenever pain comes up ("tell me
     as soon as something hurts, even a little: I'll log it and keep an eye on it").
   - **Log** every pain mentioned, in any conversation, the same day as an observation (below): where, 0–10, when it
-    hurts, what was changed. Small ones too: a pattern across weeks is the point.
+    hurts, what was changed. Small ones too: a pattern across weeks is the point. A pain that keeps coming back is
+    worth a daily score (`data/scores.json`, docs/data.md): agree with the athlete what to score (e.g. morning pain
+    0–10), the limit and what happens at it; log each score they report, and offer the daily-score example plugin to
+    chart it (docs/plugins.md → Examples).
   - **Follow up** every open pain at each review until it's gone: ask how it is now, add a dated line to its
     *How it's going* point, and close it with *Resolved* once a week of normal training passes without it. A
     pain that comes back gets a new entry that links the old one.

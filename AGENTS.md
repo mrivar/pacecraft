@@ -45,6 +45,7 @@ AGENTS.md            this file          ATHLETE.md  the athlete's context (confi
 config.json          the athlete's settings (docs/config.md)
 data/                inputs and generated data (docs/data.md); data/snapshots/ = raw pulls
 plugins/             the athlete's personal plugins (docs/plugins.md)
+examples/            plugins and a script to copy and adapt: daily scores, skill progressions, Habitify (docs/plugins.md → Examples)
 schemas/             JSON Schemas of every file an agent or the athlete writes
 docs/                the docs above
 skills/              procedures for refresh, run review, strength review (any agent)

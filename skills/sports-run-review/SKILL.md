@@ -24,7 +24,9 @@ strong that is; anything the doc doesn't cover, look up and check before advisin
   agree how with the athlete the first time, and write it there). Weeks that may still take it list it in `open`.
 - **Pain, always** (`docs/coaching.md` → Pain: ask, log, follow up): if they said nothing about pain, fold it into
   that one question ("any pain or niggles this week?"). List the open pain observations (no *Resolved* point yet)
-  and ask how each one is now. Every pain mentioned gets an observation or a dated update to its open one. For a pain
+  and ask how each one is now. Every pain mentioned gets an observation or a dated update to its open one. If
+  `data/scores.json` exists: scores since the last review at or above their limit are flagged and asked about; add
+  any score the athlete reports to it. For a pain
 in an area the athlete's strength work doesn't cover, suggest the matching exercise from `docs/coaching.md` →
 Injury-prevention strength, with its evidence level.
 

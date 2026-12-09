@@ -1,0 +1,156 @@
+{
+ "$comment": "Example ladder for examples/plugins/skill_progression.py (schema: schemas/progression.json). Copy to data/progressions/<name>.json and adapt. Coaching practice, not tested in trials: say so when recommending it (docs/coaching.md → Evidence first).",
+ "title": "Handstand",
+ "routine": "handstand",
+ "start": "2026-01-05",
+ "pass_days": 2,
+ "current_days": 28,
+ "aim_per_week": "4–5",
+ "aliases": {
+  "Handstand Hold": "Handstand – Chest to Wall"
+ },
+ "current_row": "Your current step",
+ "current_note": "stop while the holds are still clean",
+ "pass_note": "wrists fine after",
+ "ready_note": "check the video",
+ "prereqs_title": "Checks before step 5 (freestanding)",
+ "going_back": "<b>Going back</b>: wrist pain that lasts after the session → one step back for a week. 2+ weeks without practice → restart one step lower. A short phone video once a week: form is hard to feel upside down.",
+ "steps": [
+  {
+   "n": 0,
+   "name": "Bail out",
+   "ex": [],
+   "do": "Cartwheel or turn out of a kick-up, both sides, on grass or a mat",
+   "test": "5 of 5 controlled bail-outs (not logged): needed before step 4",
+   "auto": []
+  },
+  {
+   "n": 1,
+   "name": "Chest-to-wall hold",
+   "ex": [
+    "Handstand – Chest to Wall",
+    "Handstand Hold"
+   ],
+   "do": "Walk up the wall, hands 10–20 cm from it; body straight, ribs in, push the floor away. 3 × 30–60\"",
+   "test": "3 × 60\" on 2 days, straight line in a video (wrists, shoulders, hips, ankles)",
+   "auto": [
+    [
+     "Handstand – Chest to Wall",
+     "dur",
+     60,
+     3
+    ]
+   ]
+  },
+  {
+   "n": 2,
+   "name": "Wall drills",
+   "ex": [
+    "Handstand – Shoulder Taps",
+    "Handstand – Wall Walk"
+   ],
+   "do": "Chest to wall: shoulder taps 3 × 6–10 per side (log reps per side); wall walks 3 × 2–3",
+   "test": "10 taps per side with the hips still and 3 clean wall walks, on 2 days",
+   "auto": [
+    [
+     "Handstand – Shoulder Taps",
+     "reps",
+     10,
+     1
+    ],
+    [
+     "Handstand – Wall Walk",
+     "reps",
+     3,
+     1
+    ]
+   ]
+  },
+  {
+   "n": 3,
+   "name": "Toe pulls",
+   "ex": [
+    "Handstand – Toe Pull"
+   ],
+   "do": "Chest to wall, press through the fingers until the toes leave the wall, hold, touch back. 5–8 × 3–10\"",
+   "test": "5 × 5\" off the wall, on 2 days",
+   "auto": [
+    [
+     "Handstand – Toe Pull",
+     "dur",
+     5,
+     5
+    ]
+   ]
+  },
+  {
+   "n": 4,
+   "name": "Kick-up + heel pulls",
+   "ex": [
+    "Handstand – Kick-up"
+   ],
+   "do": "Back to the wall: kick up softly so the heels just reach it, then pull them off and balance. Sets of 10 kick-ups; log as reps the ones that balanced 3\"+",
+   "test": "8 of 10 kick-ups balance 3\"+, on 2 days",
+   "auto": [
+    [
+     "Handstand – Kick-up",
+     "reps",
+     8,
+     1
+    ]
+   ]
+  },
+  {
+   "n": 5,
+   "name": "Freestanding",
+   "ex": [
+    "Handstand – Freestanding"
+   ],
+   "do": "Kick up in open space, cartwheel out. 6–10 attempts, log each hold",
+   "test": "10\" → 30\" → 60\" (each on 2 days)",
+   "auto": [
+    [
+     "Handstand – Freestanding",
+     "dur",
+     10,
+     1
+    ]
+   ],
+   "stages": [
+    10,
+    30,
+    60
+   ]
+  },
+  {
+   "n": 6,
+   "name": "Beyond",
+   "ex": [],
+   "do": "Straddle shape, walking on hands, tuck then straddle press, wall handstand push-ups (<i>Handstand Push Up</i>)",
+   "test": "Start after 30\"+ freestanding",
+   "auto": []
+  }
+ ],
+ "prereqs": [
+  [
+   "Hollow body hold 60\"",
+   "Hollow Body Hold",
+   60
+  ],
+  [
+   "Pike plank, feet on a box, 45\"",
+   null,
+   null
+  ],
+  [
+   "Wrists: kneeling, palms flat, shoulders over or past the wrists without pain",
+   null,
+   null
+  ],
+  [
+   "Arms straight overhead against a wall without arching the back",
+   null,
+   null
+  ]
+ ]
+}

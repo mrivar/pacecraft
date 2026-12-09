@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-from config import CFG, FROM_FILES, MODULES, ROOT  # noqa: E402
+from config import CFG, FROM_FILES, ISOLATED, MODULES, ROOT  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 
@@ -47,7 +47,9 @@ def main():
     run("validate", ["validate.py"])
     if FROM_FILES:  # no Strava archive: the activity-file folder stands in for it
         run("activity files", ["import_files.py"])
-    if MODULES.get("strength") == "hevy":
+    if ISOLATED:  # the demo or a test copy: only its own files, never the athlete's accounts (config.py → ISOLATED)
+        print("── isolated project: no API pulls, no extra scripts")
+    elif MODULES.get("strength") == "hevy":
         if os.environ.get("HEVY_API_KEY"):
             run("hevy", ["hevy.py"], must=False)
         else:
@@ -57,7 +59,7 @@ def main():
             run("intervals.icu", ["intervals.py"], must=False)
         else:
             print("── intervals.icu: INTERVALS_API_KEY not set, using the last snapshot")
-    for script in CFG.get("refresh", []):
+    for script in [] if ISOLATED else CFG.get("refresh", []):
         run(script, [str(ROOT / script)], must=False)
     run("extract", ["extract.py"])
     run("metrics", ["metrics.py"])
