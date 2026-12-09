@@ -8,7 +8,11 @@ PAGE=${1:?page name, e.g. insights}
 W=${2:-1200}
 SCHEME=${3:-light}
 OUT=${4:-${TMPDIR:-/tmp}/sports-shots}
-ROOT="${SPORTS_ROOT:-$(cd "$(dirname "$0")/../../.." && pwd)}"  # the project folder (SPORTS_ROOT, else the repo this skill sits in)
+ENGINE="$(cd "$(dirname "$0")/../../.." && pwd)"
+# the project folder: SPORTS_ROOT, else the engine's folder, or its parent when the engine sits inside a project (config.py)
+if [ -n "${SPORTS_ROOT:-}" ]; then ROOT="$SPORTS_ROOT"
+elif [ ! -f "$ENGINE/config.json" ] && [ -f "$ENGINE/../config.json" ]; then ROOT="$(cd "$ENGINE/.." && pwd)"
+else ROOT="$ENGINE"; fi
 mkdir -p "$OUT"
 TAG="${PAGE}_${W}_${SCHEME}"
 EXTRA=""

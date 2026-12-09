@@ -45,5 +45,5 @@ Only `timezone`, `hr` and `threshold_pace_s_per_km` are required. With nothing e
 | `plugins` | personal plugins (paths relative to the project folder); see [plugins.md](plugins.md) | none |
 
 Environment: `STRAVA_EXPORT_DIR` (the unzipped Strava archive; default `strava-export/` in the project folder),
-`SPORTS_CACHE_DIR` (stream and FIT cache; default `.cache/` in the project folder), `HEVY_API_KEY` (strength module), `INTERVALS_API_KEY` (recovery from intervals.icu), `ACTIVITY_FILES_DIR` (the activity-file folder; default `activity-files/`; used when there is no Strava archive), `SPORTS_ROOT` (run the engine on another project folder),
+`SPORTS_CACHE_DIR` (stream and FIT cache; default `.cache/` in the project folder), `HEVY_API_KEY` (strength module), `INTERVALS_API_KEY` (recovery from intervals.icu), `ACTIVITY_FILES_DIR` (the activity-file folder; default `activity-files/`; used when there is no Strava archive), `SPORTS_ROOT` (run the engine on another project folder; without it, the engine's own folder, or its parent when the engine is a subfolder such as `engine/` with no config.json of its own),
 `SPORTS_CONFIG` (another config file, e.g. for tests). Never hardcode paths: if one is missing, ask the user.

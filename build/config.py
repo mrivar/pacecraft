@@ -12,8 +12,12 @@ from datetime import date
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-# The project folder: config.json, data/ and the generated pages. The engine (this folder) can live elsewhere: SPORTS_ROOT.
-ROOT = Path(os.environ.get("SPORTS_ROOT") or Path(__file__).resolve().parent.parent).resolve()
+# The project folder: config.json, data/ and the generated pages. SPORTS_ROOT if set; else the engine's own folder, or
+# its parent when the engine sits inside a project (e.g. a git submodule at <project>/engine/: no config.json in the
+# engine, one in the parent).
+_ENGINE = Path(__file__).resolve().parent.parent
+_INSIDE = not (_ENGINE / "config.json").exists() and (_ENGINE.parent / "config.json").exists()
+ROOT = Path(os.environ.get("SPORTS_ROOT") or (_ENGINE.parent if _INSIDE else _ENGINE)).resolve()
 _PATH = Path(os.environ.get("SPORTS_CONFIG") or ROOT / "config.json")  # SPORTS_CONFIG: another config (tests, demo)
 if not _PATH.exists():
     sys.exit(f"{_PATH} is missing: copy config.example.json to config.json and fill it in")

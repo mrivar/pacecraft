@@ -25,7 +25,9 @@ cd pacecraft
 ```
 
 By default this folder is also your project folder: your `config.json`, `ATHLETE.md`, `data/` and the generated pages
-live here and are ignored by git. To keep them elsewhere, set `SPORTS_ROOT=/path/to/your/folder`.
+live here and are ignored by git. To keep them elsewhere, set `SPORTS_ROOT=/path/to/your/folder`, or put pacecraft
+inside your own project as a subfolder (e.g. a git submodule at `my-running/engine/`): with no `config.json` of its own,
+the engine uses the folder above it, so `python3 engine/build/refresh.py` builds `my-running/`.
 
 ## 3. Your Strava archive and the environment
 

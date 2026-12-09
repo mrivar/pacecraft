@@ -63,7 +63,9 @@ build/
   v150_compare.py, climb_fit.py   test benches for model choices (docs/metrics.md)
 ```
 
-`SPORTS_ROOT=<project folder>` runs the engine on a project folder kept elsewhere. The Strava archive goes in
+The project folder (config.json, data/, the pages) is found by itself: this folder, or its parent when pacecraft sits
+inside a project as a subfolder such as `engine/` (a git submodule: commands then run as `engine/build/…`).
+`SPORTS_ROOT=<project folder>` points the engine at any other folder. The Strava archive goes in
 `strava-export/` (no Strava: a watch's activity files in `activity-files/`, docs/integrations.md) and the stream cache in `.cache/` (both in the project folder, ignored by git) unless
 `STRAVA_EXPORT_DIR` / `SPORTS_CACHE_DIR` say otherwise. A new athlete: the `sports-setup` skill ([docs/setup.md](docs/setup.md)).
 
