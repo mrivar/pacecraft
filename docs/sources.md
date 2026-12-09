@@ -8,7 +8,7 @@ How each source behaves in practice. Which sources exist, what works with each w
 | Strava bulk export | `activities.csv` + `activities.zip` (FIT / TCX / GPX, gzipped): the whole history | Strava → Settings → My account → Download or delete your account → request an archive; unzip it into `$STRAVA_EXPORT_DIR` (`activities.csv` + the `activities/` folder; a zipped `activities.zip` works too) |
 | Strava MCP (`https://mcp.strava.com/mcp`, needs a Strava subscription) | activity list with tags (`Race`, `Workout`) and shoe (`gear_id`), shoes (`get_gear`), streams, athlete zones | the agent only |
 | COROS MCP (`https://mcpeu.coros.com/mcp`, EU) | activities + original FIT files, HRV, resting HR, sleep, stress, training load, VO₂max / race predictions | the agent only; recovery module |
-| Hevy API (`api.hevyapp.com/v1`, Hevy Pro) | every strength workout with exact sets; exercise templates give the muscle group. Source of truth for strength (watch copies have generic names and wrong weights) | `build/hevy.py`, `HEVY_API_KEY`; strength module |
+| Hevy API (`api.hevyapp.com/v1`, Hevy Pro) | every strength workout with exact sets; exercise templates give the muscle group. Source of truth for strength (watch copies have generic names and wrong weights) | `build/sources/hevy.py`, `HEVY_API_KEY`; `sources.strength` |
 | Stream cache | normalised per-run streams and downloaded FIT files | `$SPORTS_CACHE_DIR` (see [data.md](data.md)) |
 
 **Scripts can't call the MCPs**; only the agent can. So a refresh = the agent pulls → writes a snapshot JSON (format
@@ -63,7 +63,7 @@ pictures for custom exercises are uploaded in the app. The spec is embedded in
 
 ## intervals.icu API
 
-- `build/intervals.py`, run by `build/refresh.py` when `config.json → modules.recovery` is `"intervals"` and
+- `build/sources/intervals.py`, run by `build/refresh.py` when `config.json → sources.wellness` is `"intervals"` and
   `INTERVALS_API_KEY` is set (intervals.icu → Settings → Developer Settings). No agent needed.
 - `GET https://intervals.icu/api/v1/athlete/0/wellness?oldest=…&newest=…`, HTTP basic auth with the user name
   `API_KEY` and the key as password; athlete `0` = the key's owner. Each record's `id` is its date.

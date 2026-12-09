@@ -17,11 +17,10 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 from config import ROOT, SPORTS  # noqa: E402
+import snapshots  # noqa: E402
 
 SCHEMAS = Path(__file__).resolve().parent.parent / "schemas"
 TYPES = {"object": dict, "array": list, "string": str, "boolean": bool, "null": type(None)}
-SNAPSHOT_PREFIXES = [("strava_runs_", "snapshot.strava_runs"), ("strava_gear_", "snapshot.strava_gear"), ("strava_other_", "snapshot.strava_other"),
-                     ("coros_te_", "snapshot.coros_te"), ("coros_other_", "snapshot.coros_other"), ("coros_2", "snapshot.coros"), ("wellness_", "snapshot.wellness")]
 
 
 def is_type(x, t):
@@ -85,9 +84,8 @@ def schema_for(f: Path):
     if f.name == "config.json" and f.parent == ROOT:
         return "config"
     if f.parent.name == "snapshots":
-        for prefix, name in SNAPSHOT_PREFIXES:
-            if f.name.startswith(prefix):
-                return name
+        if name := snapshots.schema_of(f.name):  # the kinds and their older names: snapshots.py
+            return name
         if any(f.name.startswith(s + "_") for s in SPORTS.get("day_logs", {}).get("sports", [])):
             return "snapshot.day_log"
         return None

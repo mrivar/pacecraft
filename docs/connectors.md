@@ -1,0 +1,99 @@
+# Connectors: where the data comes from
+
+Every source of data is a **connector**: one Python file in `build/sources/` (the athlete's own in `sources/` in the
+project folder). A connector declares the **capabilities** it provides and turns what its source gives into the
+engine's own files: snapshots in `data/snapshots/` (formats in `schemas/`, kinds in `build/snapshots.py`), activity
+files, or the cache. Everything after it (metrics, pages, plugins) reads those files and never knows which source
+they came from.
+
+Which sources exist and what works with each watch: [integrations.md](integrations.md). How each one behaves in
+practice: [sources.md](sources.md).
+
+## Capabilities
+
+In the order a refresh pulls them:
+
+| Capability | What | Written to |
+|---|---|---|
+| `history` | the whole past: every run with its file | read in place (`strava-export/` or `activity-files/`) |
+| `activities` | new runs since the history: name, date, distance, time, heart rate, shoe, tags | `runs_<date>.json` |
+| `gear` | shoes and their distance | `gear_<date>.json` |
+| `fit_files` | each new run's original file | `$SPORTS_CACHE_DIR/fit/<run id>.fit` |
+| `training_effect` | the watch's own load and training effect per activity | `coros_te_<date>.json` |
+| `other_sports` | other sports' sessions and their names | `coros_other_…`, `strava_other_…` |
+| `wellness` | daily health: HRV, resting HR, sleep, the watch's load | `coros_<date>.json`, `wellness_<date>.json` |
+| `strength` | gym sessions set by set | `$SPORTS_CACHE_DIR/hevy/` |
+| `workouts_out` | planned workouts sent to the watch (from the run review, not a refresh) | the watch |
+
+## Choosing them: `config.json → sources`
+
+```json
+"sources": {
+  "activities": "strava_mcp",
+  "gear": "strava_mcp",
+  "fit_files": "coros_mcp",
+  "other_sports": ["coros_mcp", "strava_mcp"],
+  "wellness": "intervals",
+  "strength": "hevy"
+}
+```
+
+One connector name per capability, or a list (each is pulled, in order). A capability left out is off: its page
+(Strength, Recovery) isn't built. `history` is never set: it's the Strava archive when `strava-export/` has one, else
+the activity-file folder. `python3 build/connectors.py list` shows every connector; `check` checks this block.
+
+The older `modules` (`{"recovery": "coros", "strength": "hevy"}`) is still read, as what it meant: Strava's MCP for
+runs and shoes, COROS's MCP (or intervals.icu) for health, Hevy for strength.
+
+## Kinds
+
+| Kind | Who pulls | How |
+|---|---|---|
+| `script` | `build/refresh.py`, no agent | runs the file as a program with the capabilities to pull; needs its keys in the environment |
+| `agent` | the agent, before `refresh.py` | an MCP server: `<name>.md` beside the file holds one `## <capability>` section of steps |
+| `files` | nobody | the athlete puts files in a folder; the build reads them |
+
+A refresh: `python3 build/connectors.py plan` lists the steps in order, the agent follows each `agent:` line
+(`connectors.py show <name> <capability>`), then `refresh.py` runs the script connectors and builds.
+
+## The contract (version 1)
+
+```python
+# build/sources/intervals.py (or sources/my_source.py in the project folder)
+REQUIRES = 1                       # this contract's version; another one → skipped, with a problem shown
+LABEL = "intervals.icu"            # as the athlete knows it
+KIND = "script"                    # script | agent | files
+PROVIDES = {"wellness"}            # capabilities, from the table above
+ENV = ["INTERVALS_API_KEY"]        # environment variables it needs
+COST = "free"                      # what the athlete pays, in a few words
+OFFICIAL = True                    # the source's own documented way in (False: a login scraper or similar)
+TESTED = "live"                    # live: run on a real account · sample: only on saved sample answers
+SETUP = """How to connect it, for the athlete, in plain words."""
+
+def main(): ...                    # script: `python3 <file> [capability …]` pulls those (none = all)
+if __name__ == "__main__":
+    main()
+```
+
+The rules each connector keeps:
+
+- **One source per connector.** It fetches and converts, nothing else: merging, metrics and texts are the engine's.
+- **The same output for the same capability.** A runs snapshot from any connector follows `schemas/snapshot.runs.json`,
+  with the connector's source in `source`; `validate.py` checks it before every build. A field only one source has
+  (Strava's tags) is optional in the schema.
+- **Only what it's asked.** A script connector gets the capabilities to pull as arguments and pulls only those.
+- **Never breaks the build.** A failed pull is reported and the last data is used. A connector that doesn't load
+  (wrong `REQUIRES`, an unknown capability, an agent connector without its `.md`) is left out and shown as a problem
+  by `connectors.py` and `refresh.py`.
+- **Snapshots are added, never edited.** Later ones override earlier ones by id or date.
+- **Stdlib only**, like the rest of the engine. Keys come from the environment, never from a file that's committed.
+- **Imports are free of side effects**: `connectors.py` imports every connector to read its declaration.
+
+## Writing one
+
+1. Pick the capabilities and look at their schemas in `schemas/`.
+2. Copy the closest connector (`intervals.py` for an API with a key, `strava_mcp.py` + `.md` for an MCP) into
+   `sources/` in the project folder, and change the declaration and the pull.
+3. Add it to `config.json → sources`; `python3 build/connectors.py check`, then `connectors.py pull <name>` and
+   `python3 build/validate.py`.
+4. Something other athletes could use: propose it upstream ([customising.md](customising.md)).

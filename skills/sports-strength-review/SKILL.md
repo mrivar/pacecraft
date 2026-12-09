@@ -6,7 +6,7 @@ description: Say "How's the gym going?" - Review the strength training (Hevy) an
 **No `config.json` yet** (or `data/setup.json` not done): run `sports-setup` instead, with this request as where it
 ends.
 
-Review the strength side of the project folder (`config.json → modules.strength = "hevy"`). **Read the athlete file
+Review the strength side of the project folder (`config.json → sources.strength = "hevy"`). **Read the athlete file
 first** (`ATHLETE.md`, or `config.json → athlete_file`) (their strength priorities, plan history, injuries; they win over everything here), then
 `docs/metrics.md` → Strength (patterns, focus, leg sessions, watch sets, e1RM, balance) and `docs/sources.md` → Hevy
 API. Then the current plan (the last entry of `data/strength_plans.json`, top of strength.html), the leg programme

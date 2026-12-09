@@ -1,13 +1,13 @@
-"""intervals.icu wellness → data/snapshots/wellness_<today>.json (the daily health the Recovery page reads).
+"""Connector: intervals.icu wellness → data/snapshots/wellness_<today>.json (the daily health the Recovery page reads).
 
 intervals.icu collects HRV, resting HR, sleep and more from Garmin, Polar, Suunto, COROS, Oura, WHOOP and others
 (docs/integrations.md). Its API is plain HTTP with a personal key, so refresh.py runs this without an agent when
-config.json → modules.recovery is "intervals". Needs INTERVALS_API_KEY (intervals.icu → Settings → Developer
-Settings). Stdlib only:
+config.json → sources.wellness is "intervals". Needs INTERVALS_API_KEY (intervals.icu → Settings → Developer
+Settings). Stdlib only, from build/:
 
-    python3 intervals.py                       # from the last snapshot (or 180 days back) to today
-    python3 intervals.py --days 365            # a longer first pull
-    python3 intervals.py --from-file wellness.json   # convert a saved API answer (tests, offline)
+    python3 -m sources.intervals                       # from the last snapshot (or 180 days back) to today
+    python3 -m sources.intervals --days 365            # a longer first pull
+    python3 -m sources.intervals --from-file wellness.json   # convert a saved API answer (tests, offline)
 
 The API: GET /api/v1/athlete/0/wellness?oldest=YYYY-MM-DD&newest=YYYY-MM-DD, HTTP basic auth with the user name
 API_KEY; athlete 0 = the key's own athlete. Each record's `id` is its date. Fields used (others are ignored):
@@ -28,10 +28,21 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 
-from config import ROOT  # noqa: E402
+import snapshots  # noqa: E402
+
+REQUIRES = 1
+LABEL = "intervals.icu"
+KIND = "script"
+PROVIDES = {"wellness"}
+ENV = ["INTERVALS_API_KEY"]
+COST = "free"
+OFFICIAL = True
+TESTED = "sample"
+SETUP = """Make a free account at intervals.icu and connect your watch there (Settings → Connections: Garmin, COROS, Polar,
+Suunto, Wahoo…; Apple Watch through the HealthFit app). Then intervals.icu → Settings → Developer Settings → API key,
+set as INTERVALS_API_KEY where your agent runs. HRV, resting heart rate and sleep then come in at every refresh."""
 
 API = "https://intervals.icu/api/v1"
-SNAPS = ROOT / "data" / "snapshots"
 FIELDS = {  # intervals.icu → the day record (schemas/snapshot.wellness.json)
     "restingHR": "rhr", "sleepScore": "sleep_score", "avgSleepingHR": "sleep_hr", "steps": "steps", "stress": "stress",
     "atl": "load_short", "ctl": "load_long",
@@ -73,8 +84,7 @@ def day_record(w: dict) -> dict | None:
 
 
 def last_pulled() -> date | None:
-    snaps = sorted(SNAPS.glob("wellness_*.json"))
-    for s in reversed(snaps):
+    for s in reversed(snapshots.files("wellness")):
         doc = json.loads(s.read_text())
         if doc.get("source") == "intervals.icu" and doc["days"]:
             return date.fromisoformat(doc["days"][-1]["date"])
@@ -83,6 +93,7 @@ def last_pulled() -> date | None:
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("capabilities", nargs="*", help="what to pull (default: all it provides: wellness)")
     ap.add_argument("--days", type=int, default=180, help="first pull: how many days back (default 180)")
     ap.add_argument("--from-file", type=Path, help="convert a saved API answer instead of calling the API")
     args = ap.parse_args()
@@ -100,8 +111,8 @@ def main():
     if not days:
         print("intervals.icu: no wellness days with data in that range")
         return
-    SNAPS.mkdir(parents=True, exist_ok=True)
-    out = SNAPS / f"wellness_{today}.json"
+    out = snapshots.path_for("wellness", today.isoformat())
+    out.parent.mkdir(parents=True, exist_ok=True)
     doc = {"source": "intervals.icu", "fetched": today.isoformat(),
            "notes": f"{len(days)} days, {days[0]['date']} to {days[-1]['date']}", "days": days}
     out.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n")

@@ -1,7 +1,7 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "title": "Strava shoes snapshot",
- "description": "data/snapshots/strava_gear_<date>.json: Strava get_gear(Shoe), plus optional runs {strava_id: gear_id} for re-tagged runs.",
+ "title": "Shoes snapshot",
+ "description": "data/snapshots/gear_<date>.json (older name: strava_gear_<date>.json): the shoes from a gear connector (build/sources/; e.g. Strava's MCP get_gear(Shoe)), plus optional runs {run id: gear_id} for re-tagged runs.",
  "type": "object",
  "required": [
   "source",

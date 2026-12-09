@@ -2,7 +2,10 @@
   "athlete_file": "ATHLETE.md",
   "units": "metric",
   "timezone": "Europe/Berlin",
-  "modules": {"recovery": "coros", "strength": "hevy"},
+  "sources": {
+    "activities": "strava_mcp", "gear": "strava_mcp", "fit_files": "coros_mcp", "training_effect": "coros_mcp",
+    "other_sports": ["coros_mcp", "strava_mcp"], "wellness": "coros_mcp", "workouts_out": "coros_mcp", "strength": "hevy"
+  },
   "hr": {
     "rest": 55,
     "max": 190,

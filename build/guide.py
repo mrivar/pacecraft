@@ -114,8 +114,10 @@ def history_state(st):
     files = Path(env.get("ACTIVITY_FILES_DIR") or ROOT / "activity-files")
     n_files = sum(1 for p in files.rglob("*") if p.is_file() and p.name not in ("README.md", "activities.csv", "index.json")
                   and ".imported" not in p.parts) if files.is_dir() else 0
-    recent = {r["id"] for s in sorted((DATA / "snapshots").glob("strava_runs_*.json")) for r in jload(s, {}).get("runs", [])}
-    also = f" Meanwhile {len(recent)} recent runs came from Strava, so the pages already work." if recent else ""
+    # runs snapshots (runs_*, or the older strava_runs_*: build/snapshots.py; not imported here, guide.py runs before config.json exists)
+    recent = {r["id"] for pat in ("runs_*.json", "strava_runs_*.json") for s in (DATA / "snapshots").glob(pat)
+              for r in jload(s, {}).get("runs", [])}
+    also = f" Meanwhile {len(recent)} recent runs came in, so the pages already work." if recent else ""
     if (export / "activities.csv").exists():
         return "done", "Your Strava archive is in place: your whole running history."
     if n_files:

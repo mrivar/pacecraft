@@ -47,7 +47,7 @@ The sections below are the full reference: what each answer is for and where it 
 | Ask | Goes to |
 |---|---|
 | Running (always): road, trail, track? | `ATHLETE.md`; trail races get `kind: trail` in `races.json` |
-| Gym / strength: logged where? which days? priorities (injury-proofing, strength, size…)? | `modules.strength` (Hevy), `ATHLETE.md` → Strength |
+| Gym / strength: logged where? which days? priorities (injury-proofing, strength, size…)? | `sources.strength` (Hevy), `ATHLETE.md` → Strength |
 | Team sports (football, basketball…): how often, which day, recorded on the watch? Should they count in the training load? Can they replace a run that day? | `sports.load` (with `play_hr` for on-court minutes, `days` for the weekday it can replace a run), the plan's `open` weeks and `swaps`, `ATHLETE.md` → Constraints |
 | Other sports (climbing, cycling, swimming, padel…): shown on the strength page and the calendar? | `sports.strava` / `sports.coros` mapping, `sports.calendar` |
 | Any sport logged only in an app (a habit tracker)? | `sports.day_logs` + a script in `config.json → refresh` |
@@ -56,9 +56,9 @@ The sections below are the full reference: what each answer is for and where it 
 
 | Ask | Then |
 |---|---|
-| Watch: COROS, Garmin, Apple, Polar, other? | COROS → recovery module and workouts on the watch (`modules.recovery: "coros"`). Others: runs through Strava; recovery through intervals.icu if they have (or want) a free account connected to their watch (`modules.recovery: "intervals"`, `INTERVALS_API_KEY`) |
+| Watch: COROS, Garmin, Apple, Polar, other? | COROS → recovery and workouts on the watch (`sources`: `coros_mcp`). Others: runs through Strava; recovery through intervals.icu if they have (or want) a free account connected to their watch (`sources.wellness: "intervals"`, `INTERVALS_API_KEY`) |
 | Strava: subscription (for the Strava MCP)? archive downloaded? | MCP connected → new runs automatically; no subscription → re-download the archive to refresh. Archive → `strava-export/`. No Strava at all → the watch's own export (Garmin, COROS, Suunto…) into `activity-files/`; new runs by dropping new files there |
-| Hevy Pro (gym logs)? | `HEVY_API_KEY`, `modules.strength: "hevy"` |
+| Hevy Pro (gym logs)? | `HEVY_API_KEY`, `sources.strength: "hevy"` |
 | Anything else you track (sleep app, pain or mood in a habit tracker)? | a plugin or day log later (`docs/plugins.md`); noted in `ATHLETE.md` |
 | Which to connect now, which later? | connect now only what's needed for the first build; the rest is listed in `ATHLETE.md` → Next steps |
 

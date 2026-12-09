@@ -98,7 +98,32 @@ BODYWEIGHT_KG = CFG.get("body_weight_kg")
 SHORT_NIGHT_H = CFG.get("short_night_h", 6)
 # Banister TRIMP weighting (Morton 1990): 0.64 · e^(1.92 x) for men, 0.86 · e^(1.67 x) for women (config.json → sex)
 TRIMP_A, TRIMP_B = (0.86, 1.67) if CFG.get("sex") == "female" else (0.64, 1.92)
-MODULES = CFG.get("modules", {})  # optional parts and their source: {"strength": "hevy", "recovery": "coros"}; missing = off
+
+
+def _sources() -> dict[str, list[str]]:
+    """config.json → sources: {capability: [connector, …]} (build/sources/, docs/connectors.md). A project that still
+    has the older `modules` gets what it meant: Strava's MCP for new runs and shoes, COROS's or intervals.icu for health.
+    The history is never set: it's the Strava archive when there is one, else the activity-file folder."""
+    if "sources" in CFG:
+        out = {k: v if isinstance(v, list) else [v] for k, v in CFG["sources"].items()}
+    else:
+        mods = CFG.get("modules", {})
+        out = {"activities": ["strava_mcp"], "gear": ["strava_mcp"]}
+        if mods.get("recovery") == "coros":
+            out |= {"fit_files": ["coros_mcp"], "training_effect": ["coros_mcp"], "other_sports": ["coros_mcp", "strava_mcp"],
+                    "wellness": ["coros_mcp"], "workouts_out": ["coros_mcp"]}
+        elif mods.get("recovery") == "intervals":
+            out["wellness"] = ["intervals"]
+        if mods.get("strength") == "hevy":
+            out["strength"] = ["hevy"]
+    out["history"] = ["files" if FROM_FILES else "strava_archive"]
+    return out
+
+
+SOURCES = _sources()
+# The optional pages and where their data comes from, as the pages ask it: {"strength": "hevy", "recovery": "coros"};
+# missing = off (the page isn't built). Derived from SOURCES: the first connector of strength and of wellness.
+MODULES = {k: {"coros_mcp": "coros"}.get(v[0], v[0]) for k, v in (("strength", SOURCES.get("strength")), ("recovery", SOURCES.get("wellness"))) if v}
 SPORTS = CFG.get("sports", {})  # other sports: how watch recordings map to sports, which count as load, day logs, calendar
 DAY_LOG_SOURCE = SPORTS.get("day_logs", {}).get("source", "a log")  # the app the day logs come from, as the pages name it
 CALENDAR_SPORTS = SPORTS.get("calendar", {})  # other sports shown on the overview calendar: {sport: abbreviation}

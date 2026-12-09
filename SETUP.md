@@ -14,9 +14,9 @@ walks you through everything below, starting with the slow part (the Strava arch
 | **An AI agent** that runs Python and calls MCP servers | **required** | pulling data, reviews | e.g. [Claude Code](https://docs.claude.com/en/docs/claude-code), Codex CLI. It reads `AGENTS.md`; the skills are in `skills/` (Claude Code finds them through `.claude/skills`) |
 | **Strava account** + your **Strava archive** (or your watch's own export, below) | **required**: one of the two | your run history | Strava → Settings → My Account → *Download or Delete Your Account* → *Request your archive* (it can take a few hours to arrive). Unzip it into `strava-export/` (step 3) |
 | **Strava MCP** (`https://mcp.strava.com/mcp`) | recommended | new runs after the archive | needs a Strava subscription. Without it, re-download the archive when you want to refresh |
-| COROS watch + **COROS MCP** (`https://mcpeu.coros.com/mcp`) | optional | Recovery page, FIT files, training effect, pushing workouts to the watch | `modules.recovery: "coros"` |
-| **intervals.icu** (free) + API key | optional | Recovery page for Garmin, Polar, Suunto, Apple Watch, Oura, WHOOP… | intervals.icu → Settings → Developer Settings; connect your watch to intervals.icu there; `modules.recovery: "intervals"` |
-| **Hevy Pro** + API key | optional | Strength page | Hevy → Settings → Developer; `modules.strength: "hevy"` |
+| COROS watch + **COROS MCP** (`https://mcpeu.coros.com/mcp`) | optional | Recovery page, FIT files, training effect, pushing workouts to the watch | `sources`: `coros_mcp` ([docs/connectors.md](docs/connectors.md)) |
+| **intervals.icu** (free) + API key | optional | Recovery page for Garmin, Polar, Suunto, Apple Watch, Oura, WHOOP… | intervals.icu → Settings → Developer Settings; connect your watch to intervals.icu there; `sources.wellness: "intervals"` |
+| **Hevy Pro** + API key | optional | Strength page | Hevy → Settings → Developer; `sources.strength: "hevy"` |
 | Chrome or Chromium (+ `pip install pillow`) | optional | screenshots the agent uses to check the pages | `skills/sports-refresh/scripts/shot.sh` |
 
 Any watch that syncs to Strava works for the running pages. The Recovery page comes from COROS or, for any other

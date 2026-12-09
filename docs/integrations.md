@@ -101,8 +101,8 @@ intervals.icu collects activities and wellness from Garmin, Polar, Suunto, COROS
 through official connections, and from Apple Health through third-party apps. It has an official API with a personal
 key (intervals.icu → Settings → Developer Settings; HTTP basic auth with the user name `API_KEY`). The plan:
 
-- **Wellness → the Recovery page (supported).** `config.json → modules.recovery: "intervals"` and
-  `INTERVALS_API_KEY`; `build/refresh.py` runs `build/intervals.py`, which writes `wellness_<date>.json` snapshots in
+- **Wellness → the Recovery page (supported).** `config.json → sources.wellness: "intervals"` and
+  `INTERVALS_API_KEY`; `build/refresh.py` runs `build/sources/intervals.py`, which writes `wellness_<date>.json` snapshots in
   the same daily records COROS uses. intervals.icu gives no HRV normal range, so the build computes one from the
   athlete's own nights ([metrics.md](metrics.md) → Recovery). Sleep comes without stages.
 - **Activities → the activity-file folder (planned: fetching them; the folder itself works).** Original FIT files can be downloaded per activity, so new runs arrive
@@ -114,12 +114,8 @@ A plain API with a key means `build/refresh.py` can pull it without an agent, li
 
 ## Adding a source
 
-1. Decide what it feeds: an existing snapshot kind (look at `schemas/`) or a new one.
-2. Write a script that pulls it and writes `data/snapshots/<kind>_<date>.json`, valid against its schema. Plain API:
-   list the script in `config.json → refresh` so `build/refresh.py` runs it. MCP only: add a step to
-   `skills/sports-refresh/SKILL.md`.
-3. Something the engine doesn't read yet: start as a plugin ([plugins.md](plugins.md)); if other athletes would want
-   it, propose it upstream ([customising.md](customising.md)).
+A source is a connector: [connectors.md](connectors.md) → Writing one. Data the engine doesn't read at all yet (a
+pain score, a habit) can start as a `config.json → refresh` script plus a plugin ([plugins.md](plugins.md)).
 
 ## Sources for the facts above
 

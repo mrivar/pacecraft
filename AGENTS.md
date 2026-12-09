@@ -26,7 +26,8 @@ wins. Then use the docs below as needed.
 | [docs/metrics.md](docs/metrics.md) | how every number is computed (run types, pace at the reference HR, drift, load buckets, weekly score, race rating…) |
 | [docs/config.md](docs/config.md) | `config.json`: the athlete's settings, modules, environment variables |
 | [docs/data.md](docs/data.md) | every data file and snapshot, who writes it, its format |
-| [docs/integrations.md](docs/integrations.md) | every data source, what works with each watch, what's planned, adding a source |
+| [docs/connectors.md](docs/connectors.md) | connectors: where each kind of data comes from (`config.json → sources`), the contract, writing one |
+| [docs/integrations.md](docs/integrations.md) | every data source, what works with each watch, what's planned |
 | [docs/sources.md](docs/sources.md) | Strava, COROS, Hevy in practice: calls, limits, quirks |
 | [docs/customising.md](docs/customising.md) | where each change the athlete asks for goes; logged local changes to the engine |
 | [docs/plugins.md](docs/plugins.md) | personal content: insights, slots, plugins |
@@ -35,8 +36,9 @@ wins. Then use the docs below as needed.
 
 ## Principles
 
-- **The agent pulls data and decides; scripts do everything else.** Only MCP servers need an agent: it writes their
-  results as snapshot JSON files (formats in `schemas/`), then runs `build/refresh.py`.
+- **The agent pulls data and decides; scripts do everything else.** Each source is a connector (`build/sources/`);
+  only MCP servers need an agent: it writes their results as snapshot JSON files (formats in `schemas/`), then runs
+  `build/refresh.py`, which pulls the plain APIs itself.
 - **Nothing about the athlete lives in the engine** (`build/`): settings in `config.json`, everything else in `data/`
   and personal plugins.
 - **Stdlib Python 3.12, no packages; pages without external dependencies** (no CDN, no JS libraries).
@@ -62,7 +64,11 @@ schemas/             JSON Schemas of every file an agent or the athlete writes
 docs/                the docs above
 skills/              procedures (any agent): setup, plan, refresh, run review, strength review, upgrade
 build/
-  refresh.py         after the MCP pulls: validate → Hevy → extra scripts → extract → metrics → build
+  refresh.py         after the MCP pulls: validate → script connectors → extra scripts → extract → metrics → build
+  connectors.py      the connectors: list, this project's refresh plan, an agent connector's steps, check, pull one
+  sources/           one connector per source (docs/connectors.md): strava_archive, files, strava_mcp (+ .md: the
+                     agent's steps), coros_mcp (+ .md), hevy (Hevy API → cache), intervals (wellness → snapshots)
+  snapshots.py       the snapshot kinds: file names (and older names still read) and schemas
   validate.py        inputs against schemas/
   check_same.py      regression check: outputs vs a saved folder or a git commit
   import_files.py    no Strava archive: activity-files/ (FIT / GPX / TCX, zips) → the archive's table
@@ -72,8 +78,7 @@ build/
   build.py           data/ → the pages (runs the modules in build/pages/), data/load.json, health.json
   pages/             common (data, helpers, slots, plugins), weeks, one module per page
   config.py          config.json → constants          template.py  header, CSS, chart library
-  hevy.py            Hevy API → cache                  fit_lite.py  stdlib FIT decoder
-  intervals.py       intervals.icu wellness → data/snapshots/wellness_<date>.json (modules.recovery = "intervals")
+  fit_lite.py        stdlib FIT decoder
   strava_export.py   activity files of the Strava archive (activities.zip or the unzipped activities/ folder)
   fit_set_sport.py   change a FIT file's sport        scan_personal.py  personal-data check before publishing
   guide.py           guide.html: the setup checklist while setting up, then the athlete's guide (what to ask; every skill must be in its ASK list)
@@ -92,19 +97,15 @@ inside a project as a subfolder such as `engine/` (a git submodule: commands the
 
 ## Refresh ("update the pages")
 
-1. **New runs:** Strava `list_activities(range_start = 30 days back, include_tags=true)`, keep `sport_type == "Run"` →
-   `data/snapshots/strava_runs_<today>.json`. 30 days, not just since the last snapshot: renamed or re-tagged runs are
-   re-sent. Names verbatim. Shoes changed → `get_gear` → `strava_gear_<today>.json`.
-2. **Their FIT files** (recovery module, COROS): `querySportRecords` → match by start time → one
-   `queryActivityFitFileDownloadUrls(labelId, sportType)` per run → `curl` into `$SPORTS_CACHE_DIR/fit/<strava_id>.fit`
-   (50 a day).
-3. **Training effect + load sports:** `getActivityDetail` per new run and load-sport session →
-   `coros_te_<today>.json`; load-sport FIT → `fit_other/`.
-4. **Gym HR + other sports:** `querySportRecords` for strength and other sports → `coros_other_<today>.json`; strength
-   FIT → `fit_strength/`, climbing FIT → `fit_climb/`; Strava `search_activities` for their names and ids →
-   `strava_other_<today>.json`.
-5. **Health:** daily health, resting HR, HRV (7-day chunks, assessment only), training load (last 30 days only: pull
-   at least monthly), fitness overview → `coros_<today>.json`. Missing values omitted, never 0.
+1. **What comes from where:** `config.json → sources` names a connector per kind of data (`docs/connectors.md`).
+   `python3 build/connectors.py plan` lists this project's refresh in order.
+2. **The agent's pulls** (MCP connectors: Strava, COROS): for each `agent:` line of the plan,
+   `python3 build/connectors.py show <connector> <capability>` and follow it. It writes snapshots in `data/snapshots/`
+   (`runs_<today>.json`, `gear_…`, `coros_…`; formats in `schemas/`). Runs: the last 30 days, not just since the last
+   snapshot (renamed or re-tagged runs are re-sent); names verbatim.
+3. **FIT files** go to `$SPORTS_CACHE_DIR/fit/<run id>.fit`; COROS: 50 a day.
+4. **Health:** missing values omitted, never 0. COROS's training load: last 30 days only, pull at least monthly.
+5. **Script connectors** (Hevy, intervals.icu) need no agent: `refresh.py` runs them in the next step.
 6. `cd build && python3 refresh.py`. A snapshot that fails its schema stops it before anything is built.
 7. New races (`races.json` entries with `confirmed: false`): ask the athlete.
 8. **Look at the pages:** render each in headless Chrome (light, dark, ~390 px wide) and look at the screenshots: most

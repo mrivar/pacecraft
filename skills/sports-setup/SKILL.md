@@ -88,7 +88,7 @@ first pages need now; the rest goes to `later`. Check each with a cheap call bef
   the MCP servers); a new MCP server may need the agent restarted: say so, and that setup resumes where it was.
 - **COROS MCP** (COROS watches): `queryUserInfo`. Gives FIT files with heart rate, recovery, workouts on the watch.
 - **Hevy** (Hevy Pro): `HEVY_API_KEY`. **intervals.icu** (recovery for other watches): `INTERVALS_API_KEY`, checked
-  with `cd build && python3 intervals.py --days 7`. Keys go where the agent sees them (Claude Code:
+  with `python3 build/connectors.py pull intervals --days 7`. Keys go where the agent sees them (Claude Code:
   `.claude/settings.local.json → env`), never in a file that's committed.
 - `python3 --version` ≥ 3.12, quietly; only mention it if it fails.
 
@@ -100,7 +100,8 @@ gets its default now and is listed on the setup page; mention once that they can
 like. Pain or injuries they mention: logged as observations now (`docs/coaching.md` → Pain: ask, log, follow up).
 
 Summarise what you understood in a few lines and let them correct it. Then write:
-- `config.json` from `config.example.json`: timezone, units, `modules` for what's connected, `sports` for their other
+- `config.json` from `config.example.json`: timezone, units, `sources` for what's connected (`docs/connectors.md`;
+  `python3 build/connectors.py check`), `sports` for their other
   sports, `data_sources`; `hr` from what they know, else placeholders (max 190, LTHR 170, LT1 148, threshold
   300 s/km) with `hr.note` saying so (`zones: "placeholder"`). `python3 build/validate.py config.json`.
 - `ATHLETE.md` with the sections in docs/setup.md → Then; goal races in `data/races.json → goals`.
@@ -109,9 +110,9 @@ Summarise what you understood in a few lines and let them correct it. Then write
 
 Don't wait for the archive:
 - **Strava MCP:** `list_activities(range_start = 16 weeks back, include_tags=true, first=100)` (page if needed), keep
-  `sport_type == "Run"` → `data/snapshots/strava_runs_<today>.json` (the refresh format, `skills/sports-refresh` →
-  step 1). Summaries only: distances, times, names, but no heart rate.
-- **COROS:** also download the FIT files of those runs (sports-refresh → step 2; 50 a day): they carry heart rate,
+  `sport_type == "Run"` → `data/snapshots/runs_<today>.json` (the refresh format:
+  `python3 build/connectors.py show strava_mcp activities`). Summaries only: distances, times, names, but no heart rate.
+- **COROS:** also download the FIT files of those runs (`connectors.py show coros_mcp fit_files`; 50 a day): they carry heart rate,
   so zones and the HR pages work before the archive arrives.
 - `cd build && python3 refresh.py`. Pages that need heart rate show a "waiting for your data" note until it comes.
   Open the overview with them and say in two lines what it shows now and what fills in later.

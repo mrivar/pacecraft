@@ -83,6 +83,7 @@ import fit_lite
 from strava_export import ExportFiles
 import struct
 
+import snapshots
 from config import (ROOT, REF_HR, REF_BAND, TRIMP_A, TRIMP_B, CACHE_DIR, EXPORT_DIR, require_export, DAY_STARTS_H, MODULES, EASY_SHARE, HR_MAX, HR_REST, LOCAL_TZ, LT1, LTHR, REF_PACES, REP_TRACE_FROM,  # ../config.json
                     RUN_NAME_RULES, SPORTS, THRESHOLD_SPEED, ZONES)
 from config import ZONES_COMPARE as STRAVA_ZONES
@@ -627,14 +628,15 @@ def f(x):
 
 
 def load_shoes() -> list[dict]:
-    """Shoes from the newest data/snapshots/strava_gear_*.json ([] if none)."""
-    snaps = sorted((DATA / "snapshots").glob("strava_gear_*.json"))
+    """Shoes from the newest gear snapshot (data/snapshots/gear_*.json, or the older strava_gear_*; [] if none)."""
+    snaps = snapshots.files("gear")
     return json.loads(snaps[-1].read_text())["shoes"] if snaps else []
 
 
 def load_runs(export_dir: Path) -> list[dict]:
-    """Runs from the export CSV, then the strava_runs snapshots. `shoe` = Strava gear id: the export's "Activity Gear" (a name,
-    matched to the shoe list), then a snapshot run's gear_id, and the strava_gear snapshots' run maps (backfill and re-tags) by date."""
+    """Runs from the export CSV, then the runs snapshots (runs_*, or the older strava_runs_*). `shoe` = gear id: the export's
+    "Activity Gear" (a name, matched to the shoe list), then a snapshot run's gear_id, and the gear snapshots' run maps
+    (backfill and re-tags) by date."""
     shoes = load_shoes()
     by_name = {f'{s["brand"]} {s["model"]} {s["name"]}': s["id"] for s in shoes}
     runs = {}
@@ -644,7 +646,7 @@ def load_runs(export_dir: Path) -> list[dict]:
                 continue
             gear = r.get("Activity Gear") or ""
             if gear and by_name and gear not in by_name:  # no gear snapshot at all: shoes are simply off
-                print(f"warning: export shoe {gear!r} (run {r['Activity ID']}) not in the strava_gear snapshot")
+                print(f"warning: export shoe {gear!r} (run {r['Activity ID']}) not in the gear snapshot")
             start = datetime.strptime(r["Activity Date"], "%b %d, %Y, %I:%M:%S %p").replace(tzinfo=timezone.utc)
             runs[r["Activity ID"]] = {
                 "id": r["Activity ID"],
@@ -661,16 +663,16 @@ def load_runs(export_dir: Path) -> list[dict]:
                 "tags": [],
                 "shoe": by_name.get(gear),
             }
-    for snap in sorted((DATA / "snapshots").glob("strava_runs_*.json")):
+    for snap in snapshots.files("runs"):
         for r in json.loads(snap.read_text())["runs"]:
             base = runs.get(r["id"], {})
             new = {k: v for k, v in r.items() if k not in ("coros_label_id", "gear_id")}
             new["shoe"] = r["gear_id"] if "gear_id" in r else base.get("shoe")
             runs[r["id"]] = {**base, **new}
-    # the gear snapshots' run maps win over the older strava_runs snapshots (date order: a later re-pull of a run wins over them again)
-    stamp = lambda p: p.stem.rsplit("_", 1)[1]
-    for snap in sorted((DATA / "snapshots").glob("strava_gear_*.json"), key=stamp):
-        newer = {r["id"] for s in (DATA / "snapshots").glob("strava_runs_*.json") if stamp(s) > stamp(snap)
+    # the gear snapshots' run maps win over older runs snapshots (date order: a later re-pull of a run wins over them again)
+    stamp = snapshots.stamp
+    for snap in snapshots.files("gear"):
+        newer = {r["id"] for s in snapshots.files("runs") if stamp(s) > stamp(snap)
                  for r in json.loads(s.read_text())["runs"] if "gear_id" in r}
         for i, g in json.loads(snap.read_text()).get("runs", {}).items():
             if i in runs and i not in newer:

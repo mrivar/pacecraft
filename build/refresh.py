@@ -1,14 +1,15 @@
 """Everything after the agent's MCP pulls, in one command:
 
-    python3 refresh.py                   # validate → Hevy → extra steps → extract → metrics → build
+    python3 refresh.py                   # validate → script connectors → extra steps → extract → metrics → build
     python3 refresh.py --against REF     # then compare the outputs with a reference (check_same.py)
 
-Only the Strava and COROS MCPs need an agent: it writes their snapshots into data/snapshots/ (formats in ../schemas/),
-then runs this. Steps:
+Only agent connectors (the Strava and COROS MCPs) need an agent: it follows their steps first
+(`python3 connectors.py plan` lists them), writing snapshots into data/snapshots/ (formats in ../schemas/), then runs
+this. Steps:
 1. validate.py: every input file against its schema; stops here if one is broken. Without a Strava archive,
    import_files.py then turns activity-files/ into the archive's table (docs/integrations.md).
-2. hevy.py, when config.json → modules.strength is "hevy" and HEVY_API_KEY is set, and intervals.py, when
-   modules.recovery is "intervals" and INTERVALS_API_KEY is set (plain HTTP). If a pull fails, the last data is used.
+2. The script connectors in config.json → sources (build/sources/: Hevy, intervals.icu…; plain HTTP), each once with
+   the capabilities it feeds. One whose key isn't set, or whose pull fails, is reported; the last data is used.
 3. config.json → refresh: the athlete's own extra scripts (e.g. a habit tracker's API), paths relative to the project
    folder; a failure is reported and the refresh goes on.
 4. extract.py, metrics.py, build.py.
@@ -22,7 +23,8 @@ import sys
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-from config import CFG, FROM_FILES, ISOLATED, MODULES, ROOT  # noqa: E402
+from config import CFG, FROM_FILES, ISOLATED, ROOT  # noqa: E402
+from connectors import env, refresh_steps, scripts_to_run  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 
@@ -30,9 +32,9 @@ HERE = Path(__file__).resolve().parent
 def run(label, cmd, must=True):
     print(f"── {label}", flush=True)
     # the steps run from build/: relative folders in the environment are made absolute against where refresh.py was started
-    env = {**os.environ, "SPORTS_ROOT": str(ROOT), "PYTHONDONTWRITEBYTECODE": "1",
-           **{k: str(Path(os.environ[k]).resolve()) for k in ("STRAVA_EXPORT_DIR", "SPORTS_CACHE_DIR") if os.environ.get(k)}}
-    r = subprocess.run([sys.executable, *cmd], cwd=HERE, env=env)
+    e = {**env(), "SPORTS_ROOT": str(ROOT),
+         **{k: str(Path(os.environ[k]).resolve()) for k in ("STRAVA_EXPORT_DIR", "SPORTS_CACHE_DIR") if os.environ.get(k)}}
+    r = subprocess.run([sys.executable, *cmd], cwd=HERE, env=e)
     if r.returncode and must:
         sys.exit(f"{label} failed (exit {r.returncode}); stopping")
     if r.returncode:
@@ -47,18 +49,18 @@ def main():
     run("validate", ["validate.py"])
     if FROM_FILES:  # no Strava archive: the activity-file folder stands in for it
         run("activity files", ["import_files.py"])
+    steps, problems = refresh_steps()
+    for p in problems:
+        print(f"── connectors: {p}")
     if ISOLATED:  # the demo or a test copy: only its own files, never the athlete's accounts (config.py → ISOLATED)
         print("── isolated project: no API pulls, no extra scripts")
-    elif MODULES.get("strength") == "hevy":
-        if os.environ.get("HEVY_API_KEY"):
-            run("hevy", ["hevy.py"], must=False)
-        else:
-            print("── hevy: HEVY_API_KEY not set, using the last cached pull")
-    if MODULES.get("recovery") == "intervals":
-        if os.environ.get("INTERVALS_API_KEY"):
-            run("intervals.icu", ["intervals.py"], must=False)
-        else:
-            print("── intervals.icu: INTERVALS_API_KEY not set, using the last snapshot")
+    else:
+        for c, caps in scripts_to_run(steps):
+            missing = c.missing_env()
+            if missing:
+                print(f"── {c.label}: {', '.join(missing)} not set, using the last pull")
+            else:
+                run(c.label, c.command(caps), must=False)
     for script in [] if ISOLATED else CFG.get("refresh", []):
         run(script, [str(ROOT / script)], must=False)
     run("extract", ["extract.py"])

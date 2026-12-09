@@ -1,9 +1,9 @@
-"""Hevy workouts → $SPORTS_CACHE_DIR/hevy/workouts.json (full history, re-pulled each time).
+"""Connector: Hevy workouts → $SPORTS_CACHE_DIR/hevy/workouts.json (full history, re-pulled each time).
 
 Hevy is the source of truth for strength work (the COROS copies on Strava have generic exercise names and
-often wrong weights). Unlike the MCPs, the Hevy API is plain HTTP, so this script calls it itself.
+often wrong weights). Unlike the MCPs, the Hevy API is plain HTTP, so refresh.py runs this itself.
 Needs HEVY_API_KEY (Hevy Pro → Settings → Developer), set in the environment (SETUP.md → Environment). Stdlib only:
-    python3 hevy.py
+    cd build && python3 -m sources.hevy
 
 Also stores each exercise's template (primary / secondary muscle groups, equipment), which metrics.py uses to
 tell leg sessions from upper-body ones. Templates already in the cache aren't fetched again.
@@ -14,7 +14,17 @@ import sys
 import time
 import urllib.request
 from datetime import datetime
-from pathlib import Path
+
+REQUIRES = 1
+LABEL = "Hevy"
+KIND = "script"
+PROVIDES = {"strength"}
+ENV = ["HEVY_API_KEY"]
+COST = "Hevy Pro (the API key comes with it)"
+OFFICIAL = True
+TESTED = "live"
+SETUP = """Log your gym sessions in the Hevy app. With Hevy Pro: Hevy → Settings → Developer → copy the API key, and set it
+as HEVY_API_KEY where your agent runs. Every session then shows on the Strength page, set by set."""
 
 API = "https://api.hevyapp.com/v1"
 

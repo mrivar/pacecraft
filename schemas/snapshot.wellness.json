@@ -1,7 +1,7 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
  "title": "Daily health snapshot from any source",
- "description": "data/snapshots/wellness_<date>.json: the daily health of a source other than the COROS MCP (e.g. intervals.icu, written by build/intervals.py), in the same day records as coros_<date>.json. HRV should be RMSSD; a source that only has SDNN sets hrv_kind. Without hrv_base / hrv_lo / hrv_hi the build computes them from the athlete's own nights. Missing values are omitted, never 0.",
+ "description": "data/snapshots/wellness_<date>.json: the daily health of a source other than the COROS MCP (e.g. intervals.icu, written by build/sources/intervals.py), in the same day records as coros_<date>.json. HRV should be RMSSD; a source that only has SDNN sets hrv_kind. Without hrv_base / hrv_lo / hrv_hi the build computes them from the athlete's own nights. Missing values are omitted, never 0.",
  "type": "object",
  "required": [
   "source",

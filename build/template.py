@@ -9,7 +9,7 @@ import datetime
 import html
 import json
 
-from config import CFG
+from config import CFG, MODULES
 
 # Header nav in three groups: now and the plan · training and body · the long view.
 # Two groups (agreed 2026-11-14): what you act on, and the pages that look back. Labels show in the phone menu.
@@ -20,9 +20,9 @@ NAV_GROUPS = [
     ("Train", [("index.html", "Overview"), ("plan.html", "Plan"), ("strength.html", "Strength"), ("reviews.html", "Reviews")]),
     ("Analyse", [("load.html", "Load"), ("recovery.html", "Recovery"), ("fitness.html", "Fitness"), ("races.html", "Races"), ("history.html", "History")]),
 ]
-# pages of the optional modules (config.json → modules): left out of the header and not built when the module is off
+# pages of the optional modules (config.py → MODULES, from config.json → sources): left out of the header and not built when the module is off
 MODULE_PAGES = {"strength.html": "strength", "recovery.html": "recovery"}
-NAV_GROUPS = [(label, [(h, n) for h, n in g if MODULE_PAGES.get(h, "") in CFG.get("modules", {}) or h not in MODULE_PAGES])
+NAV_GROUPS = [(label, [(h, n) for h, n in g if MODULE_PAGES.get(h, "") in MODULES or h not in MODULE_PAGES])
               for label, g in NAV_GROUPS]
 
 # Inline SVG tab icon: running-shoe-ish glyph, one colour per page.

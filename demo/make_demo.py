@@ -138,8 +138,8 @@ def main():
         d += timedelta(days=1)
     snap = lambda kind, key, rows, **kw: (HERE / "data" / "snapshots" / f"{kind}_{TODAY.isoformat()}.json").write_text(
         json.dumps({"source": "demo (synthetic)", "fetched": TODAY.isoformat(), "notes": "invented data", **kw, key: rows}, ensure_ascii=False, indent=1))
-    snap("strava_runs", "runs", runs, range=f"{START.isoformat()} → {TODAY.isoformat()}")
-    snap("strava_gear", "shoes", [
+    snap("runs", "runs", runs, range=f"{START.isoformat()} → {TODAY.isoformat()}")
+    snap("gear", "shoes", [
         {"id": "g1", "name": "Blue trainers", "description": "Bought 1/03/2025", "retired": False, "total_m": 610000, "brand": "Demo", "model": "Daily 1"},
         {"id": "g2", "name": "Red trainers", "description": "Bought 10/07/2026", "retired": False, "total_m": 380000, "brand": "Demo", "model": "Daily 2"}], runs={})
 

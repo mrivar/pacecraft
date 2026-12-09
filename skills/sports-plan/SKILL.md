@@ -70,7 +70,7 @@ plan.html (phone width, light and dark: `skills/sports-refresh/scripts/shot.sh p
 
 ## 5. The watch and what happens next
 
-- COROS (`config.json → modules.recovery = "coros"`): offer to put the first 1–2 weeks on the watch
+- COROS (`config.json → sources.workouts_out = "coros_mcp"`): offer to put the first 1–2 weeks on the watch
   (`skills/sports-run-review/SKILL.md` → Pushing to the watch); send them only after a yes.
 - Tell them how it goes from here, in two sentences: a short review every week ("how did the week go?") that adjusts
   the next weeks, and pain reported any day, not only at reviews.

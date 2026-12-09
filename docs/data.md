@@ -25,17 +25,19 @@ never edited by hand.
 
 ## Snapshots (`data/snapshots/`)
 
-Raw pulls, dated `<kind>_<YYYY-MM-DD>.json`, written by the agent from MCP calls (or by a script for plain APIs).
+Raw pulls, dated `<kind>_<YYYY-MM-DD>.json`, written by a connector ([connectors.md](connectors.md)): the agent from
+MCP calls, or a script for plain APIs. Kinds are named after what they hold, so any connector writes the same kind;
+the file names and the older names still read are in `build/snapshots.py`.
 Never edited, only added; later snapshots override earlier ones (by id or date). Every one has `source`, `fetched`,
 `notes`.
 
 | Kind | What |
 |---|---|
-| `strava_runs` | runs newer than the bulk export: id, name (verbatim, emoji included), start_local, distance (m), moving/elapsed time, elevation_gain, relative_effort, tags (`Race`, `Workout`), `coros_label_id`, `gear_id` |
-| `strava_gear` | shoes (id, name, description, retired, total_m, brand, model) + optional `runs` {strava_id: gear_id} for re-tagged runs |
+| `runs` (older: `strava_runs`) | runs newer than the history, from any activities connector: id, name (verbatim, emoji included), start_local, distance (m), moving/elapsed time, elevation_gain, relative_effort, tags (`Race`, `Workout`: Strava only), `coros_label_id`, `gear_id` |
+| `gear` (older: `strava_gear`) | shoes (id, name, description, retired, total_m, brand, model) + optional `runs` {run id: gear_id} for re-tagged runs |
 | `strava_other` | names and Strava ids of non-run activities {id, name, sport_type, start_local}, put on the watch records starting within 3 min |
 | `coros` | `days` [{date (wake-up day), hrv, hrv_lo, hrv_hi, hrv_base, rhr, steps, stress, sleep_min, deep/light/rem/awake_min, sleep_score, sleep_hr, load_short, load_long}] + `fitness` (vo2max, threshold_pace, predictions). Missing values are omitted, not 0 |
-| `wellness` | the same `days` records from any other source, with `source` (e.g. `intervals.icu`, written by `build/intervals.py`); `hrv_kind: sdnn` when the source has no RMSSD. No ranges needed: the build computes them |
+| `wellness` | the same `days` records from any other source, with `source` (e.g. `intervals.icu`, written by `build/sources/intervals.py`); `hrv_kind: sdnn` when the source has no RMSSD. No ranges needed: the build computes them |
 | `coros_te` | per run and load sport: label_id, sport (football always 1003), start_ts, load, aerobic_te, anaerobic_te, focus |
 | `coros_other` | strength and other-sport records: label_id, sport, start_ts, end_ts, avg_hr, sets, name |
 | `<sport>` (day logs) | `days` [dates]: the full history of a sport in `config.json → sports.day_logs` |
