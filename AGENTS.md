@@ -18,7 +18,7 @@ wins. Then use the docs below as needed.
 | [docs/sources.md](docs/sources.md) | Strava, COROS, Hevy in practice: calls, limits, quirks |
 | [docs/customising.md](docs/customising.md) | where each change the athlete asks for goes; logged local changes to the engine |
 | [docs/plugins.md](docs/plugins.md) | personal content: insights, slots, plugins |
-| [docs/coaching.md](docs/coaching.md) | the coaching method the review skills follow |
+| [docs/coaching.md](docs/coaching.md) | the coaching method the review skills follow: evidence first, principles with their research, injury-prevention strength, adjustment rules |
 | [docs/setup.md](docs/setup.md) | the setup interview: what a new athlete is asked and where each answer goes |
 
 ## Principles
@@ -30,6 +30,9 @@ wins. Then use the docs below as needed.
 - **Stdlib Python 3.12, no packages; pages without external dependencies** (no CDN, no JS libraries).
 - Generated files (`*.html`, `assets/`, `data/runs.json`, `activities.json`, `strength.json`, `load.json`,
   `health.json`, `v150_*.json`) are never edited by hand: the next build rewrites them.
+- **Advice rests on research** (docs/coaching.md → Evidence first): cite what it rests on, say how strong it is
+  (solid / mixed / indirect / rule of thumb), and look up and check the research before advising on anything the doc
+  doesn't cover. Never cite from memory unchecked.
 - **Pain mentioned in any conversation is logged** as an observation the same day and followed up at the next
   reviews (docs/coaching.md → Pain: ask, log, follow up). The coach also asks about it at every review.
 - Ask before anything that writes to the athlete's accounts (watch calendar, Hevy routines): propose, discuss, then

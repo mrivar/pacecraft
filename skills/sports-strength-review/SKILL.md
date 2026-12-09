@@ -9,7 +9,10 @@ first** (`ATHLETE.md`, or `config.json → athlete_file`) (their strength priori
 API. Then the current plan (the last entry of `data/strength_plans.json`, top of strength.html), the leg programme
 (`data/plan.json → leg_rx`, `leg_routines`; plan.html → How it works) and **the latest entry of
 `data/strength_reviews.json`** (each of its `watch_next` items gets answered in this review's `follow_up`). With no
-earlier review, this one sets the reference numbers: say so.
+earlier review, this one sets the reference numbers: say so. Advice follows `docs/coaching.md` → Evidence first
+(cite it, say how strong it is, look up what the doc doesn't cover) and → Injury-prevention strength for runners
+(check that the athlete's injury history, open pains and other sports are covered, and that the sessions are being
+done: adherence is what the failed runner trials lacked).
 
 **When:** at the end of each running block (the week `plan.json → phase` changes), or when asked. The weekly run
 review only checks leg sessions done vs planned; everything else about strength lives here.

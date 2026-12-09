@@ -9,6 +9,8 @@ decisions: they win over everything here), then `docs/coaching.md` (the method: 
 modes, how a review is recorded), `data/plan.json`, and the **latest entry of `data/reviews.json`** (start from what it
 flagged, changed and said to watch: each `watch_next` item gets answered in this review's `follow_up`).
 `docs/metrics.md` has every definition. Apply the plan's own rules consistently instead of improvising.
+**Evidence first** (`docs/coaching.md` → Evidence first): every recommendation says what research it rests on and how
+strong that is; anything the doc doesn't cover, look up and check before advising.
 
 ## 1. Fresh data and the athlete's input
 
@@ -22,14 +24,18 @@ flagged, changed and said to watch: each `watch_next` item gets answered in this
   agree how with the athlete the first time, and write it there). Weeks that may still take it list it in `open`.
 - **Pain, always** (`docs/coaching.md` → Pain: ask, log, follow up): if they said nothing about pain, fold it into
   that one question ("any pain or niggles this week?"). List the open pain observations (no *Resolved* point yet)
-  and ask how each one is now. Every pain mentioned gets an observation or a dated update to its open one.
+  and ask how each one is now. Every pain mentioned gets an observation or a dated update to its open one. For a pain
+in an area the athlete's strength work doesn't cover, suggest the matching exercise from `docs/coaching.md` →
+Injury-prevention strength, with its evidence level.
 
 ## 2. No plan yet?
 
 If `data/plan.json` has no weeks, build the first one with the athlete: their goal races (`races.json → goals`), how
 many days a week they can run, their long-run day, other sports and gym days, injuries. Start from what the data says
 (weekly km of the last 12 weeks, easy share, long-run length; pages: history, load, fitness), apply
-`docs/coaching.md` → Principles, and agree it before writing it. Write `weeks` (with `km`, `long_km`, phases),
+`docs/coaching.md` → Principles, and agree it before writing it. Include injury-prevention strength
+(`docs/coaching.md` → Injury-prevention strength for runners): two short sessions a week picked by their injuries,
+other sports and terrain, in `leg_routines` (or the strength plan when the strength module is on). Write `weeks` (with `km`, `long_km`, phases),
 `load_targets` if they differ from the defaults, `paces`, `rules`, `intro`; then rebuild.
 
 ## 3. Pick the mode

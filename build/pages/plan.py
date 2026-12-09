@@ -5,6 +5,7 @@ import statistics as st
 from collections import defaultdict
 from datetime import date, timedelta
 from html import escape
+from pathlib import Path
 
 from config import EASY_SHARE, LT1
 from config import REF_HR
@@ -145,6 +146,18 @@ def block_went(key, label, rng, ws, this_monday, end):
             f'<p class="desc">{dist_txt(km_d, ".0f", False)} / {dist_txt(km_p, "g")} · {len(runs)} / {plan_runs} runs'
             + (f' · quality {q_d} / {q_p}' if q_p else "")
             + (f' · easy runs {n_easy} of {len(easy)}' if easy else "") + f'{v150}{rv} · <a href="#blk-{key}">plan ↑</a></p>{mix}</div>')
+
+
+COACHING_MD = Path(__file__).resolve().parents[2] / "docs" / "coaching.md"
+
+
+def coaching_sources():
+    """The research list: the "## Sources" section of docs/coaching.md (one "- **Topic:** citations" line each), as <li>s.
+    One list for the coach and the page, so they can't drift apart."""
+    md = COACHING_MD.read_text()
+    sec = md.split("\n## Sources\n", 1)[1].split("\n## ", 1)[0] if "\n## Sources\n" in md else ""
+    rich_md = lambda t: re.sub(r"\*([^*]+)\*", r"<i>\1</i>", re.sub(r"\*\*([^*]+)\*\*", r"\1", escape(t)))
+    return "\n".join(f"<li>{rich_md(line[2:])}</li>" for line in sec.splitlines() if line.startswith("- "))
 
 
 def plan_page():
@@ -313,15 +326,7 @@ the block's load mix against its targets ({RUNS_PLUS}), pace at {REF_HR} bpm fro
 
 <h2>Where this comes from</h2>
 <div class="card"><ul class="small">
-<li>Intensity distribution (~80% easy): Seiler 2010 (Int J Sports Physiol Perform); Stöggl &amp; Sperlich 2014 (Front Physiol); Rosenblat et al. 2019 (J Strength Cond Res, meta-analysis).</li>
-<li>Load spikes and injury: Nielsen et al. 2014 (J Orthop Sports Phys Ther, novice runners); Gabbett 2016 (Br J Sports Med).</li>
-<li>Strength training and running economy: Balsalobre-Fernández et al. 2016 (J Strength Cond Res, meta-analysis); Blagrove et al. 2018 (Sports Med, systematic review); Beattie et al. 2014 (Sports Med).</li>
-<li>Heavy strength for endurance athletes with little muscle gain, and keeping it with one session a week: Rønnestad &amp; Mujika 2014 (Scand J Med Sci Sports, review); Rønnestad et al. 2011 (Scand J Med Sci Sports).</li>
-<li>Plyometrics and running economy: Spurrs et al. 2003 (Eur J Appl Physiol); Saunders et al. 2006 (J Strength Cond Res).</li>
-<li>Injury prevention: Lauersen et al. 2014 (Br J Sports Med, meta-analysis: strength training cut sports injuries to under a third); Harøy et al. 2019 (Br J Sports Med, Copenhagen adduction programme: groin problems −41% in football); van Dyk et al. 2019 (Br J Sports Med, meta-analysis: Nordics about halve hamstring injuries).</li>
-<li>Concurrent training: Wilson et al. 2012 (J Strength Cond Res); separating endurance and strength by ~6 h+ limits interference.</li>
-<li>Reps in reserve (RIR) on the leg days: Zourdos et al. 2016 (J Strength Cond Res); Helms et al. 2016 (Strength Cond J).</li>
-<li>Tapering: Bosquet et al. 2007 (Med Sci Sports Exerc, meta-analysis): volume −40–60%, keep intensity, ~2 weeks.</li>
+{coaching_sources()}
 {slot("plan.html", "sources")}</ul>
 <p class="small">A general plan based on your data and the research above, not a medical prescription. Adjust to how you feel.</p></div>
 </section>

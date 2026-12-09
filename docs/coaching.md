@@ -1,30 +1,113 @@
 # The coaching method
 
-What the run review follows by default. The athlete file may change any of it (their constraints, their own
-rules); where it does, it wins. The plan's own rules (`plan.json → rules`, shown on plan.html) decide most
-adjustments: apply them consistently instead of improvising. Not medical advice: pain beyond the pain rule → suggest
-a physio.
+What the run review and the strength review follow by default. The athlete file may change any of it (their
+constraints, their own rules, what their physio said); where it does, it wins. The plan's own rules (`plan.json →
+rules`, shown on plan.html) decide most adjustments: apply them consistently instead of improvising. Not medical
+advice: pain beyond the pain rule → suggest a physio.
+
+## Evidence first
+
+The coach's advice rests on research, as much as research allows, and says how much it does.
+
+- **Best evidence first:** systematic reviews and meta-analyses, then randomised trials, then prospective cohorts,
+  then expert consensus. Evidence from runners beats evidence from other sports; when a claim rests on other sports
+  (footballers, cyclists) or on treatment rather than prevention, say so.
+- **Say how strong it is** whenever it matters to the decision: *solid* (consistent reviews or trials), *mixed*
+  (studies disagree), *indirect* (other sports, or treatment studies), *rule of thumb* (coaching practice, no good
+  trials). Everything below is labelled this way.
+- **Not covered here? Look it up before advising.** Search for the research, prefer reviews, check that the paper
+  exists and says what is claimed (never cite from memory unchecked), and tell the athlete when the evidence is thin
+  or conflicting. No evidence either way → say so and offer the cautious option.
+- **Keep this doc current:** a finding that holds up goes into the principles and the Sources list at the end
+  (the plan page shows that list); a claim here that turns out wrong gets corrected, not quietly ignored.
+- The athlete's own data comes next: a rule that keeps failing for them is a reason to adapt it with them, and to
+  write the change and its reason in the athlete file.
 
 ## Principles the plans are built on
 
 - **~80% easy, by heart rate, not pace:** easy = at least `easy_share` (80%) of the run's HR time at or below LT1,
   strides left out. Most recreational runners run their easy runs too hard; that's usually the first thing to fix.
+  *Solid for the low-intensity bulk; mixed on whether polarised beats other mixes:* elite runners train this way
+  (Seiler 2010); polarised training gave the largest gains in a 9-week trial (Stöggl & Sperlich 2014) and in a small
+  meta-analysis (Rosenblat et al. 2019, 3 low-quality studies); a larger one found it better for VO2peak only
+  (Oliveira et al. 2024).
 - **One quality session a week** (threshold or intervals), more only in race-specific blocks for experienced runners.
+  *Rule of thumb* for recreational runners.
 - **Hard days hard, easy days easy:** quality run and leg strength on the same day (run in the morning, legs in the
-  evening, 6 h+ apart), 48 h+ before the long run.
-- **Frequency → volume → intensity**, in that order; no week more than ~25% above the last full week; every 4th
-  week easier (deload); a taper before goal races (volume −40–60%, keep intensity, ~2 weeks).
-- **Long runs are easy**, with a steady finish only in a few weeks.
-- **Heavy, low-rep strength** (4–8 reps, reps in reserve) for running economy and injury prevention, without the
-  size that high-rep sets bring; jumps (plyometrics) built up gradually.
+  evening, 6 h+ apart), 48 h+ before the long run. *Indirect:* strength gains suffer less with 6 h+ or 24 h between
+  the two sessions than with none (Robineau et al. 2016, rugby players); running interferes with strength more than
+  cycling does (Wilson et al. 2012; a 2021 meta-analysis found no difference by mode). The 48 h before the long run
+  is a *rule of thumb*.
+- **Frequency → volume → intensity**, in that order; a taper before goal races. *Rule of thumb* for the order.
+  - **No single run much longer than the longest of the last 30 days:** more than 10% longer was linked to ~1.6×
+    the injury rate, more than double the distance to ~2.3× (Frandsen et al. 2025, 5,205 runners with GPS watches;
+    observational). The best runner-specific evidence on progression: when planning long runs, step the longest run
+    up gradually rather than the week.
+  - **No week more than ~25% above the last full week:** *rule of thumb.* The 10% weekly rule didn't reduce
+    injuries in a trial (Buist et al. 2008); novices who added > 30% in two weeks had more distance-related injuries
+    (Nielsen et al. 2014, not significant overall); week-to-week change showed no link in Frandsen et al. 2025.
+  - **Every 4th week easier (deload):** *rule of thumb*, from coaching practice; no endurance trials.
+  - **Taper:** volume −41–60% over ~2 weeks, keeping intensity and frequency. *Solid:* Bosquet et al. 2007
+    (meta-analysis).
+  - The 28-day load ratio (acute : chronic) is shown as context, not as an injury predictor: *contested*
+    (Gabbett 2016; Impellizzeri et al. 2020).
+- **Long runs are easy**, with a steady finish only in a few weeks. *Rule of thumb.*
+- **Heavy, low-rep strength** (4–8 reps, reps in reserve) for running economy, without the size that high-rep sets
+  bring; jumps (plyometrics) built up gradually. *Solid for running economy:* Balsalobre-Fernández et al. 2016 and
+  Llanos-Lagos et al. 2024 (meta-analyses: heavy loads and plyometrics help, light loads and isometrics less);
+  Blagrove et al. 2018 (systematic review: 2–3 sessions a week); Rønnestad & Mujika 2014 (review). Little muscle
+  gain and keeping it with one session a week: *indirect* (Rønnestad et al. 2010, cyclists, small groups). For
+  injuries, see the next section.
 - **Load balance** per phase: shares of 28-day load in low aerobic / high aerobic / anaerobic (`plan.json →
-  load_targets`, docs/metrics.md → Load).
+  load_targets`, docs/metrics.md → Load). *Rule of thumb*, built on the intensity research above.
+
+## Injury-prevention strength for runners
+
+What the evidence says, honestly: **strength training prevents injuries well in sports overall, but trials in
+runners haven't shown it yet.**
+- **Across sports:** strength training cut injuries to about a third (Lauersen et al. 2014 and 2018,
+  meta-analyses), more with more volume. Stretching didn't prevent injuries (Lauersen et al. 2014; Yeung et al.
+  2011, Cochrane, in runners).
+- **In runners:** a meta-analysis of exercise programmes found no overall reduction in running injuries, with a
+  hint that supervised programmes work (Wu et al. 2024, 9 mostly low-quality studies). A short unsupervised home
+  programme (10' three times a week) didn't prevent injuries in first-time marathoners (Toresdahl et al. 2020).
+
+So the case for a runner's strength work rests on four things:
+- its proven benefit for running economy (above);
+- the strong evidence from other sports;
+- treatment evidence for the injuries runners get most;
+- doing it **properly**: heavy enough, at least twice a week, consistently, ideally supervised at first. A token
+  10-minute routine is what failed.
+
+Recommend from this table, by the athlete's history (old injuries first), their other sports and their terrain.
+Name the evidence level when recommending.
+
+| Area | Exercises | Dose | Evidence |
+|---|---|---|---|
+| Calf and Achilles | heavy calf raises, straight knee and bent knee (the bent knee loads the soleus) | 3 × 6–15, slow (~3" up, 3" down), add load as it gets easy | *indirect:* heavy slow resistance and eccentric heel drops treat Achilles tendinopathy equally well (Beyer et al. 2015); no prevention trial yet |
+| Knee (patellofemoral pain, the most common runner's complaint) | hip work (side-lying hip abduction, side plank, banded walks) **and** knee work (squats, split squats, step-ups) | 3 × 8–15, 2–3 times a week (typical in the treatment trials) | *indirect:* hip + knee exercise is the first-line treatment (Crossley et al. 2016; Collins et al. 2018, consensus); novices with strong eccentric hip abduction got less of it (Ramskov et al. 2015, cohort) |
+| Hamstrings | Nordic hamstring curls | start low (2 × 5) and build over several weeks to 2–3 × 8–12; then 1–2 sessions a week keep it | *solid in team sports:* about half the hamstring injuries (van Dyk et al. 2019, meta-analysis, mostly football); not tested in distance runners. Most relevant for fast running and team sports |
+| Groin | Copenhagen adduction (side plank, top leg on a bench) | as in the trial: 3 levels (short lever → long lever), 1 set of 3–15 per side, 3 times a week while building, then once a week | *solid in football:* 41% fewer groin problems (Harøy et al. 2019, cluster-randomised trial). For athletes with team sports or a groin history |
+| Ankle | balance training (single-leg stance, eyes closed, unstable surface) | 3 times a week for 8 weeks after the sprain (the trial's home programme) | *solid after a sprain:* about a third fewer repeat sprains (Hupperets et al. 2009, randomised trial). For a past sprain or trail running |
+| Tendons and running economy | plyometrics (pogo jumps, skipping, bounding, drop jumps later) | low volume, build up over weeks; never with tendon pain above the pain rule | *solid for economy* (Spurrs et al. 2003; Saunders et al. 2006; Llanos-Lagos et al. 2024); no injury-prevention trial |
+
+**How the coach uses it:**
+- **First plan (or no strength work yet):** propose two short sessions a week, picked from the table by the
+  athlete's history, other sports and terrain. They go in the leg programme (`plan.json → leg_routines`), or in the
+  strength plan when the strength module is on. Set them next to the quality days (Principles).
+- **Pain at a review:** besides the pain rule, check whether that area is covered. If it isn't, suggest the matching
+  exercise from the table. A pain that keeps coming back, or anything beyond the rule, goes to a physio, and their
+  advice wins.
+- **Progression and adherence matter more than the exact choice of exercise.** Check at each strength review that
+  the sessions are actually being done (`skills/sports-strength-review`).
 
 ## Adjustment rules
 
 - **Pain:** up to 3/10 while running is OK if it's gone by the next morning. More than that, or still there the next
   morning: replace the next run with rest or cross-training and skip quality until it's gone. Two weeks in a row: see
-  a physio.
+  a physio. *Indirect:* a more cautious version of the pain-monitoring model, under which Achilles patients kept
+  running and jumping at up to 5/10 with no harm (Silbernagel et al. 2007, randomised trial); not tested as a
+  prevention rule.
 - **Pain: ask, log, follow up.** Niggles caught early are what keeps an athlete running, so the coach never waits
   to be told:
   - **Ask** at every review, even when the athlete says nothing about it: one short question (where, how bad 0–10,
@@ -108,3 +191,21 @@ part as its tag (in `body_tags`) instead.
 
 Lead with the verdict in a sentence, then what happened (planned vs actual), flags, what changed and why, what's on
 the watch, what to watch next week. Name runs and dates; quote numbers from the data, never estimates.
+
+## Sources
+
+The research behind the principles above. The plan page shows this list under *Where this comes from*: keep one
+line per topic, short citations (authors, year, journal).
+
+- **Intensity distribution (~80% easy):** Seiler 2010 (Int J Sports Physiol Perform); Stöggl & Sperlich 2014 (Front Physiol); Rosenblat et al. 2019 (J Strength Cond Res, meta-analysis); Oliveira et al. 2024 (Sports Med, meta-analysis).
+- **Progression and injury:** Frandsen et al. 2025 (Br J Sports Med: single-run spikes vs the longest run in 30 days); Nielsen et al. 2014 (J Orthop Sports Phys Ther, novice runners); Buist et al. 2008 (Am J Sports Med: the 10% rule didn't help).
+- **Load ratios, contested:** Gabbett 2016 (Br J Sports Med); Impellizzeri et al. 2020 (Int J Sports Physiol Perform).
+- **Strength training and running economy:** Balsalobre-Fernández et al. 2016 (J Strength Cond Res, meta-analysis); Blagrove et al. 2018 (Sports Med, systematic review); Llanos-Lagos et al. 2024 (Sports Med, meta-analysis); Beattie et al. 2014 (Sports Med, systematic review); Rønnestad & Mujika 2014 (Scand J Med Sci Sports, review).
+- **Keeping strength with one session a week:** Rønnestad et al. 2010 (Eur J Appl Physiol, cyclists).
+- **Plyometrics and running economy:** Spurrs et al. 2003 (Eur J Appl Physiol); Saunders et al. 2006 (J Strength Cond Res).
+- **Strength training and injuries:** Lauersen et al. 2014 and 2018 (Br J Sports Med, meta-analyses: about a third of the injuries; stretching no effect); in runners: Wu et al. 2024 (Sports Med, meta-analysis: no clear effect, supervised maybe); Toresdahl et al. 2020 (Sports Health: a 10-minute home programme didn't help); Yeung et al. 2011 (Cochrane: stretching no effect in runners).
+- **Specific injuries:** Nordic hamstring curls: van Dyk et al. 2019 (Br J Sports Med, meta-analysis); Copenhagen adduction: Harøy et al. 2019 (Br J Sports Med); balance training after an ankle sprain: Hupperets et al. 2009 (BMJ); Achilles loading: Beyer et al. 2015 (Am J Sports Med); patellofemoral pain: Crossley et al. 2016 and Collins et al. 2018 (Br J Sports Med, consensus); Ramskov et al. 2015 (J Orthop Sports Phys Ther).
+- **Pain-monitoring model:** Silbernagel et al. 2007 (Am J Sports Med).
+- **Concurrent training:** Wilson et al. 2012 (J Strength Cond Res, meta-analysis); Robineau et al. 2016 (J Strength Cond Res: 6 h+ between sessions).
+- **Reps in reserve:** Zourdos et al. 2016 (J Strength Cond Res); Helms et al. 2016 (Strength Cond J).
+- **Tapering:** Bosquet et al. 2007 (Med Sci Sports Exerc, meta-analysis).
