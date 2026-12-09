@@ -14,7 +14,8 @@ wins. Then use the docs below as needed.
 | [docs/metrics.md](docs/metrics.md) | how every number is computed (run types, pace at the reference HR, drift, load buckets, weekly score, race rating…) |
 | [docs/config.md](docs/config.md) | `config.json`: the athlete's settings, modules, environment variables |
 | [docs/data.md](docs/data.md) | every data file and snapshot, who writes it, its format |
-| [docs/sources.md](docs/sources.md) | Strava, COROS, Hevy and their quirks |
+| [docs/integrations.md](docs/integrations.md) | every data source, what works with each watch, what's planned, adding a source |
+| [docs/sources.md](docs/sources.md) | Strava, COROS, Hevy in practice: calls, limits, quirks |
 | [docs/customising.md](docs/customising.md) | where each change the athlete asks for goes; logged local changes to the engine |
 | [docs/plugins.md](docs/plugins.md) | personal content: insights, slots, plugins |
 | [docs/coaching.md](docs/coaching.md) | the coaching method the review skills follow |

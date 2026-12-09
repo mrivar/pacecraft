@@ -1,5 +1,8 @@
 # Data sources and their quirks
 
+How each source behaves in practice. Which sources exist, what works with each watch and what's planned:
+[integrations.md](integrations.md).
+
 | Source | What | How |
 |---|---|---|
 | Strava bulk export | `activities.csv` + `activities.zip` (FIT / TCX / GPX, gzipped): the whole history | Strava → Settings → My account → Download or delete your account → request an archive; unzip it into `$STRAVA_EXPORT_DIR` (`activities.csv` + the `activities/` folder; a zipped `activities.zip` works too) |

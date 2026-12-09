@@ -61,7 +61,7 @@ You need:
 
 - an AI agent (e.g. [Claude Code](https://docs.claude.com/en/docs/claude-code) or Codex CLI)
 - Python 3.12
-- your Strava archive, unzipped into `strava-export/`
+- your Strava archive, unzipped into `strava-export/` (any watch that syncs to Strava works)
 
 Then:
 
@@ -87,18 +87,26 @@ Step by step, with every option: **[SETUP.md](SETUP.md)**. What the interview as
 
 With no plan yet, the first run review builds one with you.
 
-## Data sources
+## Your watch and apps
 
-| Source | Gives | Needs | |
+Your runs come in through Strava, so **any watch that syncs to Strava** works for every running page. The extras
+depend on what else you connect:
+
+| Watch | Running pages | Recovery (HRV, resting HR, sleep) | Workouts sent to the watch |
 |---|---|---|---|
-| Strava archive | your whole running history (FIT / GPX / TCX files) | a free Strava account | required |
-| Strava MCP | new runs, names, tags, shoes | a Strava subscription; without it, re-download the archive to refresh | recommended |
-| COROS MCP | HRV, resting HR, sleep, training effect, FIT files, workouts pushed to the watch | a COROS watch | optional: Recovery |
-| Hevy API | gym sessions, set by set | Hevy Pro | optional: Strength |
-| intervals.icu | wellness from Garmin, Polar, Oura, Whoop and others | a free account | planned |
-| FIT drop folder | runs from any watch, without Strava | nothing | planned |
+| COROS | ✓ | ✓ COROS MCP | ✓ COROS MCP |
+| Garmin, Polar, Suunto, Apple Watch, others | ✓ | planned, via intervals.icu | Garmin: planned, via intervals.icu |
 
-Any watch that syncs to Strava works for the running pages. Details and quirks: [docs/sources.md](docs/sources.md).
+| Connection | Gives | Needs |
+|---|---|---|
+| Strava archive | your whole history | a Strava account; required today |
+| Strava MCP | new runs, renames, shoes | a Strava subscription (or re-download the archive) |
+| COROS MCP | recovery, training effect, original files, workouts on the watch | a COROS watch |
+| Hevy API | the Strength page | Hevy Pro |
+| intervals.icu *(planned)* | recovery from Garmin, Polar, Suunto, Oura, WHOOP and more; workouts to Garmin | a free account |
+| Activity-file folder *(planned)* | your history from a Garmin, COROS or Suunto export, without Strava | nothing |
+
+What each connection gives, per brand, and what's planned: [docs/integrations.md](docs/integrations.md).
 
 ## How it works
 
@@ -140,7 +148,8 @@ Agents start at [AGENTS.md](AGENTS.md); the skills are in `skills/` (Claude Code
 | [docs/coaching.md](docs/coaching.md) | the coaching method the reviews follow |
 | [docs/config.md](docs/config.md) | every setting |
 | [docs/data.md](docs/data.md) | the data files and snapshot formats |
-| [docs/sources.md](docs/sources.md) | data sources and MCP quirks |
+| [docs/integrations.md](docs/integrations.md) | every connection, what works with each watch, what's planned |
+| [docs/sources.md](docs/sources.md) | how each source behaves in practice: limits and quirks |
 | [docs/customising.md](docs/customising.md) | where each change goes, and how your own engine changes survive upgrades |
 | [docs/plugins.md](docs/plugins.md) | extending the pages |
 

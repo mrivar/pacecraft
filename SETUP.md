@@ -12,7 +12,9 @@
 | **Hevy Pro** + API key | optional: Strength page | Hevy → Settings → Developer; `modules.strength: "hevy"` |
 | Chrome or Chromium (+ `pip install pillow`) | optional: screenshots the agent uses to check the pages | `skills/sports-refresh/scripts/shot.sh` |
 
-Other watches: runs from any watch that syncs to Strava work. The Recovery module needs COROS for now.
+Any watch that syncs to Strava works for the running pages. The Recovery page and workouts on the watch need COROS
+for now; intervals.icu (Garmin, Polar, Suunto, Oura, WHOOP…) and importing a watch's own export without Strava are
+planned. Per brand: [docs/integrations.md](docs/integrations.md).
 
 ## 2. Get the code
 

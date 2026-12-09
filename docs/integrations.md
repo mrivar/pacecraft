@@ -1,0 +1,122 @@
+# Integrations
+
+Where the data comes from, what each connection gives, and what works with each watch. How each source behaves in
+practice (rate limits, quirks, fixes) is in [sources.md](sources.md); the snapshot formats are in [data.md](data.md).
+
+## How data gets in
+
+Every source ends up as files in the project folder, and the build reads only those files:
+
+- **Archives** (a bulk export of your history) are read in place: `strava-export/`.
+- **MCP servers** (Strava, COROS) are called by the agent, which writes what they return as snapshot JSON in
+  `data/snapshots/` (formats in `schemas/`, checked before every build).
+- **Plain APIs** (Hevy, and any script listed in `config.json → refresh`) are pulled by `build/refresh.py` itself,
+  no agent needed.
+
+So adding a source means writing one more snapshot kind or one more script; the pages don't change.
+
+## What's supported
+
+| Source | Kind | Gives | Feeds | Needs | Status |
+|---|---|---|---|---|---|
+| **Strava archive** | archive | every activity: name, type, date, distance, time, elevation, heart rate, shoe, and its FIT / GPX / TCX file | all running pages | a Strava account (the export is free) | supported, required today |
+| **Strava MCP** | MCP | new runs since the archive, renames, tags, shoes (`get_gear`), other sports' names | keeps the pages current | a Strava subscription | supported |
+| **COROS MCP** | MCP | HRV, resting HR, sleep, training load, training effect per activity, original FIT files (laps, gym sets), workouts pushed to the watch | Recovery page, Load comparison, Strength heart rate, workouts on the watch | a COROS watch | supported |
+| **Hevy API** | API | gym sessions set by set | Strength page | Hevy Pro (API key) | supported |
+| **Day logs** | script | days with a sport logged in an app (e.g. a habit tracker) | calendar, Strength → other sports | a script of yours in `config.json → refresh` writing `data/snapshots/<sport>_*.json` | supported |
+| **Activity-file folder** | files | runs from any FIT / GPX / TCX files: a Garmin, COROS or Suunto bulk export, single exports, a watch's USB folder | all running pages, without Strava | nothing | planned |
+| **intervals.icu** | API | wellness (HRV, resting HR, sleep) and activities from many devices; planned workouts sent to Garmin and COROS watches | Recovery page and workouts on the watch for non-COROS watches | a free intervals.icu account and its personal API key | planned |
+
+Garmin directly: no. Garmin offers no API or MCP for individuals, only for registered businesses, and the community
+tools log in with your password through unofficial endpoints that break. intervals.icu has an official Garmin
+connection, so it's the way in for Garmin data.
+
+## By watch
+
+What works today, and what the two planned integrations add.
+
+| Watch | Runs and every running page | Recovery page | Workouts on the watch | With the planned integrations |
+|---|---|---|---|---|
+| **COROS** | ✓ via Strava | ✓ COROS MCP | ✓ COROS MCP | also without Strava (COROS bulk export) |
+| **Garmin** | ✓ via Strava | – | – | Recovery and workouts via intervals.icu; without Strava via Garmin's data export |
+| **Polar** | ✓ via Strava | – | – | Recovery via intervals.icu |
+| **Suunto** | ✓ via Strava | – | – | Recovery via intervals.icu; without Strava via the Suunto app's export |
+| **Apple Watch** | ✓ via Strava (Strava app, or a sync app such as HealthFit) | – | – | Recovery via intervals.icu through a sync app |
+| **Others** (Huawei, Wahoo, …) | ✓ if it syncs to Strava | – | – | Recovery where intervals.icu supports the brand |
+| **Oura, WHOOP** (no runs) | – | – | – | Recovery via intervals.icu, alongside any watch |
+
+Heart-rate variability from different devices isn't comparable (most report RMSSD, Apple reports SDNN), which is why
+the Recovery page judges every reading against the athlete's own baseline, never against fixed numbers.
+
+## Strava archive
+
+Strava → Settings → My Account → *Download or Delete Your Account* → *Request your archive*; it arrives by email,
+sometimes after a few hours. Unzip it into `strava-export/` (or set `STRAVA_EXPORT_DIR`); `activities.zip` can stay
+zipped. The engine reads:
+
+- `activities.csv`: `Activity ID`, `Activity Date`, `Activity Name`, `Activity Type`, `Elapsed Time`, `Moving Time`,
+  `Distance`, `Elevation Gain`, `Average Heart Rate`, `Max Heart Rate`, `Relative Effort`,
+  `Average Grade Adjusted Pace`, `Activity Gear`, `Filename`;
+- each run's file (`activities/<id>.fit.gz`, `.gpx`, `.tcx`): the second-by-second heart rate, speed and altitude
+  every analysis is built on.
+
+The Strava ids become the runs' ids (pages link to each run on Strava), the names drive the run types (an
+"intervals" or "long run" in the name, with heart-rate rules on top: [metrics.md](metrics.md)), and the gear column
+the shoes.
+
+## Without Strava: an activity-file folder (planned)
+
+Any folder of FIT, GPX or TCX files would work in place of the Strava archive, through a small importer that reads
+each file's summary (sport, start time, distance, times, elevation, heart rate) and writes the same activity table.
+Where such folders come from:
+
+| Source | How | Notes |
+|---|---|---|
+| Garmin | Garmin Connect → Account → *Export Your Data* (all of it, by email) | the activity files are zipped inside `DI_CONNECT/DI-Connect-Uploaded-Files` (or `…-Fitness-Uploaded-Files`), in the format they were uploaded in |
+| COROS | Training Hub (desktop) → Activity List → *Export Data* | the whole history, by email |
+| Suunto | Suunto app → export all data | users report exports with missing workouts: compare the count with the app |
+| Polar | Polar Flow → Diary → a session → Export (FIT, TCX, GPX) | one session at a time |
+| Any watch | single activity exports, or the watch's own folder over USB | |
+
+What's lost without Strava, and how it's made up:
+
+- **Names:** FIT files carry the sport, not your title. Run types then come from heart rate and structure alone
+  (steady vs intervals vs long), and races are marked in `races.json` by hand or by the agent.
+- **Shoes:** none in the files; set them per run in a data file, or leave the shoe section empty.
+- **Ids and links:** the file name or start time becomes the run's id; there's no Strava link.
+- **New runs:** drop new files into the folder (or let intervals.icu supply them, below) instead of the Strava MCP.
+
+## intervals.icu (planned)
+
+intervals.icu collects activities and wellness from Garmin, Polar, Suunto, COROS, Huawei, Oura, WHOOP and others
+through official connections, and from Apple Health through third-party apps. It has an official API with a personal
+key (intervals.icu → Settings → Developer Settings; HTTP basic auth with the user name `API_KEY`). The plan:
+
+- **Wellness → the Recovery page.** Daily `restingHR`, `hrv` (RMSSD), `sleepSecs` and friends map onto the common
+  daily record the Recovery page reads (`{date, hrv, rhr, sleep_min, …, source}`); normal ranges are computed from
+  the athlete's own rolling baseline when the source gives none.
+- **Activities → the activity-file folder.** Original FIT files can be downloaded per activity, so new runs arrive
+  without Strava.
+- **Planned workouts → the watch.** intervals.icu sends the next week of planned workouts to Garmin Connect and COROS,
+  which sync them to the watch; the run review would write them to intervals.icu instead of COROS.
+
+A plain API with a key means `build/refresh.py` can pull it without an agent, like Hevy.
+
+## Adding a source
+
+1. Decide what it feeds: an existing snapshot kind (look at `schemas/`) or a new one.
+2. Write a script that pulls it and writes `data/snapshots/<kind>_<date>.json`, valid against its schema. Plain API:
+   list the script in `config.json → refresh` so `build/refresh.py` runs it. MCP only: add a step to
+   `skills/sports-refresh/SKILL.md`.
+3. Something the engine doesn't read yet: start as a plugin ([plugins.md](plugins.md)); if other athletes would want
+   it, propose it upstream ([customising.md](customising.md)).
+
+## Sources for the facts above
+
+- intervals.icu: [integrations](https://www.intervals.icu/integrations/), [wellness](https://www.intervals.icu/features/wellness/),
+  [open API](https://www.intervals.icu/features/open-api/), [planned workouts to Garmin](https://forum.intervals.icu/t/upload-planned-workouts-to-garmin-connect/1521?page=7)
+- Garmin export layout: [Garmin forum](https://forums.garmin.com/apps-software/mobile-apps-web/f/garmin-connect-web/366712/how-do-i-export-fit-file-in-batch)
+- COROS: [Requesting a bulk export of COROS data](https://support.coros.com/hc/en-us/articles/25002333092500-Requesting-a-Bulk-Export-of-COROS-Data)
+- Polar: [Exporting training sessions from Polar Flow](https://support.polar.com/us-en/export-training-sessions-flow)
+- Suunto: [file types the Suunto app exports](https://www.suunto.com/en-dk/Support/faq-articles/suunto-app/what-type-of-files-can-i-export-from-the-suunto-app/),
+  [forum: data export](https://forum.suunto.com/topic/5003/data-export)
