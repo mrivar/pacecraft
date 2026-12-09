@@ -9,7 +9,7 @@ from html import escape
 
 
 from config import EFF_U, FT_PER_M, GRADE_K, GRADE_U, IMPERIAL, KM_PER_UNIT, REF_HR, VAM_U
-from .common import RECENT, CLIMB_GRADE, CLIMB_SEG, DAYS, DIST_U, D_KM, ELEV_U, HEALTH, PACE_U, PERIODS, PLAN, RACES_DOC, RUNS, RUNS_DOC, UPDATED, best_efforts, box, by_period, card, day, dist_txt, dur, elev_txt, km_in_window, ms, pace, page, parse_time, parts_txt, period_keys, period_of, race_distance, rich, score_badge, slot, table, tiles, when_txt
+from .common import RECENT, CLIMB_GRADE, CLIMB_SEG, DAYS, DIST_U, D_KM, ELEV_U, HEALTH, PACE_U, PERIODS, PLAN, RACES_DOC, RUNS, RUNS_DOC, UPDATED, best_efforts, race_exponent, box, by_period, card, day, dist_txt, dur, elev_txt, km_in_window, ms, pace, page, parse_time, parts_txt, period_keys, period_of, race_distance, rich, score_badge, slot, table, tiles, when_txt
 
 
 # ══ races.html ═══════════════════════════════════════════════════════════════
@@ -75,8 +75,7 @@ def races_page():
             race_pts.append({"x": dist, "y": t / dist, "title": rc["name"], "sub": f"{when_txt(rc['date'])} · {dur(t)}", "label": "race pace"})
     best = best_efforts()
     t10 = best["10k"][0] if "10k" in best else None  # no run of 10 km yet: no curves, only the races
-    exponent = lambda k: math.log(best[k][0] / t10) / math.log(D_KM[k] / 10) if t10 and k in best else None
-    exp_hm, exp_m = exponent("hm"), exponent("m")
+    exp_hm, exp_m = race_exponent("hm", best), race_exponent("m", best)
     xs = [math.log(D_KM[k]) for k in best]
     ys = [math.log(best[k][0]) for k in best]
     mx, my = (st.mean(xs), st.mean(ys)) if xs else (0, 0)
@@ -196,7 +195,6 @@ def races_page():
                      + ("\nYour actual bests imply an exponent of " + " and ".join(f"<b>{e:.2f}</b> up to the {n}" for e, n in ((exp_hm, "half"), (exp_m, "marathon")) if e) + "."
                         if exp_hm or exp_m else "")
                      if t10 else "No run of 10 km or longer yet: the endurance curve starts with the first one.")
-    ctx = locals()  # for the slots
     body = f"""
 <h1>Races</h1>
 <p class="lede">What's next and how you race: the goal races and how to run them, how your pace holds up with distance, every result and PR, and the build-up behind each long race.
@@ -211,12 +209,12 @@ Week-by-week training is on <a href="plan.html">Plan</a>.</p>
 
 <h2>Next races</h2>
 {next_plans}
-{slot("races.html", "next-races", ctx)}
+{slot("races.html", "next-races")}
 
 <h2>Endurance: how pace holds up with distance</h2>
 <p class="sub">{endurance_txt}</p>
 {card("c-endurance", "Race pace by distance", "Faster is up. Blue dots are road races, orange dots your personal bests" + (", green dots COROS's current predictions" if fit else "") + "; lines are what each model predicts from your 10K best.")}
-{slot("races.html", "endurance", ctx)}
+{slot("races.html", "endurance")}
 
 <h2>Results</h2>
 <div class="grid two">
@@ -232,7 +230,7 @@ Week-by-week training is on <a href="plan.html">Plan</a>.</p>
 <h2>Build-ups before long races</h2>
 <div class="card"><h3>Half and full marathons</h3><p class="desc">Volume in the 12 weeks before each race, and the 4 weeks before the taper (weeks −6 to −2).</p>
 {table(["Date", "Race", f"{DIST_U}/wk 12 wk", f"{DIST_U}/wk peak 4", f"Longest ({DIST_U})", "Runs ≥ 15 km", "Time", "Pace"], build_rows, num_cols=(2, 3, 4, 5, 6, 7))}</div>
-{slot("races.html", "build-ups", ctx)}
+{slot("races.html", "build-ups")}
 
 <h2>Trail races</h2>
 <p class="sub">Trail times can't be compared directly: courses differ in climbing and terrain. "{EFF_U.capitalize()} per hour" (distance + {CLIMB_RULE} of climbing)
@@ -247,7 +245,7 @@ It also rises with steepness (on steep ground you gain more height per minute ev
 </div>
 <div class="card">{table(["Date", "Race or run", DIST_U, f"Gain ({ELEV_U})", GRADE_U, "Time", "GAP", f"Climb VAM ({VAM_U})", f"{EFF_U.capitalize()}/h", "Avg HR", f"@ HR {TRAIL_REF_HR}"], trail_rows, num_cols=tuple(range(2, 11)))}
 <p class="small">Pills: how a race was run (race / controlled / easy, races.json → <code>effort</code>), or <i>training</i>. Steep courses read slow on the {CLIMB_RULE} rule{steepest}; a personal climb factor needs more hilly runs with altitude first (docs/metrics.md → Races and trail).</p></div>
-{slot("races.html", "trail", ctx)}
+{slot("races.html", "trail")}
 """
     script = r"""
 const E=DATA.endurance;

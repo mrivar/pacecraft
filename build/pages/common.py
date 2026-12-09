@@ -1,6 +1,7 @@
 """Shared by every page: data loading, the slots that plugins and insights.json fill, formatting helpers, health merge."""
 
 import importlib.util
+import math
 import json
 import re
 import statistics as st
@@ -109,46 +110,87 @@ def team_txt(names=None, sep=" or ") -> str:
 
 
 # ── slots: named places on a page where data/insights.json and plugins add content ───────────────────────────
-# A page calls slot(page, name, ctx) where something personal may go. insights.json entries {page, slot, kind, title, html}
+# A page calls slot(page, name) where something personal may go. insights.json entries {page, slot, kind, title, html}
 # (written by hand or by the review skills) become boxes there; then every plugin (config.json → plugins, Python files
-# with SLOTS = {(page, name): fn}) is asked: fn(ctx, api) returns HTML, or {"html", "data", "script"} to add chart data
-# to the page's DATA and chart code to its script. ctx = the page function's locals; api = this module (helpers).
+# with SLOTS = {(page, name): fn}) is asked: fn(api) returns HTML, or {"html", "data", "script"} to add chart data
+# to the page's DATA and chart code to its script. api = pages/api.py, the only engine names a plugin may use.
+# A plugin that fails (wrong REQUIRES, an import error, an exception) is skipped: the build goes on, a warning box
+# takes its place on the page and build.py lists it at the end (PLUGIN_PROBLEMS).
 INSIGHTS = load_data("insights.json", {"entries": []})["entries"]
 EXTRA = defaultdict(lambda: {"data": {}, "script": []})  # per page: what plugins added to DATA and the script
 SLOT_NAMES = defaultdict(list)  # per page: every slot it offers, in page order (build.py --slots)
+PLUGIN_PROBLEMS = []  # (plugin file, page or None, message), in the order they happened
+_SKIPPED = []  # (plugin file, pages it would have filled (None: unknown, shown on the overview), message)
+
+
+def _skip(name, pages, msg):
+    _SKIPPED.append((name, pages, msg))
+    PLUGIN_PROBLEMS.append((name, None, msg))
 
 
 def load_plugins():
+    from . import api
     out = []
     for rel in CFG.get("plugins", []):
         path = ROOT / rel
-        spec = importlib.util.spec_from_file_location(f"plugin_{path.stem}", path)
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
+        try:
+            spec = importlib.util.spec_from_file_location(f"plugin_{path.stem}", path)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+        except Exception as e:  # noqa: BLE001: any failure in someone else's code
+            _skip(path.name, None, f"it failed to load ({type(e).__name__}: {e})")
+            continue
+        pages = sorted({pg for pg, _ in getattr(mod, "SLOTS", {})} | ({"strength.html"} if getattr(mod, "ROUTINES", None) else set()))
+        req = getattr(mod, "REQUIRES", None)
+        if req != api.VERSION:
+            why = "it declares no REQUIRES" if req is None else f"it needs plugin API {req}"
+            _skip(path.name, pages, f"{why}; this engine has plugin API {api.VERSION} (docs/plugins.md)")
+            continue
+        mod._name = path.name
         out.append(mod)
     return out
 
 
-_PLUGINS = []
+_PLUGINS = None
 
 
 def plugins():
-    """The plugin modules, loaded on first use (so a plugin can import from pages.common, which is loaded by then)."""
-    if not _PLUGINS and CFG.get("plugins"):
-        _PLUGINS.extend(load_plugins())
+    """The plugin modules that loaded and match the API version, loaded on first use (after every page module)."""
+    global _PLUGINS
+    if _PLUGINS is None:
+        _PLUGINS = load_plugins() if CFG.get("plugins") else []
     return _PLUGINS
 
 
-def slot(page_name, name, ctx=None):
+def plugin_banner(name, msg):
+    return box("warn", f"Plugin skipped: {name}", f"<p>{escape(msg)}. Its content is missing here until it's fixed.</p>")
+
+
+def plugin_call(page_name, p, fn, *args):
+    """Run one plugin function; on an exception, a warning box instead of its content (and the build goes on)."""
+    from . import api
+    try:
+        return fn(*args, api)
+    except Exception as e:  # noqa: BLE001
+        msg = f"{fn.__name__} failed ({type(e).__name__}: {e})"
+        PLUGIN_PROBLEMS.append((p._name, page_name, msg))
+        return {"html": plugin_banner(p._name, msg)}
+
+
+def slot(page_name, name):
     """Personal content at a named place: the insights for it, then what each plugin's SLOTS returns (docs/plugins.md)."""
     if name not in SLOT_NAMES[page_name]:
         SLOT_NAMES[page_name].append(name)
-    out = [box(e.get("kind", "note"), e["title"], e["html"]) for e in INSIGHTS if e["page"] == page_name and e["slot"] == name]
+    out = []
+    if name == "top":  # plugins that were skipped: say so on the pages they would have filled
+        plugins()  # loaded, so _SKIPPED is complete
+        out += [plugin_banner(n, msg) for n, pages, msg in _SKIPPED
+                if (page_name in pages if pages is not None else page_name == "index.html")]
+    out += [box(e.get("kind", "note"), e["title"], e["html"]) for e in INSIGHTS if e["page"] == page_name and e["slot"] == name]
     for p in plugins():
         fn = getattr(p, "SLOTS", {}).get((page_name, name))
-        if not fn:
-            continue
-        out.append(plugin_result(page_name, fn(ctx or {}, sys.modules[__name__])))
+        if fn:
+            out.append(plugin_result(page_name, plugin_call(page_name, p, fn)))
     return "".join(out)
 
 
@@ -162,10 +204,15 @@ def plugin_result(page_name, r):
     return r or ""
 
 
-def plugin_routine(key):
-    """A plugin's hook for one strength routine (a plugin's ROUTINES = {routine key: fn(routine, api)}), or None.
-    fn returns {"ex": rows, "after": HTML under the rows, "cards": HTML after the card, "data", "script"} (all optional)."""
-    return next((p.ROUTINES[key] for p in plugins() if key in getattr(p, "ROUTINES", {})), None)
+def plugin_routine(key, routine):
+    """What a plugin's ROUTINES[key] (fn(routine, api)) returns for one strength routine, or {} without one:
+    {"ex": rows, "after": HTML under the rows, "cards": [(title, HTML)] shown with the routine, "data", "script"}."""
+    for p in plugins():
+        fn = getattr(p, "ROUTINES", {}).get(key)
+        if fn:
+            r = plugin_call("strength.html", p, fn, routine)
+            return r if isinstance(r, dict) else {}
+    return {}
 
 
 ZONE_USES = ["easy", "aerobic", "tempo", "sub-threshold", "threshold+"]
@@ -582,6 +629,14 @@ def best_efforts():
         if cands:
             best[key] = min(cands, key=lambda c: c[0])
     return best
+
+
+def race_exponent(key, best=None):
+    """Riegel-style exponent from the 10K best to `key`'s best (log time ratio / log distance ratio), or None without both."""
+    best = best if best is not None else best_efforts()
+    if "10k" not in best or key not in best:
+        return None
+    return math.log(best[key][0] / best["10k"][0]) / math.log(D_KM[key] / 10)
 
 
 V150_TYPES = ("easy", "steady", "long")  # intervals/tempo only get steady pairs from jogs after hard reps, where HR is still high: too slow

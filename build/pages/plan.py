@@ -266,7 +266,6 @@ def plan_page():
     legs_html, lifts = leg_programme()
     data = {"cats": cats, "phases": phase_series, "actual": actual, "long": long_pts, "longDone": long_done, "lifts": lifts}
     fb_note = "".join(" " + PLAN["swaps"][sp]["note"] for sp in TEAM if PLAN.get("swaps", {}).get(sp, {}).get("note"))  # plan.json → swaps → <sport> → note
-    ctx = locals()  # for the slots
     body = f"""
 <h1>Training plan · {date.fromisoformat(weeks[0]["start"]).strftime("%b %Y")} – {date.fromisoformat(weeks[-1]["start"]).strftime("%b %Y")}</h1>
 {f'<p class="lede">{PLAN["intro"]}</p>' if PLAN.get("intro") else ""}
@@ -323,7 +322,7 @@ the block's load mix against its targets ({RUNS_PLUS}), pace at {REF_HR} bpm fro
 <li>Concurrent training: Wilson et al. 2012 (J Strength Cond Res); separating endurance and strength by ~6 h+ limits interference.</li>
 <li>Reps in reserve (RIR) on the leg days: Zourdos et al. 2016 (J Strength Cond Res); Helms et al. 2016 (Strength Cond J).</li>
 <li>Tapering: Bosquet et al. 2007 (Med Sci Sports Exerc, meta-analysis): volume −40–60%, keep intensity, ~2 weeks.</li>
-{slot("plan.html", "sources", ctx)}</ul>
+{slot("plan.html", "sources")}</ul>
 <p class="small">A general plan based on your data and the research above, not a medical prescription. Adjust to how you feel.</p></div>
 </section>
 """

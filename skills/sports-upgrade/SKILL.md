@@ -62,10 +62,15 @@ it.
 
 - Every `LOCAL_CHANGES.md` entry: follow its **Check** on the pages. Not visible any more → the carry-over failed:
   fix it or tell the athlete.
-- **Plugins and insights:** `python3 build/build.py --slots` and compare with the slots the athlete's insights
-  (`data/insights.json → slot`) and plugins (`SLOTS` keys) use. A slot that no longer exists shows nothing, silently:
-  move those to the nearest slot that does, with the athlete. A plugin that fails to import or raises: read the
-  incoming changes to `pages/common.py` (the `api` helpers) and adapt it.
+- **Plugins and insights:** the build's `PLUGIN PROBLEMS` list must be empty (a "Plugin skipped" box on a page means
+  the same). For each entry:
+  - *needs plugin API N*: `api.VERSION` went up. Read the incoming changes to `build/pages/api.py` and
+    `docs/plugins.md`, adapt the plugin, then set its `REQUIRES` to the new version;
+  - *failed to load* / *failed*: read the error and the same two files, and fix the plugin;
+  - *the slot "…" no longer exists*: move that plugin function or insight to the nearest slot that does
+    (`python3 build/build.py --slots`), with the athlete.
+
+  Rebuild until the list is empty and the pages show the plugin's content again.
 
 ## 8. Look and summarise
 

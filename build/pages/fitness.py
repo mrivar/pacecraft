@@ -188,7 +188,6 @@ def fitness():
     last_dec = dec_runs[-1] if dec_runs else None
 
     data = {"v150": v150_pts, "roll": roll, "gaps": gaps, "curves": curves, "dec": dec, "hrr": rep_hrr_series()}
-    ctx = locals()  # for the slots
     body = f"""
 <h1>Aerobic fitness</h1>
 <p class="lede">Is the engine getting better? Pace at a fixed heart rate, heart rate at fixed paces, and how much long runs drift.
@@ -205,17 +204,17 @@ These move slowly, so read the trend over weeks, not single runs. Race times, PR
 
 <h2 id="v150">Pace at {REF_HR} bpm</h2>
 <p class="sub">Pace you run at {REF_HR} bpm, estimated from steady segments of every easy or long run (flat, constant pace, after an 8-min warm-up), adjusted along your HR/speed slope of {RUNS_DOC['hr_speed_slope']:.0f} bpm per m/s.
-Faster pace at the same HR = better aerobic fitness.{slot("fitness.html", "v150-sub", ctx)}</p>
+Faster pace at the same HR = better aerobic fitness.{slot("fitness.html", "v150-sub")}</p>
 {card("c-v150", f"Pace at {REF_HR} bpm over time", f"Since {RECENT_TXT}" + (" (earlier years have too few steady segments)" if RECENT_FROM else "") + ". Each dot is one easy or long run (intervals and tempo runs read too slow: their steady minutes are jogs after hard reps); the line is a 4-month rolling median, centred on each date" + (f" (last 60 days: <b>{pace(roll_now)}</b>)" if roll_now else "") + ". Shaded = breaks of 5+ weeks without running. Faster is up.")}
-{box("note", "Reading it", f'''<p>{by_period(best_txt, "span")} Over the last 12 months it's ≈ {pace(pnow)}{PACE_U}.</p>{slot("fitness.html", "v150-reading", ctx)}''')}
+{box("note", "Reading it", f'''<p>{by_period(best_txt, "span")} Over the last 12 months it's ≈ {pace(pnow)}{PACE_U}.</p>{slot("fitness.html", "v150-reading")}''')}
 
 <h2>Heart rate at fixed paces</h2>
 {card("c-curves", "Heart rate at fixed paces, by season or year", "Median HR on steady segments at each pace (±4.5%, adjusted to the exact pace). Lower and flatter is fitter. Only cells with 2+ runs are drawn; hollow dots = 2–3 runs, too few to read much into. Seasons run 1 Sep → 31 Aug; switch to calendar years at the top.",
       details("Table: median HR (number of runs)", by_period(lambda m: table([m.capitalize()] + ref, hap[m], num_cols=tuple(range(1, len(ref) + 1))))))}
-{slot("fitness.html", "hr-at-pace", ctx)}
+{slot("fitness.html", "hr-at-pace")}
 
 <h2>Drift on long runs</h2>
-<p class="sub">How much speed-per-heartbeat falls from the first to the second half of a steady run (after a 10-min warm-up, strides left out). Under 5% means the run stayed within your aerobic base.{slot("fitness.html", "drift-sub", ctx)}</p>
+<p class="sub">How much speed-per-heartbeat falls from the first to the second half of a steady run (after a 10-min warm-up, strides left out). Under 5% means the run stayed within your aerobic base.{slot("fitness.html", "drift-sub")}</p>
 {card("c-dec", "Drift on steady runs of 55 min or more", f"Since {since_txt(DRIFT)}, races excluded. Runs under 30 min of measured time are left out (too short to read).")}
 {rep_hrr_section()}
 """

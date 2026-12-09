@@ -33,16 +33,28 @@ def main():
     # index.html last: it reads data/load.json, written by load_page()
     pages = (("load.html", load_page), ("recovery.html", recovery), ("fitness.html", fitness), ("strength.html", strength_page), ("races.html", races_page),
              ("history.html", history), ("plan.html", plan_page), ("reviews.html", reviews_page), ("index.html", overview))
+    written = []
     for name, fn in pages:
         if template.MODULE_PAGES.get(name, "") and template.MODULE_PAGES[name] not in MODULES:
             continue  # that module is off (config.json → modules)
         (ROOT / name).write_text(fn())
         print("wrote", name)
+        written.append(name)
     if "--slots" in sys.argv:
         from pages.common import SLOT_NAMES
         for name, _ in pages:
             if SLOT_NAMES.get(name):
                 print(f"{name}: " + ", ".join(SLOT_NAMES[name]))
+    from pages.common import INSIGHTS, PLUGIN_PROBLEMS, SLOT_NAMES, plugins
+    wanted = [(p._name, pg, nm) for p in plugins() for pg, nm in getattr(p, "SLOTS", {})]
+    wanted += [("data/insights.json", e["page"], e["slot"]) for e in INSIGHTS]
+    for who, pg, nm in wanted:  # a slot that's gone would show nothing, silently
+        if pg in written and nm not in SLOT_NAMES[pg]:
+            PLUGIN_PROBLEMS.append((who, pg, f'the slot "{nm}" no longer exists (build.py --slots lists them)'))
+    if PLUGIN_PROBLEMS:  # the pages were built, with a warning box where each plugin's content should be
+        print(f"\nPLUGIN PROBLEMS ({len(PLUGIN_PROBLEMS)}): the pages were built without this content (docs/plugins.md)")
+        for plugin, page_name, msg in PLUGIN_PROBLEMS:
+            print(f"  {plugin}{f' on {page_name}' if page_name else ''}: {msg}")
 
 
 if __name__ == "__main__":

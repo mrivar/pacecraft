@@ -9,7 +9,6 @@ from html import escape
 from config import BODYWEIGHT_KG, DAY_LOG_SOURCE
 from metrics import ATTEMPT_RISE, ATTEMPT_SMOOTH, DAY_LOG_SPORTS
 
-from . import common
 from .common import TEAM, team_txt, BREAKS_FROM, BREAK_CONTEXT, DIST_U, LB_PER_KG, LEG_ROUTINES, OTHER, OTHER_SPORTS, RUNS, STRENGTH, STRENGTH_ORDER, STRENGTH_PLANS, STRENGTH_REVIEWS, UPDATED, WEIGHT_U, box, by_period, card, day, details, dist_txt, dur, fdate, ms, page, period_of, period_start, plugin_result, plugin_routine, points, rich, slot, sources_html, table, tiles, when_txt, win_panes, win_toggle, wt_txt
 from .load import load_events, load_scale
 
@@ -190,11 +189,12 @@ def strength_plan_html(p):
         if len(wy) >= 2:  # the core routines; a lone leg raise on Push / Shoulders needs no fold
             extra += ('<details class="rr"><summary>Why these exercises</summary><ul>'
                       + "".join(f"<li><b>{escape(e)}</b>: {escape(a)}. <i>For:</i> {escape(g)}.</li>" for e, a, g in wy) + "</ul></details>")
-        hook = plugin_routine(r["key"])  # a plugin may rewrite the rows, add HTML under them and cards after the routine
-        h = hook({**r, "hidden": i > 0}, common) if hook else {}
+        # a plugin may rewrite the rows, add HTML under them and cards shown with the routine (docs/plugins.md)
+        h = plugin_routine(r["key"], {k: r[k] for k in ("key", "name", "when", "ex")})
         plugin_result("strength.html", {"data": h.get("data"), "script": h.get("script")})
         cards.append(routine_html(r["name"], r["when"], h.get("ex", r["ex"]), r["intro"], h.get("after", r["after"]), extra, key=r["key"], hidden=i > 0))
-        cards.append(h.get("cards", ""))
+        cards.append(h.get("html", ""))  # the warning box when the plugin failed
+        cards += [f'<div class="card routine" data-r="{r["key"]}"{" hidden" if i > 0 else ""}><h3>{escape(t)}</h3>{c}</div>' for t, c in h.get("cards", [])]
     on = ' class="on"'
     pick = "".join(f'<button data-r="{r["key"]}"{on if i == 0 else ""}>{escape(r["short"])}</button>' for i, r in enumerate(items))
     hist = table(["Set on", "Plan and what changed"], [[f'<span style="white-space:nowrap">{date.fromisoformat(v["date"]).strftime("%-d %b %Y")}</span>',

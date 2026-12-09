@@ -92,7 +92,6 @@ def recovery():
                 f"Nightly HRV as {escape(HEALTH_SRC)} reports it (dated by wake-up day). Thin line = your baseline (mean of the last "
                 f"{HRV_WINDOW} nights); shaded band = your normal range (baseline ± 1 standard deviation of those nights), "
                 "computed from your own data: HRV from different devices can't be compared, only against yourself.")
-    ctx = locals()  # for the slots
     body = f"""
 <h1>Recovery</h1>
 <p class="lede">How you're absorbing the training: nightly HRV, resting HR and sleep from {HEALTH_SRC} since {start}, and how they line up with how runs went.
@@ -108,13 +107,13 @@ This page is meant to grow: the relationship between readiness and run quality o
        f"short {last_load.get('load_short', '–')} / long {last_load.get('load_long', '–')} ({last_load.get('date', '')})")] if last_load else []))}
 <h2>Heart-rate variability</h2>
 {card("c-hrv", "Nightly HRV", hrv_desc)}
-{slot("recovery.html", "hrv", ctx)}
+{slot("recovery.html", "hrv")}
 <h2>Resting heart rate</h2>
 {card("c-rhr", "Resting HR", "Daily value and 7-day average. A jump of 5+ bpm over your average usually means illness, poor sleep, heat or accumulated fatigue.")}
 <h2>Sleep</h2>
 {card("c-sleep", "Sleep per night by stage", "Hours of deep, light and REM sleep, dated by wake-up day.") if stages else
   card("c-sleep", "Sleep per night", f"Hours asleep, dated by wake-up day ({escape(HEALTH_SRC)} gives no sleep stages).")}
-{slot("recovery.html", "after-sleep", ctx)}
+{slot("recovery.html", "after-sleep")}
 <h2>Readiness vs. how runs went</h2>
 <p class="sub">For each run since {start}: that morning's HRV and resting HR, the night's sleep, and an <b>HR residual</b>: how much higher (+) or lower (−) your HR was on steady segments
 than your {ref_y}–{(ref_y + 1) % 100:02d} average for that speed. Positive = the run cost more than usual.</p>
