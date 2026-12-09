@@ -6,7 +6,7 @@
 |---|---|---|
 | **Python 3.12+** | everything | standard library only |
 | **An AI agent** that runs Python and calls MCP servers | pulling data, reviews | e.g. [Claude Code](https://docs.claude.com/en/docs/claude-code), Codex CLI. It reads `AGENTS.md`; the skills are in `skills/` (Claude Code finds them through `.claude/skills`) |
-| **Strava account** + your **Strava archive** | your run history | Strava → Settings → My Account → *Download or Delete Your Account* → *Request your archive* (it can take a few hours to arrive). Unzip it into `strava-export/` (step 3) |
+| **Strava account** + your **Strava archive** (or your watch's own export, below) | your run history | Strava → Settings → My Account → *Download or Delete Your Account* → *Request your archive* (it can take a few hours to arrive). Unzip it into `strava-export/` (step 3) |
 | **Strava MCP** (`https://mcp.strava.com/mcp`) | new runs after the archive | needs a Strava subscription. Without it, re-download the archive when you want to refresh |
 | COROS watch + **COROS MCP** (`https://mcpeu.coros.com/mcp`) | optional: Recovery page, FIT files, training effect, pushing workouts to the watch | `modules.recovery: "coros"` |
 | **intervals.icu** (free) + API key | optional: Recovery page for Garmin, Polar, Suunto, Apple Watch, Oura, WHOOP… | intervals.icu → Settings → Developer Settings; connect your watch to intervals.icu there; `modules.recovery: "intervals"` |
@@ -32,6 +32,11 @@ live here and are ignored by git. To keep them elsewhere, set `SPORTS_ROOT=/path
 Unzip the Strava archive into **`strava-export/`** in the project folder, so that `strava-export/activities.csv` and
 `strava-export/activities/` exist (keeping `activities.zip` unextracted works too). The folder is ignored by git.
 Streams and FIT files are cached in `.cache/`, also ignored. That is all most people need.
+
+**No Strava?** Put your watch's own export in **`activity-files/`** instead: Garmin's data export as it comes, COROS's
+bulk export, the Suunto app's export, or any FIT / GPX / TCX files. The next refresh finds the runs and imports them;
+new runs later = new files in the same folder. What changes without Strava (no run names or shoes):
+[docs/integrations.md](docs/integrations.md) → Without Strava.
 
 Environment variables, all optional except the keys of the services you use:
 

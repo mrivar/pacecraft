@@ -12,6 +12,10 @@ from .common import HEALTH, HEALTH_SRC, HRV_MIN_NIGHTS, HRV_WINDOW, RUNS, RUNS_D
 
 def recovery():
     days = HEALTH["days"]
+    if not days:  # the module is on but nothing was pulled yet (a first build)
+        body = ("<h1>Recovery</h1><p class=\"lede\">No daily health data yet: HRV, resting HR and sleep appear here after the "
+                f"first pull from {escape(HEALTH_SRC)} (docs/integrations.md).</p>")
+        return page("recovery.html", "Recovery", "HRV, resting HR and sleep.", body, {}, "", UPDATED)
     start = days[0]["date"]
     hrv = [{"x": ms(d["date"]), "y": d["hrv"], "title": d["date"],
             "extra": [{"value": f"{d['hrv_lo']}–{d['hrv_hi']} ms", "label": "normal range"}] if d.get("hrv_lo") is not None else []}

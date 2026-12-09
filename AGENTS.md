@@ -47,6 +47,8 @@ build/
   refresh.py         after the MCP pulls: validate → Hevy → extra scripts → extract → metrics → build
   validate.py        inputs against schemas/
   check_same.py      regression check: outputs vs a saved folder or a git commit
+  import_files.py    no Strava archive: activity-files/ (FIT / GPX / TCX, zips) → the archive's table
+  streams.py         FIT / TCX / GPX → time streams
   extract.py         Strava export + watch FIT files → per-run streams in $SPORTS_CACHE_DIR
   metrics.py         streams + snapshots → data/runs.json, activities.json, strength.json
   build.py           data/ → the pages (runs the modules in build/pages/), data/load.json, health.json
@@ -60,7 +62,7 @@ build/
 ```
 
 `SPORTS_ROOT=<project folder>` runs the engine on a project folder kept elsewhere. The Strava archive goes in
-`strava-export/` and the stream cache in `.cache/` (both in the project folder, ignored by git) unless
+`strava-export/` (no Strava: a watch's activity files in `activity-files/`, docs/integrations.md) and the stream cache in `.cache/` (both in the project folder, ignored by git) unless
 `STRAVA_EXPORT_DIR` / `SPORTS_CACHE_DIR` say otherwise. A new athlete: the `sports-setup` skill ([docs/setup.md](docs/setup.md)).
 
 ## Refresh ("update the pages")

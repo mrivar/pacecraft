@@ -14,7 +14,8 @@ Data only. Coaching decisions belong to `sports-run-review`, which runs this fir
 
 ## 0. Preconditions
 
-- The Strava archive is in `strava-export/` in the project folder, or where `STRAVA_EXPORT_DIR` points; the cache is
+- The Strava archive is in `strava-export/` in the project folder, or where `STRAVA_EXPORT_DIR` points (without
+  Strava: activity files in `activity-files/`; then step 1 is "ask for new files" and refresh.py imports them); the cache is
   `.cache/` in the project folder, or `SPORTS_CACHE_DIR` (written `$SPORTS_CACHE_DIR` below either way).
   `HEVY_API_KEY` must be set with the strength module. If something is missing, ask the user; never guess paths.
 - The last refresh: the newest `data/snapshots/strava_runs_*.json` (its `range` end) and `coros_*.json` (its last

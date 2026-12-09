@@ -47,6 +47,7 @@ Plugins may add their own snapshot kinds (no schema here).
 | `activities.json` | metrics.py | load sports (e.g. football) with load, watch training effect, `played`, `hr10`, `play` |
 | `strength.json` | metrics.py | every Hevy workout (sets, leg sets, focus, parts, regions, exercises with pattern and sets [kg, reps, s, rpe], `hr`, `watch`) + `other_sports` (watch recordings and day-log days; `source` = strava / coros / the app's name) |
 | `load.json` | build.py | 28-day load balance, phase targets, verdict, last 8 weeks: read by the run review |
+| `activity-files/activities.csv`, `activity-files/.imported/` | import_files.py | without a Strava archive: the runs found in `activity-files/`, in the archive's columns, with a copy of each file and `index.json` (what was read) |
 | `health.json` | build.py | the merged daily health data (`coros` + `wellness` snapshots, later ones winning per day; `source` when it isn't COROS); HRV baseline and range computed where the source gives none (`hrv_range: computed`) |
 | `v150_weekly.json` | build.py | {Monday: sec/km}: pace at the reference HR at the end of each week, frozen once the data reaches the next Monday |
 | `v150_pairs.json` | metrics.py | per run, every steady point shifted to the reference HR: only read by v150_compare.py |

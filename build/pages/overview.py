@@ -108,7 +108,7 @@ def day_items(dd, planned, today, ready=None):
     # run time for the details: whole minutes of moving time, as the plan writes sessions (45'); races: elapsed h:mm:ss (closer to the official time)
     dur_ = lambda r, k="moving_time": "" if not r.get(k) else (lambda t: f"{t // 3600}:{t % 3600 // 60:02d}:{t % 60:02d}" if t >= 3600 else f"{t // 60}:{t % 60:02d}")(int(r[k])) + " · " if k == "elapsed_time" else f"{round(r[k] / 60)}' · "
     run_line = lambda lab, r: f'{lab} · {r.get("name") or "Run"} · {dist_txt(km_(r), ".1f")} · {dur_(r)}{r.get("hr_med") or "–"} bpm'
-    sv = lambda i: f"https://www.strava.com/activities/{i}" if i else None
+    sv = lambda i: f"https://www.strava.com/activities/{i}" if i and str(i).isdigit() else None  # imported files: no Strava page
     gym_url = lambda x: sv((x.get("hr") or {}).get("strava_id"))
     leg_line = lambda lab, x: f'{focus_label(x) if x.get("parts") else lab} · {x["title"]} · {x["leg_sets"]} leg sets, {x["minutes"]}\''
     out, ri, li, k = [], 0, 0, 0

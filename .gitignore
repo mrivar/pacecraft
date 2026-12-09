@@ -10,10 +10,14 @@
 # your Strava archive goes in strava-export/ (only its README is tracked)
 /strava-export/*
 !/strava-export/README.md
+# or, without Strava, your watch's activity files
+/activity-files/*
+!/activity-files/README.md
 
 # the demo's generated files (demo/make_demo.py rebuilds them)
 /demo/data/
 /demo/strava-export/
+/demo/activity-files/
 /demo/.cache/
 /demo/*.html
 /demo/assets/

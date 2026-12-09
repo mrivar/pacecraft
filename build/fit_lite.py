@@ -6,6 +6,9 @@ read_sets → COROS strength sets in order: {start, end (unix), duration (s), ac
 sets with active = False.
 read_laps → the watch's laps in order (lap button, auto-lap or a structured workout's steps): {start (unix), elapsed (s),
 timer (s), dist (m), avg_hr, max_hr, intensity (0 active, 1 rest, 2 warm-up, 3 cool-down, 4 recovery, … or None)}.
+read_session → the activity's summary (the first session message): {sport, sub_sport (FIT codes: 1 running, 2
+cycling, 5 swimming…; running sub-sports 1 treadmill, 3 trail…), start (unix), elapsed, timer (s), dist (m), ascent
+(m), avg_hr, max_hr}, or None.
 """
 
 import struct
@@ -29,6 +32,9 @@ S_END, S_DUR, S_REPS, S_WEIGHT, S_TYPE, S_START = 254, 0, 3, 4, 5, 6  # weight s
 LAP = 19
 L_START, L_ELAPSED, L_TIMER, L_DIST, L_AVG_HR, L_MAX_HR, L_INTENSITY = 2, 7, 8, 9, 15, 16, 23  # times scale 1000, dist 100
 LAP_FIELDS = (L_START, L_ELAPSED, L_TIMER, L_DIST, L_AVG_HR, L_MAX_HR, L_INTENSITY)
+SESSION = 18
+SS_START, SS_SPORT, SS_SUB, SS_ELAPSED, SS_TIMER, SS_DIST, SS_AVG_HR, SS_MAX_HR, SS_ASCENT = 2, 5, 6, 7, 8, 9, 16, 17, 22
+SESSION_FIELDS = (SS_START, SS_SPORT, SS_SUB, SS_ELAPSED, SS_TIMER, SS_DIST, SS_AVG_HR, SS_MAX_HR, SS_ASCENT)
 
 
 def _value(raw: bytes, base: int, big_endian: bool):
@@ -54,13 +60,17 @@ def read_laps(data: bytes) -> list[dict]:
     return _read(data)[2]
 
 
+def read_session(data: bytes) -> dict | None:
+    return _read(data)[3]
+
+
 def _read(data: bytes):
     header_size = data[0]
     data_size = struct.unpack("<I", data[4:8])[0]
     pos, end = header_size, min(header_size + data_size, len(data))
     defs = {}
     last_ts = None
-    rows, sets, laps = [], [], []
+    rows, sets, laps, session = [], [], [], None
 
     while pos < end:
         header = data[pos]
@@ -106,6 +116,8 @@ def _read(data: bytes):
                 values[num] = _value(data[pos:pos + size], base, big_endian)
             elif gnum == LAP and num in LAP_FIELDS:
                 values[num] = _value(data[pos:pos + size], base, big_endian)
+            elif gnum == SESSION and num in SESSION_FIELDS:
+                values[num] = _value(data[pos:pos + size], base, big_endian)
             elif num == F_TIMESTAMP:
                 values[num] = _value(data[pos:pos + size], base, big_endian)
             pos += size
@@ -120,6 +132,15 @@ def _read(data: bytes):
             continue
         if values.get(F_TIMESTAMP) is not None:
             last_ts = values[F_TIMESTAMP]
+        if gnum == SESSION:
+            if session is None and values.get(SS_SPORT) is not None:
+                ms = lambda k: values[k] / 1000 if values.get(k) is not None else None
+                session = {"sport": values[SS_SPORT], "sub_sport": values.get(SS_SUB),
+                           "start": values[SS_START] + FIT_EPOCH if values.get(SS_START) is not None else None,
+                           "elapsed": ms(SS_ELAPSED), "timer": ms(SS_TIMER),
+                           "dist": values[SS_DIST] / 100 if values.get(SS_DIST) is not None else None,
+                           "ascent": values.get(SS_ASCENT), "avg_hr": values.get(SS_AVG_HR), "max_hr": values.get(SS_MAX_HR)}
+            continue
         if gnum == LAP:
             if values.get(L_START) is not None and values.get(L_ELAPSED) is not None:
                 ms = lambda k: values[k] / 1000 if values.get(k) is not None else None
@@ -144,4 +165,4 @@ def _read(data: bytes):
             values.get(F_LAT),
             values.get(F_LONG),
         ))
-    return rows, sets, laps
+    return rows, sets, laps, session

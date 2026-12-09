@@ -5,7 +5,8 @@
 
 Only the Strava and COROS MCPs need an agent: it writes their snapshots into data/snapshots/ (formats in ../schemas/),
 then runs this. Steps:
-1. validate.py: every input file against its schema; stops here if one is broken.
+1. validate.py: every input file against its schema; stops here if one is broken. Without a Strava archive,
+   import_files.py then turns activity-files/ into the archive's table (docs/integrations.md).
 2. hevy.py, when config.json → modules.strength is "hevy" and HEVY_API_KEY is set, and intervals.py, when
    modules.recovery is "intervals" and INTERVALS_API_KEY is set (plain HTTP). If a pull fails, the last data is used.
 3. config.json → refresh: the athlete's own extra scripts (e.g. a habit tracker's API), paths relative to the project
@@ -21,7 +22,7 @@ import sys
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-from config import CFG, MODULES, ROOT  # noqa: E402
+from config import CFG, FROM_FILES, MODULES, ROOT  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 
@@ -44,6 +45,8 @@ def main():
     ap.add_argument("--against", metavar="COMMIT_OR_FOLDER", help="after building, compare the outputs with this reference")
     args = ap.parse_args()
     run("validate", ["validate.py"])
+    if FROM_FILES:  # no Strava archive: the activity-file folder stands in for it
+        run("activity files", ["import_files.py"])
     if MODULES.get("strength") == "hevy":
         if os.environ.get("HEVY_API_KEY"):
             run("hevy", ["hevy.py"], must=False)

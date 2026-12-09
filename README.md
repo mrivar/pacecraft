@@ -61,7 +61,8 @@ You need:
 
 - an AI agent (e.g. [Claude Code](https://docs.claude.com/en/docs/claude-code) or Codex CLI)
 - Python 3.12
-- your Strava archive, unzipped into `strava-export/` (any watch that syncs to Strava works)
+- your Strava archive, unzipped into `strava-export/` (any watch that syncs to Strava works), or your watch's own
+  export in `activity-files/`
 
 Then:
 
@@ -89,8 +90,8 @@ With no plan yet, the first run review builds one with you.
 
 ## Your watch and apps
 
-Your runs come in through Strava, so **any watch that syncs to Strava** works for every running page. The extras
-depend on what else you connect:
+Your runs come in through Strava, so **any watch that syncs to Strava** works for every running page; without
+Strava, your watch's own export works too. The extras depend on what else you connect:
 
 | Watch | Running pages | Recovery (HRV, resting HR, sleep) | Workouts sent to the watch |
 |---|---|---|---|
@@ -99,12 +100,12 @@ depend on what else you connect:
 
 | Connection | Gives | Needs |
 |---|---|---|
-| Strava archive | your whole history | a Strava account; required today |
+| Strava archive | your whole history | a Strava account |
 | Strava MCP | new runs, renames, shoes | a Strava subscription (or re-download the archive) |
 | COROS MCP | recovery, training effect, original files, workouts on the watch | a COROS watch |
 | Hevy API | the Strength page | Hevy Pro |
 | intervals.icu | recovery from Garmin, Polar, Suunto, Oura, WHOOP and more (new); workouts to Garmin (planned) | a free account |
-| Activity-file folder *(planned)* | your history from a Garmin, COROS or Suunto export, without Strava | nothing |
+| Activity-file folder | your history from a Garmin, COROS or Suunto export, without Strava (new) | nothing |
 
 What each connection gives, per brand, and what's planned: [docs/integrations.md](docs/integrations.md).
 

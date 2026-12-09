@@ -19,16 +19,21 @@ if not _PATH.exists():
     sys.exit(f"{_PATH} is missing: copy config.example.json to config.json and fill it in")
 CFG = json.loads(_PATH.read_text())
 
-# Where the Strava archive and the stream cache are: the environment, else folders in the project (ignored by git)
-EXPORT_DIR = Path(os.environ.get("STRAVA_EXPORT_DIR") or ROOT / "strava-export").resolve()
+# Where the archive and the stream cache are: the environment, else folders in the project (ignored by git). The
+# archive is Strava's (strava-export/) or, without one, the table import_files.py makes from activity-files/.
+_STRAVA, FILES_DIR = ROOT / "strava-export", Path(os.environ.get("ACTIVITY_FILES_DIR") or ROOT / "activity-files")
+FROM_FILES = not os.environ.get("STRAVA_EXPORT_DIR") and not (_STRAVA / "activities.csv").exists() and FILES_DIR.is_dir()
+EXPORT_DIR = Path(os.environ.get("STRAVA_EXPORT_DIR") or (FILES_DIR if FROM_FILES else _STRAVA)).resolve()
 CACHE_DIR = Path(os.environ.get("SPORTS_CACHE_DIR") or ROOT / ".cache").resolve()
 
 
 def require_export():
     """Stop with a clear message when the Strava archive isn't where it should be."""
+    if FROM_FILES and not (EXPORT_DIR / "activities.csv").exists():
+        sys.exit(f"Activity files in {EXPORT_DIR} not imported yet: run build/import_files.py (refresh.py does it)")
     if not (EXPORT_DIR / "activities.csv").exists():
         sys.exit(f"No Strava archive in {EXPORT_DIR}: unzip your Strava export there (activities.csv + activities/), "
-                 "or set STRAVA_EXPORT_DIR to where it is (SETUP.md)")
+                 "or set STRAVA_EXPORT_DIR to where it is, or put your watch's activity files in activity-files/ (SETUP.md)")
 
 UNITS = CFG.get("units", "metric")  # metric | imperial: only how numbers are shown; data and this config stay metric
 IMPERIAL = UNITS == "imperial"

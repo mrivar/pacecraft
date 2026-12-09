@@ -24,7 +24,7 @@ So adding a source means writing one more snapshot kind or one more script; the 
 | **COROS MCP** | MCP | HRV, resting HR, sleep, training load, training effect per activity, original FIT files (laps, gym sets), workouts pushed to the watch | Recovery page, Load comparison, Strength heart rate, workouts on the watch | a COROS watch | supported |
 | **Hevy API** | API | gym sessions set by set | Strength page | Hevy Pro (API key) | supported |
 | **Day logs** | script | days with a sport logged in an app (e.g. a habit tracker) | calendar, Strength → other sports | a script of yours in `config.json → refresh` writing `data/snapshots/<sport>_*.json` | supported |
-| **Activity-file folder** | files | runs from any FIT / GPX / TCX files: a Garmin, COROS or Suunto bulk export, single exports, a watch's USB folder | all running pages, without Strava | nothing | planned |
+| **Activity-file folder** | files | runs from any FIT / GPX / TCX files: a Garmin, COROS or Suunto bulk export, single exports, a watch's USB folder | all running pages, without Strava | nothing | supported (new) |
 | **intervals.icu** | API | wellness (HRV, resting HR, sleep, load) from many devices; later activities and planned workouts sent to Garmin and COROS watches | Recovery page for non-COROS watches; later workouts on the watch | a free intervals.icu account and its personal API key | wellness: supported (new, tested on sample data); activities and workouts: planned |
 
 Garmin directly: no. Garmin offers no API or MCP for individuals, only for registered businesses, and the community
@@ -33,14 +33,14 @@ connection, so it's the way in for Garmin data.
 
 ## By watch
 
-What works today, and what the planned parts add. Recovery via intervals.icu is new: tested on sample data, not yet on a live account.
+What works today, and what the planned parts add. New: Recovery via intervals.icu (tested on sample data, not yet on a live account) and a watch's own export instead of Strava.
 
 | Watch | Runs and every running page | Recovery page | Workouts on the watch | Planned |
 |---|---|---|---|---|
-| **COROS** | ✓ via Strava | ✓ COROS MCP | ✓ COROS MCP | without Strava (COROS bulk export) |
-| **Garmin** | ✓ via Strava | ✓ via intervals.icu | – | workouts via intervals.icu; without Strava via Garmin's data export |
+| **COROS** | ✓ via Strava, or its own export | ✓ COROS MCP | ✓ COROS MCP | |
+| **Garmin** | ✓ via Strava, or Garmin's data export | ✓ via intervals.icu | – | workouts via intervals.icu |
 | **Polar** | ✓ via Strava | ✓ via intervals.icu | – | |
-| **Suunto** | ✓ via Strava | ✓ via intervals.icu | – | without Strava via the Suunto app's export |
+| **Suunto** | ✓ via Strava, or the Suunto app's export | ✓ via intervals.icu | – | |
 | **Apple Watch** | ✓ via Strava (Strava app, or a sync app such as HealthFit) | ✓ via intervals.icu through a sync app | – | |
 | **Others** (Huawei, Wahoo, …) | ✓ if it syncs to Strava | ✓ where intervals.icu supports the brand | – | |
 | **Oura, WHOOP** (no runs) | – | ✓ via intervals.icu, alongside any watch | – | |
@@ -64,11 +64,14 @@ The Strava ids become the runs' ids (pages link to each run on Strava), the name
 "intervals" or "long run" in the name, with heart-rate rules on top: [metrics.md](metrics.md)), and the gear column
 the shoes.
 
-## Without Strava: an activity-file folder (planned)
+## Without Strava: an activity-file folder
 
-Any folder of FIT, GPX or TCX files would work in place of the Strava archive, through a small importer that reads
-each file's summary (sport, start time, distance, times, elevation, heart rate) and writes the same activity table.
-Where such folders come from:
+Any folder of FIT, GPX or TCX files works in place of the Strava archive. Put the files (gzipped or not, loose or in
+zips, zips in zips included: Garmin's export as it comes) anywhere under `activity-files/` in the project folder (or
+`ACTIVITY_FILES_DIR`). When there's no Strava archive in `strava-export/`, `build/refresh.py` first runs
+`build/import_files.py`, which keeps the runs, drops the same run found twice (FIT first), and writes the archive's
+table (`activity-files/activities.csv`) plus a copy of each run's file; everything after reads them exactly as it
+reads Strava's. Later refreshes only read new files. Where such folders come from:
 
 | Source | How | Notes |
 |---|---|---|
@@ -82,8 +85,14 @@ What's lost without Strava, and how it's made up:
 
 - **Names:** FIT files carry the sport, not your title. Run types then come from heart rate and structure alone
   (steady vs intervals vs long), and races are marked in `races.json` by hand or by the agent.
-- **Shoes:** none in the files; set them per run in a data file, or leave the shoe section empty.
-- **Ids and links:** the file name or start time becomes the run's id; there's no Strava link.
+- **Shoes:** none in the files, so the History page has no shoe section.
+- **Ids and links:** `file-<UTC start>` becomes the run's id; the calendar has no Strava link for it.
+- **The numbers are the watch's own.** Strava recomputes distance from GPS, trims pauses and corrects elevation with
+  its own elevation map. Checked on one runner's files: recent watch FIT files land within 0.1% of Strava's distance
+  and elapsed time and on the same elevation; old phone or early-GPS files (2017–2019) differed by up to a third on
+  short runs, and Strava's own TCX exports carry no altitude.
+- **Other sports** in the folder are left out for now (the Strength page's watch heart rate and the other-sports
+  table need Strava or COROS); GPX files that don't say their sport are left out unless imported with `--assume-run`.
 - **New runs:** drop new files into the folder (or let intervals.icu supply them, below) instead of the Strava MCP.
 
 ## intervals.icu
@@ -96,7 +105,7 @@ key (intervals.icu → Settings → Developer Settings; HTTP basic auth with the
   `INTERVALS_API_KEY`; `build/refresh.py` runs `build/intervals.py`, which writes `wellness_<date>.json` snapshots in
   the same daily records COROS uses. intervals.icu gives no HRV normal range, so the build computes one from the
   athlete's own nights ([metrics.md](metrics.md) → Recovery). Sleep comes without stages.
-- **Activities → the activity-file folder (planned).** Original FIT files can be downloaded per activity, so new runs arrive
+- **Activities → the activity-file folder (planned: fetching them; the folder itself works).** Original FIT files can be downloaded per activity, so new runs arrive
   without Strava.
 - **Planned workouts → the watch (planned).** intervals.icu sends the next week of planned workouts to Garmin Connect and COROS,
   which sync them to the watch; the run review would write them to intervals.icu instead of COROS.

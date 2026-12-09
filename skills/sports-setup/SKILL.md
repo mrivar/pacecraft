@@ -11,7 +11,9 @@ step and tell the user what each step is for; ask before anything that writes to
 - `python3 --version` ≥ 3.12.
 - The Strava archive: unzipped in `strava-export/` in the project folder (`activities.csv` + the `activities/`
   folder), or wherever `STRAVA_EXPORT_DIR` points. Not there yet: explain how to request it (SETUP.md) and wait; it can
-  take Strava a few hours to send. The stream cache defaults to `.cache/` (or `SPORTS_CACHE_DIR`).
+  take Strava a few hours to send. No Strava account: the watch's own export (or any FIT / GPX / TCX files) in
+  `activity-files/` instead; `cd build && python3 import_files.py` shows how many runs it found (docs/integrations.md
+  → Without Strava). The stream cache defaults to `.cache/` (or `SPORTS_CACHE_DIR`).
 - MCP servers: try a cheap call on each (`strava.get_athlete_profile`; `coros.queryUserInfo` if the user has a COROS
   watch). Not connected: point to SETUP.md → Connect the MCP servers and wait.
 - Hevy: only if the user logs their gym sessions there; `HEVY_API_KEY` set.

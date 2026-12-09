@@ -372,9 +372,9 @@ PAGE_SOURCES = {
     "recovery.html": (
         [("Resting HR as a daily monitoring tool, read against your own normal", ["buchheit"]),
          ("HRV read against your own baseline and its trend, not the absolute number", ["plews"])],
-        [("HRV normal range and baseline", "COROS's own, as the watch reports them"),
+        [("HRV normal range and baseline", "$HRV_RANGE"),
          ("“5+ bpm over your average” on resting HR", "rule of thumb"),
-         ("HR residual", "own method: steady-segment HR minus your 2025–26 HR-vs-speed line")]),
+         ("HR residual", "own method: steady-segment HR minus your $REF_YEARS HR-vs-speed line")]),
     "history.html": (
         [],
         [(f"Run types (easy = {EASY_SHARE:.0%}+ of the time ≤ {LT1} bpm, strides left out)", "the plan's own definition; rules in docs/metrics.md"),
@@ -391,6 +391,13 @@ def sources_html(filename):
     if filename not in PAGE_SOURCES:
         return ""
     refs, own = PAGE_SOURCES[filename]
+    if filename == "recovery.html":  # texts that depend on the health data, known only after it is merged
+        computed = any(d.get("hrv_range") == "computed" for d in HEALTH["days"])
+        y = int(HEALTH["days"][0]["date"][:4]) - 1 if HEALTH["days"] else None
+        fill = {"$HRV_RANGE": "own method: mean of your last 28 nights ± 1 SD (docs/metrics.md → Recovery)" if computed
+                else f"{HEALTH_SRC}'s own, as the watch reports them",
+                "$REF_YEARS": f"{y}–{(y + 1) % 100:02d}" if y else "usual"}
+        own = [(what, fill.get(how, how).replace("$REF_YEARS", fill["$REF_YEARS"])) for what, how in own]
     def cite(k):
         text, url = SOURCES[k]
         return f'{text} <a href="{url}">link</a>' if url else text
