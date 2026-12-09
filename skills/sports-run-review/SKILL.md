@@ -50,7 +50,9 @@ For each plan week since the last review, compare the plan with `data/runs.json`
 **easy discipline** (easy and long runs under the easy rule, `runs.json → easy_share`: name them with pace, median HR
 and % ≤ LT1; praise the ones that stayed easy); **load balance** (`data/load.json`: the 28-day verdict, shares vs the
 phase targets, the 7-day mix; with `low_sample` mention it but don't adjust on it alone); **quality** (reps at the
-target pace, HR in range); **long run** drift (≥ 55'); **readiness** (HRV below range 2+ nights, resting HR +5,
+target pace, HR in range); **long run** drift (≥ 55'); **spikes** (`data/load.json → spikes`: a run more than 10%
+longer than the longest of the previous 30 days, done or planned; for planned ones in the next weeks, propose a gentler
+step where the plan allows it, docs/coaching.md → Principles); **readiness** (HRV below range 2+ nights, resting HR +5,
 short sleep, illness signs); other sports and gym vs the plan.
 
 Then adjust with `docs/coaching.md` → Adjustment rules and *What to cut first*: suggest the cut with its reason and

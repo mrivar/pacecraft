@@ -12,7 +12,7 @@ from config import REF_HR
 from .common import RUNS_PLUS, DAYS, DAY_NAMES, DIST_U, TEAM, team_txt, HEALTH, LB_PER_KG, LEG_ROUTINES, LEG_RX, OTHER, PHASES, PLAN, RACES_DOC, REVIEWS, RUNS, SERIES, STRENGTH, UPDATED, box, card, day, dist_txt, fdate, ms, page, score_badge, slot, table, v150_txt, v150_weekly, weekly_km, wt_txt
 from .load import load_events, mix_bars
 from .strength import routine_html
-from .weeks import RUN_SESSIONS, day_done, week_days
+from .weeks import SPIKE_DAYS, SPIKE_OVER, RUN_SESSIONS, day_done, planned_spikes, spike_pct, spike_txt, week_days
 from .reviews import review_score
 
 
@@ -198,6 +198,10 @@ def plan_page():
             planned = [x for x in days[d] if x["t"] != "rest"]
             cell = "".join(chip(x) for x in planned) or '<span class="small">–</span>'
             dd = s0 + timedelta(days=i)
+            for d_, x_, km_, ref_ in planned_spikes():  # a planned run longer than recent runs (Frandsen et al. 2025)
+                if d_ == dd and x_ in planned:
+                    cell += f'<span class="pill tag-body" title="{spike_txt(km_, ref_)}">+{spike_pct(km_, ref_)}% vs 30 d</span>'
+
             if dd <= end:
                 cell += day_done(dd, planned, end)
             cell += race_link(dd)
@@ -218,7 +222,8 @@ def plan_page():
         row_html[w["start"]] = (
             (f'<tr class="now" id="this-week" data-toc="This week · {s0.strftime("%-d %b")}" data-toc-first>' if now else "<tr>") + f'<td>{s0.strftime("%-d %b")}{pills}<div class="small">{done_km}{dist_txt(w["km"])}</div>{score}</td>'
             + "".join(f"<td>{c}</td>" for c in cells) + "</tr>"
-            + (f'<tr{now}><td></td><td colspan="7" class="small">{week_note(w)}</td></tr>' if w["note"] else ""))
+            + (f'<tr{now}><td></td><td colspan="7" class="small">{week_note(w)}</td></tr>' if w["note"] else "")
+            )
     # Last week, this week and everything after are open; earlier weeks fold away per block.
     head = "<tr><th>Week</th>" + "".join(f"<th>{d}</th>" for d in DAY_NAMES) + "</tr>"
 
@@ -264,6 +269,11 @@ def plan_page():
         where = (f'<p class="where"><b>{PHASES[cur["phase"]][0]} · week {ph.index(cur) + 1} of {len(ph)}</b> · block so far {d:.0f} / {dist_txt(p, "g")}'
                  + (f' · next: <b>{PHASES[nxt["phase"]][0]}</b> from {date.fromisoformat(nxt["start"]).strftime("%-d %b")} ({PHASES[nxt["phase"]][1][0].lower() + PHASES[nxt["phase"]][1][1:]})' if nxt else "")
                  + "</p>")
+    if (n_sp := len(planned_spikes())):  # docs/metrics.md → Spikes
+        where += (f'<p class="small"><span class="pill tag-body">+% vs 30 d</span> marks {n_sp} planned run{"s" if n_sp > 1 else ""} more than '
+                  f'{SPIKE_OVER:.0%} longer than the longest run of the previous {SPIKE_DAYS} days. Such runs went with ~1.6× the injury rate, '
+                  'more than double the distance with ~2.3× (Frandsen et al. 2025, 5,205 runners): step long runs up gradually, and take '
+                  'it easy around the spikes you keep, such as races.</p>')
 
     def template_week(d):
         return '<div class="wk">' + "".join(f'<div class="d"><div class="dn">{n}</div>{"".join(chip(x) for x in d[k])}</div>'

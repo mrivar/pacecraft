@@ -7,6 +7,7 @@ from datetime import date, datetime, timedelta
 from html import escape
 
 from config import MODULES, LT1, RECENT_FROM, LTHR, ZONES_COMPARE, ZONES_COMPARE_LABEL, ZONES_COMPARE_NOTE, ZONES_NOTE
+from .weeks import SPIKE_DAYS, SPIKE_OVER, planned_spikes, run_spikes, spike_pct
 from .common import DATA, TEAM, team_txt, RECENT, RECENT_D, RECENT_TXT, HEALTH, OTHER, PACE_U, PERIODS, PHASES, PLAN, RUNS, RUNS_AND, RUNS_PLUS, RUN_TYPES, UPDATED, ZONE_COLOURS, ZONE_NAMES, box, by_period, card, day, details, ms, pace, page, period_of, table, tiles, when_txt, win_panes, win_toggle, zone_rows
 
 
@@ -187,6 +188,18 @@ def window_split(ev, end: date, days: int):
     return s
 
 
+def spikes_doc(today):
+    """load.json → spikes, for the run review: runs of the last 28 days and planned runs of the next 8 weeks that are more
+    than SPIKE_OVER longer than the longest run of the previous SPIKE_DAYS days (docs/metrics.md → Spikes)."""
+    pct = spike_pct
+    sp = run_spikes()
+    recent = [{"date": day(r).isoformat(), "name": r.get("name"), "km": round(sp[r["id"]][0], 1), "ref_km": round(sp[r["id"]][1], 1),
+               "pct": pct(*sp[r["id"]])} for r in RUNS if r["id"] in sp and day(r) > today - timedelta(days=28)]
+    planned = [{"date": d.isoformat(), "session": x["t"], "txt": x["txt"], "km": km, "ref_km": round(ref, 1), "pct": pct(km, ref)}
+               for d, x, km, ref in planned_spikes() if d <= today + timedelta(weeks=8)]
+    return {"rule": f"> {SPIKE_OVER:.0%} longer than the longest run of the previous {SPIKE_DAYS} days", "recent": recent, "planned": planned}
+
+
 def load_balance():
     """Garmin-style 'training load focus' with personal thresholds and plan-phase targets."""
     ev = load_events()
@@ -303,7 +316,8 @@ def load_balance():
                         "status": status},
            "prev_28d_load": round(sum(prev28) * k), "last_7d": {"load": round(sum(s7) * k), "share_pct": {b[0]: round(100 * x / (sum(s7) or 1), 1) for b, x in zip(BUCKETS, s7)}},
            "verdict": verdict, "advice": msgs,
-           "weeks": [{"week": w.isoformat(), "load": round(sum(wk[w]) * k), "split": [round(x * k) for x in wk[w]]} for w in weeks[-8:]]}
+           "weeks": [{"week": w.isoformat(), "load": round(sum(wk[w]) * k), "split": [round(x * k) for x in wk[w]]} for w in weeks[-8:]],
+           "spikes": spikes_doc(today)}
     (DATA / "load.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1))
 
     html = f"""

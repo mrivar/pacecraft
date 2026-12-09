@@ -42,7 +42,11 @@ The coach's advice rests on research, as much as research allows, and says how m
   - **No single run much longer than the longest of the last 30 days:** more than 10% longer was linked to ~1.6×
     the injury rate, more than double the distance to ~2.3× (Frandsen et al. 2025, 5,205 runners with GPS watches;
     observational). The best runner-specific evidence on progression: when planning long runs, step the longest run
-    up gradually rather than the week.
+    up gradually rather than the week. The pages flag such runs, done and planned (`data/load.json → spikes`,
+    docs/metrics.md → Spikes). Building or adjusting a plan, keep long-run steps within ~10% of the longest run of the
+    previous 30 days where the calendar allows. Some spikes can't be avoided: a race longer than any training run, or
+    a long run right after a recovery week. Accept those knowingly, don't stack them (no other spike that week), and
+    keep the days around them easy.
   - **No week more than ~25% above the last full week:** *rule of thumb.* The 10% weekly rule didn't reduce
     injuries in a trial (Buist et al. 2008); novices who added > 30% in two weeks had more distance-related injuries
     (Nielsen et al. 2014, not significant overall); week-to-week change showed no link in Frandsen et al. 2025.

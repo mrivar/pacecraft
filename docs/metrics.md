@@ -72,6 +72,14 @@ file, not here.
 
 ## Load
 
+- **Spikes** (`run_spikes()` / `planned_spikes()` in build/pages/weeks.py): a run more than 10% longer than the longest
+  run of the previous 30 days (`SPIKE_OVER`, `SPIKE_DAYS`; days before the run's own day; no earlier run in the window
+  → not judged). Planned runs still to come are judged the same way against the runs done and the planned runs before
+  them, so the plan itself is checked. Source: Frandsen et al. 2025 (Br J Sports Med; 5,205 runners, GPS-watch data,
+  observational): > 10–30% longer ~1.6× the injury rate, > 30–100% ~1.5×, > 100% ~2.3×; week-to-week change showed no
+  link. Shown as a note on the overview's weeks and the run's details, a `+N% vs 30 d` pill on planned runs on
+  plan.html, and in `data/load.json → spikes` for the run review. Races count like any run (a marathon is a spike by
+  nature: the point is to see it and plan around it).
 - **Load and load balance:** Banister TRIMP over every 5 s point with HR (recording gaps excluded), HR reserve from
   `hr.rest` to `hr.max`. Each point goes to a bucket: **low aerobic** HR ≤ LT1; **high aerobic** LT1–LTHR;
   **anaerobic** if the 30 s speed ≥ 1.03 × threshold speed (`threshold_pace_s_per_km`; scored at max HR because HR

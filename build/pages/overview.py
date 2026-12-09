@@ -12,7 +12,7 @@ from .common import CHECKPOINTS, RECENT, RECENT_TXT, DATA, DAYS, DAY_NAMES, DIST
 from .load import BUCKETS, LB_PANES, mix_bars, mix_cls, mix_txt
 from .races import race_plan_box
 from .strength import focus_label
-from .weeks import RACE_RUNS, RUN_SESSIONS, day_done, plan_week, week_days
+from .weeks import RACE_RUNS, RUN_SESSIONS, day_done, plan_week, run_spikes, spike_txt, spike_week_txt, week_days
 from .reviews import easy_runs
 from .plan import TYPE_LABEL, WEEK_LABELS, _Labels, chip, race_link, team_open, week_note
 
@@ -53,7 +53,8 @@ def week_block(label, w, today, grid=True):
     now = s0 <= today < s0 + timedelta(days=7)
     return (f'<div class="wkblock{" now" if now and grid else ""}"><h4>{label} · {s0.strftime("%-d %b")}'
             f' <span class="small">{PHASES[w["phase"]][0]} · {km}{" · easier week" if w["deload"] else ""}{" · " + WEEK_LABELS[w["label"]] + " week" if w.get("label") else ""}{fb}</span></h4>'
-            + (week_grid(w, today) if grid else "") + (f'<p class="small">{week_note(w)}</p>' if w["note"] else "") + races_in + "</div>")
+            + (week_grid(w, today) if grid else "") + (f'<p class="small">{week_note(w)}</p>' if w["note"] else "")
+            + (f'<p class="small">{sp}</p>' if (sp := spike_week_txt(s0)) else "") + races_in + "</div>")
 
 
 # ── month calendar (overview): plan weeks as rows, compact day cells, details of a day or week on click
@@ -113,7 +114,8 @@ def day_items(dd, planned, today, ready=None):
     km_ = lambda r: (r.get("distance") or 0) / 1000
     # run time for the details: whole minutes of moving time, as the plan writes sessions (45'); races: elapsed h:mm:ss (closer to the official time)
     dur_ = lambda r, k="moving_time": "" if not r.get(k) else (lambda t: f"{t // 3600}:{t % 3600 // 60:02d}:{t % 60:02d}" if t >= 3600 else f"{t // 60}:{t % 60:02d}")(int(r[k])) + " · " if k == "elapsed_time" else f"{round(r[k] / 60)}' · "
-    run_line = lambda lab, r: f'{lab} · {r.get("name") or "Run"} · {dist_txt(km_(r), ".1f")} · {dur_(r)}{r.get("hr_med") or "–"} bpm'
+    spike = lambda r: f" · {spike_txt(*run_spikes()[r['id']])}" if r["id"] in run_spikes() else ""  # Frandsen et al. 2025
+    run_line = lambda lab, r: f'{lab} · {r.get("name") or "Run"} · {dist_txt(km_(r), ".1f")} · {dur_(r)}{r.get("hr_med") or "–"} bpm{spike(r)}'
     sv = lambda i: f"https://www.strava.com/activities/{i}" if i and str(i).isdigit() else None  # imported files: no Strava page
     gym_url = lambda x: sv((x.get("hr") or {}).get("strava_id"))
     leg_line = lambda lab, x: f'{focus_label(x) if x.get("parts") else lab} · {x["title"]} · {x["leg_sets"]} leg sets, {x["minutes"]}\''

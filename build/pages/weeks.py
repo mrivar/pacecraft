@@ -1,10 +1,11 @@
 """Plan weeks shared by the plan, reviews and overview: which week a date falls in, its days, what was done."""
 
 from datetime import date, timedelta
+from functools import cache
 from html import escape
 
 
-from .common import DAYS, TEAM, LEG_RX, OTHER, PLAN, RACES_DOC, RUNS, STRENGTH, day, dist_txt
+from .common import DAYS, TEAM, LEG_RX, OTHER, PLAN, RACES_DOC, RUNS, STRENGTH, UPDATED, day, dist_txt
 
 
 def week_days(w):
@@ -23,10 +24,85 @@ def week_days(w):
     return days
 
 
-# ══ index.html ═══════════════════════════════════════════════════════════════
-
 RUN_SESSIONS = ("easy", "long", "quality", "race")
 
+
+# ── single-run spikes (docs/metrics.md → Spikes; Frandsen et al. 2025, docs/coaching.md) ──────────────────────
+# A run more than SPIKE_OVER longer than the longest run of the previous SPIKE_DAYS days went with ~1.6× the injury rate
+# in 5,205 runners (> 100% longer: ~2.3×). Runs and planned runs alike: the plan is checked against what was run.
+SPIKE_DAYS = 30
+SPIKE_OVER = 0.10
+
+
+def _spikes(events):
+    """events [(date, km, item)], any order → [(item, km, ref_km)] for each one more than SPIKE_OVER longer than the
+    longest event of the SPIKE_DAYS days before its day (none without an earlier event in that window)."""
+    events = sorted(events, key=lambda e: e[0])
+    out = []
+    for d, km, item in events:
+        ref = max((k for d2, k, _ in events if d - timedelta(days=SPIKE_DAYS) <= d2 < d), default=0)
+        if ref and km > ref * (1 + SPIKE_OVER):
+            out.append((item, km, ref))
+    return out
+
+
+def _run_events():
+    return [(day(r), (r.get("distance") or 0) / 1000, ("run", r)) for r in RUNS if r.get("distance")]
+
+
+def _planned_events():
+    """Planned runs after the last day with data (those before it are done or missed: the runs count instead)."""
+    last = date.fromisoformat(UPDATED)
+    out = []
+    for w in PLAN["weeks"]:
+        s0 = date.fromisoformat(w["start"])
+        for i, d in enumerate(DAYS):
+            dd = s0 + timedelta(days=i)
+            for x in w["days"].get(d, []):
+                if x and x["t"] in RUN_SESSIONS and x.get("km") and dd > last:
+                    out.append((dd, x["km"], ("plan", dd, x)))
+    return out
+
+
+@cache
+def run_spikes():
+    """{run id: (km, longest of the previous 30 days)} for the runs that were spikes."""
+    return {it[1]["id"]: (km, ref) for it, km, ref in _spikes(_run_events())}
+
+
+@cache
+def planned_spikes():
+    """[(date, session, km, ref_km)] for the planned runs still to come that would be spikes, judged against the runs
+    done and the planned runs before them."""
+    return [(it[1], it[2], km, ref) for it, km, ref in _spikes(_run_events() + _planned_events()) if it[0] == "plan"]
+
+
+def spike_pct(km, ref):
+    """How much longer, in whole %; a spike just over the limit reads one more than it (10.4% → +11%, never +10%)."""
+    x, lim = (km / ref - 1) * 100, round(SPIKE_OVER * 100)
+    return max(round(x), lim + 1) if x > lim else round(x)
+
+
+def spike_txt(km, ref):
+    """"+15% on the longest run of the previous 30 days (13.0 km)"."""
+    return f"+{spike_pct(km, ref)}% on the longest run of the previous {SPIKE_DAYS} days ({dist_txt(ref, '.1f')})"
+
+
+def spike_week_txt(s0):
+    """One sentence on the spikes in the plan week starting s0 (runs done and runs still planned), or ""."""
+    end = s0 + timedelta(days=7)
+    done = [(day(r), r.get("name") or "Run", km, ref) for r in RUNS if s0 <= day(r) < end and r["id"] in run_spikes()
+            for km, ref in [run_spikes()[r["id"]]]]
+    todo = [(d, x["txt"].split(" · ")[0], km, ref) for d, x, km, ref in planned_spikes() if s0 <= d < end]
+    if not done and not todo:
+        return ""
+    items = "; ".join(f'{d.strftime("%a")} {escape(n)}: {spike_txt(km, ref)}' for d, n, km, ref in done + todo)
+    return (f'<b>Longer than recent runs</b> · {items}. A run more than {SPIKE_OVER:.0%} longer than the longest of the previous '
+            f'{SPIKE_DAYS} days went with ~1.6× the injury rate (Frandsen et al. 2025): step long runs up gradually, '
+            'and take it easy around a planned spike such as a race.')
+
+
+# ══ index.html ═══════════════════════════════════════════════════════════════
 
 def plan_week(monday: date):
     return next((w for w in PLAN["weeks"] if w["start"] == monday.isoformat()), None)
