@@ -339,9 +339,47 @@ const mx=Math.max(...DATA.lcmp.flatMap(p=>[p.x,p.y]));lineChart(c,{height:260,le
     return html, data, script
 
 
+
+def team_matches():
+    """Team sports (config.json → sports.load) with recorded matches and a play_hr: one Load tab each, a match-by-match HR chart
+    with the minutes played shaded and a table. (tabs [(sport, label, html)], data, script)."""
+    def rec(a):  # seconds the watch was recording (the 10 s HR trace has None in pauses)
+        return sum(10 for h in a["hr10"] if h)
+    tabs, team_data = [], {}
+    for sp, t in TEAM.items():
+        matches = [a for a in OTHER if a["sport"] == sp and a.get("hr10")][::-1]
+        if not matches or not t["play_hr"]:  # no on-court threshold: nothing to shade
+            continue
+        foot = []
+        for a in matches:
+            def state(tt, a=a):
+                return "on court" if any(p0 <= tt < p1 for p0, p1 in a["play"]) else "bench"
+            foot.append({"label": date.fromisoformat(a["start_local"][:10]).strftime("%a %-d %b"),
+                         "bands": [{"x0": p0 / 60, "x1": p1 / 60} for p0, p1 in a["play"]],
+                         "points": [{"x": i / 6, "y": h, "title": f"{i // 6}:{i % 6}0 · {state(i * 10)}"} for i, h in enumerate(a["hr10"]) if h]})
+        team_data[sp] = {"matches": foot, "playHr": t["play_hr"]}
+        rows = [[date.fromisoformat(a["start_local"][:10]).strftime("%a %-d %b %Y"), f'{rec(a) / 60:.0f}\'' + (f' <span class="small">of {a["duration"] / 60:.0f}\'</span>' if a["duration"] - rec(a) > 120 else ""), f'{a["played"] / 60:.0f}\'',
+                 f'{len(a["play"])}', f'{a["avg_hr"]:.0f}', str((a.get("coros") or {}).get("load") or "–")] for a in matches]
+        tabs.append((sp, t["label"], f'<h2>{escape(t["label"])}</h2>\n'
+                      + card(f"c-team-{sp}", "Match by match", f"Heart rate from the watch; shaded = on court. A stretch counts as played when the 30-second median HR is {t['play_hr']}+ bpm "
+                             f"(on court HR stays high, on the bench it falls within a couple of minutes); bench breaks under {t['play_min_s']} s count as play and play bursts under {t['play_min_s']} s (warm-up) don't. "
+                             "HR falls more slowly than it rises, so each shift reads about half a minute long. Gaps in the line = the recording was paused. Hover for the minute; pick a match above the chart.")
+                      + f'''\n<div class="card"><h3>Every match</h3><p class="desc">Recorded = time the watch was recording (when it was paused, "of" gives start to end); shifts = stretches on court. COROS load is the watch's own figure.</p>
+{table(["Date", "Recorded", "Played", "Shifts", "Avg HR", "COROS load"], rows, num_cols=range(1, 6))}</div>\n'''))
+    script = r"""
+// one match chart per team sport (DATA.team: {sport: {matches, playHr}}), each with its own match picker
+for(const [sp,T] of Object.entries(DATA.team||{})){const box=$('#c-team-'+sp);if(!box||!T.matches.length)continue;
+  const draw=i=>{const F=T.matches[i];fresh(box,h=>lineChart(h,{height:260,x:{type:'num',fmt:'int',title:'min'},y:{fmt:'bpm',title:'bpm'},
+    bands:F.bands,hlines:[{y:T.playHr,text:'on court ≥ '+T.playHr}],series:[{name:'HR',color:'var(--s6)',points:F.points,width:1.5,gap:0.5}],legend:false,crosshair:true}))};
+  toggle(box,T.matches.map((f,i)=>({label:f.label,value:i,on:i===0})),draw);box.previousElementSibling.classList.add('wrap');draw(0)}
+"""
+    return tabs, {"team": team_data}, script if tabs else ""
+
+
 def load_page():
     lb_html, lb_data, lb_script = load_balance()
     in_html, in_data, in_script = intensity()
+    team_tabs, team_data, team_script = team_matches()
     load = [d for d in HEALTH["days"] if d.get("load_short") is not None]
     absorb = 'How well you\'re absorbing it is on <a href="recovery.html">Recovery</a>.' if "recovery" in MODULES else ""
     coros_load = "" if not load else card("c-load", "COROS training load", "The watch's own view: short-term (7-day) vs long-term (42-day) load. COROS only returns the last 30 days, so this chart grows with each refresh.")
@@ -352,11 +390,18 @@ def load_page():
 {lb_html.replace('<!--coros-load-->', coros_load)}
 {in_html}
 """
+    if team_tabs:  # team sports' matches in their own tabs, next to the load they count in
+        bar = '<div class="toggle tabs" role="tablist"><button data-tab="load" class="on">Load</button>' + "".join(
+            f'<button data-tab="{sp}">{escape(lab)}</button>' for sp, lab, _ in team_tabs) + "</div>"
+        head, rest = body.split("</p>", 1)  # the title and intro stay above the tabs
+        body = (head + "</p>\n" + bar + '\n<section data-tab="load">' + rest + "</section>\n"
+                + "".join(f'<section data-tab="{sp}" hidden>\n{html}</section>\n' for sp, _, html in team_tabs))
     data = {"loadS": [{"x": ms(d["date"]), "y": d["load_short"]} for d in load], "loadL": [{"x": ms(d["date"]), "y": d["load_long"]} for d in load],
-            **lb_data, **in_data}
+            **lb_data, **in_data, **team_data}
     script = r"""
 if($('#c-load'))lineChart($('#c-load'),{height:220,x:{type:'time'},y:{fmt:'num',min:0},series:[{name:'Short-term load',color:'var(--s1)',points:DATA.loadS},{name:'Long-term load',color:'var(--s2)',points:DATA.loadL}],crosshair:true});
-""" + lb_script + in_script
-    return page("load.html", "Training load", "Load balance vs the plan phase's target, weekly and monthly load, and time per heart-rate zone.", body, data, script, UPDATED, periods=True)
+""" + lb_script + in_script + team_script
+    return page("load.html", "Training load", "Load balance vs the plan phase's target, weekly and monthly load, and time per heart-rate zone"
+                + (f", and {team_txt(sep=' and ')} match by match." if team_tabs else "."), body, data, script, UPDATED, periods=True)
 BUCKET_I = {k: i for i, (k, _, _) in enumerate(BUCKETS)}
 BUCKET_NAME = {k: n for k, n, _ in BUCKETS}
