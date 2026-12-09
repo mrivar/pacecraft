@@ -11,10 +11,14 @@ The engine holds no text about a particular athlete. Personal content reaches th
 
 ## Slots
 
-Pages call `slot(page, name, ctx)` wherever personal content may go; `grep -rn 'slot("' build/pages` lists them
-(e.g. `races.html` → `next-races`, `endurance`, `build-ups`, `trail`; `fitness.html` → `v150-sub`, `v150-reading`,
-`hr-at-pace`, `drift-sub`, `laps-note`; `recovery.html` → `hrv`, `after-sleep`; `plan.html` → `sources`). A slot shows
-the insights for it first, then what each plugin returns.
+`python3 build/build.py --slots` lists every page's slots. Every page has `top` (under the title and intro),
+`section:<id>` at the end of each section (`<id>` = the section's anchor in the page index, e.g. `section:v150`,
+`section:breaks`) and `end` (before Sources). Some pages add named slots inside a section, placed with
+`slot(page, name, ctx)` (e.g. `races.html` → `endurance`, `fitness.html` → `v150-reading`). A slot shows the insights
+for it first, then what each plugin returns; an empty slot leaves the page unchanged.
+
+Only named slots get a `ctx` (the page function's variables there); the automatic ones get `{}`, so a plugin filling
+them works from `api` and the data files.
 
 ## A plugin
 

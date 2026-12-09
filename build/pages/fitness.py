@@ -203,7 +203,7 @@ These move slowly, so read the trend over weeks, not single runs. Race times, PR
     *([("COROS VO₂max", str(fit.get("vo2max", "–")), f"threshold pace {fit.get('threshold_pace', '–')}/km")] if fit else []),
 ])}
 
-<h2>Pace at {REF_HR} bpm</h2>
+<h2 id="v150">Pace at {REF_HR} bpm</h2>
 <p class="sub">Pace you run at {REF_HR} bpm, estimated from steady segments of every easy or long run (flat, constant pace, after an 8-min warm-up), adjusted along your HR/speed slope of {RUNS_DOC['hr_speed_slope']:.0f} bpm per m/s.
 Faster pace at the same HR = better aerobic fitness.{slot("fitness.html", "v150-sub", ctx)}</p>
 {card("c-v150", f"Pace at {REF_HR} bpm over time", f"Since {RECENT_TXT}" + (" (earlier years have too few steady segments)" if RECENT_FROM else "") + ". Each dot is one easy or long run (intervals and tempo runs read too slow: their steady minutes are jogs after hard reps); the line is a 4-month rolling median, centred on each date" + (f" (last 60 days: <b>{pace(roll_now)}</b>)" if roll_now else "") + ". Shaded = breaks of 5+ weeks without running. Faster is up.")}

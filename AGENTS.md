@@ -15,6 +15,7 @@ wins. Then use the docs below as needed.
 | [docs/config.md](docs/config.md) | `config.json`: the athlete's settings, modules, environment variables |
 | [docs/data.md](docs/data.md) | every data file and snapshot, who writes it, its format |
 | [docs/sources.md](docs/sources.md) | Strava, COROS, Hevy and their quirks |
+| [docs/customising.md](docs/customising.md) | where each change the athlete asks for goes; logged local changes to the engine |
 | [docs/plugins.md](docs/plugins.md) | personal content: insights, slots, plugins |
 | [docs/coaching.md](docs/coaching.md) | the coaching method the review skills follow |
 | [docs/setup.md](docs/setup.md) | the setup interview: what a new athlete is asked and where each answer goes |
@@ -27,7 +28,7 @@ wins. Then use the docs below as needed.
   and personal plugins.
 - **Stdlib Python 3.12, no packages; pages without external dependencies** (no CDN, no JS libraries).
 - Generated files (`*.html`, `assets/`, `data/runs.json`, `activities.json`, `strength.json`, `load.json`,
-  `health.json`, `v150_*.json`) are never edited by hand.
+  `health.json`, `v150_*.json`) are never edited by hand: the next build rewrites them.
 - Ask before anything that writes to the athlete's accounts (watch calendar, Hevy routines): propose, discuss, then
   send once they say yes.
 
@@ -81,6 +82,14 @@ build/
    defects are visual (axis ticks, label collisions, empty charts).
 
 The detailed checklist is `skills/sports-refresh/SKILL.md`; the athlete file may add steps.
+
+## The athlete asks for a change
+
+"Show X", "drop Y", "add my pain score": put it at the first level of [docs/customising.md](docs/customising.md)
+that can do it: `config.json`, then `data/` (insights included), then a plugin. Only when none can, change the
+engine as a **logged local change** (a `local: …` commit on the `local` branch plus a `LOCAL_CHANGES.md` entry), so
+`skills/sports-upgrade` can carry it to the next version. Something other athletes would want: offer it as a pull
+request too.
 
 ## Changing the engine
 

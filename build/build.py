@@ -28,6 +28,7 @@ from pages.strength import strength_page  # noqa: E402
 
 
 def main():
+    """python3 build.py [--slots]: --slots also lists every page's slots (docs/plugins.md)."""
     template.write_assets(ROOT)
     # index.html last: it reads data/load.json, written by load_page()
     pages = (("load.html", load_page), ("recovery.html", recovery), ("fitness.html", fitness), ("strength.html", strength_page), ("races.html", races_page),
@@ -37,6 +38,11 @@ def main():
             continue  # that module is off (config.json → modules)
         (ROOT / name).write_text(fn())
         print("wrote", name)
+    if "--slots" in sys.argv:
+        from pages.common import SLOT_NAMES
+        for name, _ in pages:
+            if SLOT_NAMES.get(name):
+                print(f"{name}: " + ", ".join(SLOT_NAMES[name]))
 
 
 if __name__ == "__main__":

@@ -557,7 +557,7 @@ def strength_page():
 <h1>Strength</h1>
 <div class="toggle tabs" role="tablist"><button data-tab="plan" class="on">Plan</button><button data-tab="progress">Progress</button><button data-tab="other-sports">Other sports</button></div>
 <section data-tab="plan">
-<h2>Plan · since {date.fromisoformat(STRENGTH_PLANS[-1]["date"]).strftime("%-d %b %Y")}</h2>
+<h2 id="plan">Plan · since {date.fromisoformat(STRENGTH_PLANS[-1]["date"]).strftime("%-d %b %Y")}</h2>
 {strength_plan_html(STRENGTH_PLANS[-1])}
 </section>
 <section data-tab="progress" hidden>

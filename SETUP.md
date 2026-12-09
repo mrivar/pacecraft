@@ -69,8 +69,10 @@ Then ask for a first review ("how is my training going?"): with no plan yet, the
 
 ## 6. Keep it up to date
 
-"update pacecraft" runs the `sports-upgrade` skill: it saves your current pages, pulls the new version, rebuilds and
-compares (`build/check_same.py`), and tells you what changed.
+"update pacecraft" runs the `sports-upgrade` skill: it saves your current pages, pulls the new version, carries your
+own changes over, rebuilds and compares (`build/check_same.py`), and tells you what changed. Your settings, data and
+plugins are never touched; changes to the engine itself survive when they are logged
+([docs/customising.md](docs/customising.md)). Don't edit the generated pages: the next build rewrites them.
 
 ## Publishing your own fork
 

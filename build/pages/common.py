@@ -102,6 +102,7 @@ FOOTBALL = "football" in LOAD_SPORTS
 # to the page's DATA and chart code to its script. ctx = the page function's locals; api = this module (helpers).
 INSIGHTS = load_data("insights.json", {"entries": []})["entries"]
 EXTRA = defaultdict(lambda: {"data": {}, "script": []})  # per page: what plugins added to DATA and the script
+SLOT_NAMES = defaultdict(list)  # per page: every slot it offers, in page order (build.py --slots)
 
 
 def load_plugins():
@@ -126,6 +127,9 @@ def plugins():
 
 
 def slot(page_name, name, ctx=None):
+    """Personal content at a named place: the insights for it, then what each plugin's SLOTS returns (docs/plugins.md)."""
+    if name not in SLOT_NAMES[page_name]:
+        SLOT_NAMES[page_name].append(name)
     out = [box(e.get("kind", "note"), e["title"], e["html"]) for e in INSIGHTS if e["page"] == page_name and e["slot"] == name]
     for p in plugins():
         fn = getattr(p, "SLOTS", {}).get((page_name, name))
@@ -399,8 +403,44 @@ def sources_html(filename):
     return out
 
 
+_H2 = re.compile(r"<h2(\s[^>]*)?>(.*?)</h2>", re.S)
+_SECTION_EDGE = re.compile(r"<h2[\s>]|<section[\s>]|</section>")
+
+
+def section_key(attrs, h2_html):
+    """The slot key of a section: "section:" + the heading's id, or else the anchor the page index gives it (TOC_JS:
+    the text before any colon, slugged): "Heart rate at fixed paces" → "section:heart-rate-at-fixed-paces"."""
+    m = re.search(r'\bid="([^"]+)"', attrs or "")
+    if m:
+        return "section:" + m.group(1)
+    text = re.sub(r"<[^>]+>", "", h2_html).split(":")[0].replace("&amp;", "&").lower()
+    return "section:" + re.sub(r"[^a-z0-9]+", "-", text).strip("-")
+
+
+def auto_slots(page_name, body):
+    """Slots every page has without being placed by hand: "top" (under the title and its lede), one
+    "section:<heading>" at the end of each h2 section, and "end" (before Sources). The body is unchanged unless an
+    insight or a plugin fills one of them."""
+    h1 = body.find("</h1>")
+    top = h1 + 5 if h1 >= 0 else 0
+    lede = re.match(r"\s*<p class=\"lede\".*?</p>", body[top:], re.S)
+    if lede:
+        top += lede.end()
+    spots = [(top, "top")]
+    for m in _H2.finditer(body):
+        nxt = _SECTION_EDGE.search(body, m.end())
+        spots.append((nxt.start() if nxt else len(body), section_key(m.group(1), m.group(2))))
+    spots.append((len(body), "end"))
+    filled = [(pos, i, html_) for i, (pos, name) in enumerate(spots) if (html_ := slot(page_name, name))]
+    for pos, _, html_ in sorted(filled, reverse=True):  # from the end, so earlier positions stay valid; ties keep page order
+        body = body[:pos] + html_ + body[pos:]
+    return body
+
+
 def page(filename, title, description, body, data, script, *args, sources=True, **kwargs):
-    """template.page plus the Sources section (sources=False: the page places sources_html itself) and what plugins added."""
+    """template.page plus the automatic slots, the Sources section (sources=False: the page places sources_html
+    itself) and what plugins added."""
+    body = auto_slots(filename, body)
     extra = EXTRA[filename]
     if IMPERIAL:  # the engine's own pace labels; the athlete's texts ("4:35/km") are left as written
         body, script = body.replace("min/km", "min/mi"), script.replace("min/km", "min/mi").replace("title:'kg'", "title:'lb'")

@@ -83,7 +83,7 @@ Step by step, with every option: **[SETUP.md](SETUP.md)**. What the interview as
 | "update my running pages" | `sports-refresh` | pulls new runs and watch data, rebuilds the pages, checks them |
 | "how did the week go?" | `sports-run-review` | compares the week with the plan, adjusts the next weeks with you, pushes workouts to the watch |
 | "how's the gym going?" | `sports-strength-review` | reviews strength training against the plan (Hevy) |
-| "update pacecraft" | `sports-upgrade` | pulls a new version and checks your pages didn't change by accident |
+| "update pacecraft" | `sports-upgrade` | pulls a new version, carries your own changes over, and checks your pages didn't change by accident |
 
 With no plan yet, the first run review builds one with you.
 
@@ -123,8 +123,9 @@ Agents start at [AGENTS.md](AGENTS.md); the skills are in `skills/` (Claude Code
 
 - **Settings** in `config.json` ([docs/config.md](docs/config.md)): zones, units, timezone, seasons, which modules
   and sports, run-name rules, shoe limits.
-- **Your own analysis and extra trackers** go in plugins ([docs/plugins.md](docs/plugins.md)) and in `data/`, never
-  in the engine, so upgrades don't touch them.
+- **Your own notes, analysis and extra trackers** go in `data/` and plugins, at any section of any page, never in
+  the engine, so upgrades don't touch them. When only an engine change will do, it is logged so the next upgrade
+  carries it forward ([docs/customising.md](docs/customising.md)).
 - **Your project can live elsewhere:** set `SPORTS_ROOT` and keep the code and your data apart.
 
 ## Docs
@@ -140,6 +141,7 @@ Agents start at [AGENTS.md](AGENTS.md); the skills are in `skills/` (Claude Code
 | [docs/config.md](docs/config.md) | every setting |
 | [docs/data.md](docs/data.md) | the data files and snapshot formats |
 | [docs/sources.md](docs/sources.md) | data sources and MCP quirks |
+| [docs/customising.md](docs/customising.md) | where each change goes, and how your own engine changes survive upgrades |
 | [docs/plugins.md](docs/plugins.md) | extending the pages |
 
 ## Privacy
