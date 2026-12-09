@@ -59,8 +59,8 @@ For yourself: clone it, open your agent in the folder and tell it what you want 
    heart-rate zones are estimated from your runs and shown to you with the evidence.
 5. **What you came for,** usually a first plan: you see a draft of it before anything is written.
 
-A setup page (`welcome.html`) shows where you are at any time, and setup picks up where it stopped if you come back
-later. Doing it by hand: [SETUP.md](SETUP.md).
+The agent opens a setup page in your browser that shows where you are, and setup picks up where it stopped if you
+come back later. Afterwards that page is your guide to what you can ask: the "?" at the top of every page. Doing it by hand: [SETUP.md](SETUP.md).
 
 ## Works with
 

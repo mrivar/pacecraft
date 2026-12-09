@@ -20,7 +20,7 @@ never edited by hand.
 | `progressions/<name>.json` | optional skill ladders (steps, Hevy exercises, tests read from the logs) for a skill-progression plugin (examples/plugins/skill_progression.py). Schema: `schemas/progression.json` |
 | `shoes.json` | colours per Strava shoe id: `colour` [light, dark], `stripes`, `ring` [light, dark] for a pair whose colour is the card's own |
 | `breaks.json` | `from` (start of the breaks strip) + `notes` {a date inside a break: what happened} |
-| `setup.json` | a new athlete's setup: what they asked for (`asked`, where setup ends), `history` (source, the day the archive was requested), `connections` {app: {status ok/todo/later/no, note}}, interview keys `answered` (docs/setup.md), where the zones come from (`zones`: placeholder / provisional / data / athlete), `later`, `done`. Written by sports-setup after each step, shown on welcome.html (build/welcome.py) |
+| `setup.json` | a new athlete's setup: what they asked for (`asked`, where setup ends), `history` (source, the day the archive was requested), `connections` {app: {status ok/todo/later/no, note}}, interview keys `answered` (docs/setup.md), where the zones come from (`zones`: placeholder / provisional / data / athlete), `later`, `done`. Written by sports-setup after each step, shown on guide.html (build/guide.py) |
 | `fixes.json` | hand fixes for single activities: `watch_fold` (sets recorded per side), `rep_hrr_skip` {strava_id: why} |
 
 ## Snapshots (`data/snapshots/`)

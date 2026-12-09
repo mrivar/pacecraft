@@ -1,0 +1,323 @@
+"""guide.html: the athlete's guide to pacecraft. While setting up, the setup checklist; after, how to use it.
+
+    python3 guide.py            # writes guide.html in the project folder
+
+- **During setup** (data/setup.json exists and isn't done, or there's no config.json yet): "Welcome", the setup steps
+  (run history, apps, the essential questions, zones, pages, plan) with who does each and where it stands, then what
+  you can ask the agent.
+- **After setup:** "Guide": what you can ask (in plain words, with the skill behind each), where things live, the docs;
+  the setup steps fold into one line.
+
+Works before config.json exists (a standalone page; it doesn't import config.py). Once config.json is there,
+build.py writes it with the pages' header (render() → template.page), and every page's header links to it ("?",
+or "Setup n/6" during setup: setup_progress()).
+
+The project folder: SPORTS_ROOT, else the engine's folder, or its parent when the engine sits inside a project (as in
+config.py; before config.json exists, the parent's data/setup.json says so). Most of the setup state is checked on
+disk; data/setup.json (sports-setup, ../schemas/setup.json) adds what a script can't see: what the athlete asked
+for, whether the archive was requested, which apps the agent checked, which interview topics are answered.
+"""
+
+import html
+import json
+import os
+import sys
+from datetime import date
+from pathlib import Path
+
+ENGINE = Path(__file__).resolve().parent.parent
+
+
+def project_root() -> Path:
+    if os.environ.get("SPORTS_ROOT"):
+        return Path(os.environ["SPORTS_ROOT"]).resolve()
+    if not (ENGINE / "config.json").exists() and any((ENGINE.parent / f).exists() for f in ("config.json", "data/setup.json")):
+        return ENGINE.parent
+    return ENGINE
+
+
+ROOT = project_root()
+DATA = ROOT / "data"
+E = html.escape
+
+# What the athlete can ask, in their words. Every skill in skills/ must appear here: check_skills() warns at build time.
+ASK = [
+    ("“Update my pages”", "Pulls your new runs and watch data, rebuilds the pages.", "sports-refresh"),
+    ("“How did the week go?”", "The weekly review: planned against done, easy runs that weren't, load, how you feel. "
+     "Adjusts the next weeks with you and puts them on the watch (COROS).", "sports-run-review"),
+    ("“My calf hurts”, any day", "Logged at once, the plan adapts, and the coach asks about it at every review until "
+     "it's gone. Small niggles too.", "sports-run-review"),
+    ("“I want a plan for …”", "A plan from what your last weeks show, your goal and your days. You see the draft before "
+     "anything is written.", "sports-plan"),
+    ("“How's the gym going?”", "The strength review: what you did against the plan, balance, progression, how it fits "
+     "with the running.", "sports-strength-review"),
+    ("“I finished my race”", "Race debrief: result, pacing, what it says about the next targets.", "sports-run-review"),
+    ("“Show X” / “track my knee”", "A change to the pages or a new thing to follow: settings, your data or a plugin, "
+     "kept across upgrades.", ""),
+    ("“Update pacecraft”", "Installs the new version without losing your settings, notes or changes.", "sports-upgrade"),
+    ("“Set me up” / “the archive is here”", "Setup, or picking it up where it stopped.", "sports-setup"),
+]
+WHERE = [("config.json", "your settings: zones, units, modules, other sports (docs/config.md)"),
+         ("ATHLETE.md", "your context: goals, constraints, injuries, decisions. Every review reads it first"),
+         ("data/", "your plan, races, reviews and observations, and the raw pulls (docs/data.md)"),
+         ("plugins/", "your own additions to the pages (docs/plugins.md)"),
+         ("*.html", "the pages: rebuilt at every update, so change them by asking, never by editing them")]
+
+# The interview (docs/setup.md): the essentials first; the rest has a default the athlete can change any time.
+ESSENTIALS = [("running", "Your running now"), ("goal", "Your goal"), ("races", "Races and dates"),
+              ("days", "Days you can run, long-run day"), ("health", "Injuries and niggles"),
+              ("sports", "Gym and other sports"), ("apps", "Watch and apps")]
+LATER = [("units", "Units, timezone, season start", "metric, your timezone, September"),
+         ("coaching", "How you like to be coached", "explain the why, flexible"),
+         ("reviews", "Review day", "weekly, when you ask"),
+         ("watch", "Workouts on the watch", "ask before each push"),
+         ("scores", "Daily scores (pain, soreness)", "none until something recurs")]
+APPS = {"strava": ("Strava", "new runs as they happen (needs a Strava subscription for its MCP)"),
+        "coros": ("COROS", "recovery, FIT files, workouts on the watch"),
+        "intervals": ("intervals.icu", "recovery for Garmin, Polar, Suunto, Apple Watch, Oura, WHOOP…"),
+        "hevy": ("Hevy", "the gym: the Strength page")}
+
+
+def jload(p: Path, default):
+    try:
+        return json.loads(p.read_text())
+    except (OSError, ValueError):
+        return default
+
+
+def check_skills():
+    """Skills in skills/ that the 'What you can ask' table doesn't mention, and names in it that aren't skills."""
+    have = {p.parent.name for p in (ENGINE / "skills").glob("*/SKILL.md")}
+    named = {s for _, _, s in ASK if s}
+    return sorted(have - named), sorted(named - have)
+
+
+# ── setup state ──────────────────────────────────────────────────────────────
+
+def history_state(st):
+    """('done' | 'waiting' | 'todo', html)."""
+    env = {} if jload(ROOT / "config.json", {}).get("isolated") else os.environ  # as config.py → ISOLATED
+    export = Path(env.get("STRAVA_EXPORT_DIR") or ROOT / "strava-export")
+    files = Path(env.get("ACTIVITY_FILES_DIR") or ROOT / "activity-files")
+    n_files = sum(1 for p in files.rglob("*") if p.is_file() and p.name not in ("README.md", "activities.csv", "index.json")
+                  and ".imported" not in p.parts) if files.is_dir() else 0
+    recent = {r["id"] for s in sorted((DATA / "snapshots").glob("strava_runs_*.json")) for r in jload(s, {}).get("runs", [])}
+    also = f" Meanwhile {len(recent)} recent runs came from Strava, so the pages already work." if recent else ""
+    if (export / "activities.csv").exists():
+        return "done", "Your Strava archive is in place: your whole running history."
+    if n_files:
+        return "done", f"{n_files} activity files from your watch are in <code>activity-files/</code>."
+    asked = (st.get("history") or {}).get("requested")
+    if asked:
+        days = (date.today() - date.fromisoformat(asked)).days
+        return "waiting", (f"Strava archive requested {'today' if days == 0 else f'{days} days ago'}: Strava emails a link, "
+                           "usually within a few hours. Unzip it into <code>strava-export/</code> and tell the agent." + also)
+    return "todo", ("Request your Strava archive now, it takes a few hours: Strava → Settings → My Account → "
+                    "<i>Download or Delete Your Account</i> → <i>Request your archive</i>. No Strava? Your watch's own export "
+                    "(Garmin, COROS, Suunto…) or any FIT / GPX / TCX files go in <code>activity-files/</code>." + also)
+
+
+def connections_state(st):
+    con = st.get("connections") or {}
+    if not con:
+        return "todo", "<p>Which apps you use is part of the first questions. Strava is the one most people need.</p>"
+    rows = []
+    for key, c in con.items():
+        name, what = APPS.get(key, (key, ""))
+        mark = {"ok": ("done", "connected"), "todo": ("todo", "to connect"), "later": ("later", "later"),
+                "no": ("later", "not used")}[c["status"]]
+        rows.append(f'<li class="g-{mark[0]}"><b>{E(name)}</b> <span class="gtag g-{mark[0]}">{mark[1]}</span>'
+                    f'<br><span class="small">{E(c.get("note") or what)}</span></li>')
+    pending = [c for c in con.values() if c["status"] == "todo"]
+    return ("todo" if pending else "done"), f'<ul class="g-checks">{"".join(rows)}</ul>'
+
+
+def about_state(st):
+    got = set(st.get("answered") or [])
+    rows = "".join(f'<li class="g-{"done" if k in got else "todo"}">{E(t)}</li>' for k, t in ESSENTIALS)
+    later = "".join(f'<li class="g-{"done" if k in got else "later"}">{E(t)}'
+                    f'{"" if k in got else f" <span class=small>(for now: {E(d)})</span>"}</li>' for k, t, d in LATER)
+    files = (ROOT / "config.json").exists() and (ROOT / "ATHLETE.md").exists()
+    done = all(k in got for k, _ in ESSENTIALS) and files
+    return ("done" if done else "todo"), (f'<p>The essentials, a few at a time:</p><ul class="g-checks">{rows}</ul>'
+                                          f'<details><summary>Later, with a default until then</summary><ul class="g-checks">{later}</ul></details>')
+
+
+def zones_state(st):
+    cfg = jload(ROOT / "config.json", {})
+    if not cfg.get("hr"):
+        return "todo", "Estimated from your own runs (max HR, threshold, easy limit), shown to you with the evidence."
+    hr, src = cfg["hr"], st.get("zones") or "data"
+    nums = f"easy up to {hr['lt1']} bpm, threshold {hr['lthr']} bpm, max {hr['max']}."
+    text = {"placeholder": "Rough defaults for now: " + nums + " They're replaced once your runs are in.",
+            "provisional": "From your last weeks of runs: " + nums + " Checked again against your full history when it arrives.",
+            "data": "From your running history: " + nums, "athlete": "Your own numbers: " + nums}[src]
+    return ("done" if src in ("data", "athlete") else "partly"), text
+
+
+def pages_state():
+    if (ROOT / "index.html").exists():
+        return "done", 'Built. Start with the <a href="index.html">overview</a>; every page says what it shows.'
+    return "todo", "Your week, plan, load, fitness, races and history, built from your runs."
+
+
+def plan_state(st):
+    weeks = jload(DATA / "plan.json", {}).get("weeks") or []
+    goals = jload(DATA / "races.json", {}).get("goals") or []
+    if weeks:
+        end = max(w["start"] for w in weeks)
+        return "done", f'{len(weeks)} weeks, to {date.fromisoformat(end):%-d %b %Y}: <a href="plan.html">the plan</a>.'
+    g = f" towards {E(goals[0].get('race') or 'your goal')}" if goals else ""
+    return "todo", (f"Built with you{g}: from what your last 12 weeks show, the days you can run and your other sports. "
+                    "You see the draft before anything is written.")
+
+
+STEPS = [("history", "Your running history", "you"), ("apps", "Connect your apps", "you + agent"),
+         ("about", "About you", "agent asks"), ("zones", "Heart-rate zones", "agent"),
+         ("pages", "Your pages", "agent"), ("plan", "Your plan", "together")]
+
+
+def setup_state():
+    """(setup.json, {step: (status, html)}, in_setup)."""
+    st = jload(DATA / "setup.json", {})
+    states = {"history": history_state(st), "apps": connections_state(st), "about": about_state(st),
+              "zones": zones_state(st), "pages": pages_state(), "plan": plan_state(st)}
+    in_setup = not (ROOT / "config.json").exists() or (bool(st) and not st.get("done"))
+    return st, states, in_setup
+
+
+def setup_progress():
+    """'n/6' while setting up (for the header link), else None."""
+    st, states, in_setup = setup_state()
+    return f"{sum(1 for s, _ in states.values() if s == 'done')}/{len(STEPS)}" if in_setup else None
+
+
+# ── the page ─────────────────────────────────────────────────────────────────
+
+def steps_html(states):
+    nxt = next((k for k, _, _ in STEPS if states[k][0] in ("todo", "partly")), None)
+    lis = []
+    for i, (key, title, who) in enumerate(STEPS, 1):
+        s, body = states[key]
+        body = body if body.lstrip().startswith("<") else f"<p>{body}</p>"
+        tags = (" <span class=gtag>next</span>" if key == nxt else "") + (' <span class="gtag g-waiting">waiting</span>' if s == "waiting" else "")
+        lis.append(f'<li class="step g-{s}{" g-next" if key == nxt else ""}"><div class="num">{"✓" if s == "done" else i}</div>'
+                   f'<div><h3>{title} <span class="who">{who}</span>{tags}</h3>{body}</div></li>')
+    return f'<ol class="steps">{"".join(lis)}</ol>'
+
+
+def ask_html():
+    rows = "".join(f'<tr><td><b>{say}</b></td><td>{E(what)}</td><td>{f"<code>/{s}</code>" if s else ""}</td></tr>' for say, what, s in ASK)
+    return (f'<div class="tw"><table class="ask"><thead><tr><th>Say</th><th>What happens</th><th>Claude Code</th></tr></thead>'
+            f'<tbody>{rows}</tbody></table></div>'
+            '<p class="small">Plain words work with any agent; the last column is the same thing as a Claude Code command. '
+            'Each runs a skill (<code>skills/</code>): the written procedure the agent follows.</p>')
+
+
+def where_html():
+    docs = os.path.relpath(ENGINE / "docs", ROOT)
+    rows = "".join(f"<li><code>{E(f)}</code>: {E(w)}</li>" for f, w in WHERE)
+    links = " · ".join(f'<a href="{docs}/{f}.md">{n}</a>' for f, n in (("pages", "the pages"), ("coaching", "how the coaching works"),
+                                                                        ("metrics", "every number"), ("customising", "making it yours")))
+    return f'<ul class="plain">{rows}</ul><p class="small">More: {links}.</p>'
+
+
+def body(st, states, in_setup):
+    n_done = sum(1 for s, _ in states.values() if s == "done")
+    asked = st.get("asked")
+    later = st.get("later") or []
+    later_html = f'<h2>Left for later</h2><ul class="plain">{"".join(f"<li>{E(x)}</li>" for x in later)}</ul>' if later else ""
+    if in_setup:
+        return f"""<h1>Welcome</h1>
+<p class="lede">pacecraft is a running coach that lives in this folder: an AI agent reads your runs, builds a plan with you and
+reviews it every week, and these pages show the reasoning. Setup takes about 20 minutes of questions, plus a few hours'
+wait for your Strava archive, and you don't have to wait for that to start.</p>
+{f'<div class="g-goal"><span class="small">You came for</span><br><b>{E(asked)}</b><br><span class="small">Setup ends there.</span></div>' if asked else ""}
+<p class="sub">{n_done} of {len(STEPS)} steps done. Nothing here needs you to edit a file: tell the agent, and it writes and checks.</p>
+{steps_html(states)}
+{later_html}
+<h2>Once you're set up: what you can ask</h2>
+<p class="sub">A normal week: you run as usual, say “update my pages” when you want to look, and “how did the week go?” once a week.</p>
+{ask_html()}
+<p class="small">This page is rebuilt at every step of setup; afterwards it stays as your guide (the “?” at the top of every page).</p>"""
+    return f"""<h1>Guide</h1>
+<p class="lede">pacecraft coaches through an AI agent: you talk to it in plain words, it pulls your data, decides with you and
+rebuilds these pages. A normal week: you run as usual, say “update my pages” when you want to look, and “how did the
+week go?” once a week. Pain, any day.</p>
+<h2>What you can ask</h2>
+{ask_html()}
+<h2>Where things live</h2>
+{where_html()}
+{later_html}
+<details class="setup"><summary>Setup ✓ (all {len(STEPS)} steps)</summary>{steps_html(states)}</details>"""
+
+
+# The guide's own styles; on the pages they sit on top of template.CSS. STANDALONE_CSS is the small subset of the
+# pages' style used before config.json exists (template.py can't be imported then).
+GUIDE_CSS = """
+.g-goal{border:1px solid var(--rule);border-left:3px solid var(--s1);border-radius:10px;padding:10px 14px;margin:0 0 14px;background:var(--card)}
+ol.steps{list-style:none;padding:0;margin:14px 0;max-width:760px}
+.step{display:grid;grid-template-columns:34px 1fr;gap:12px;background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:12px 14px;margin:10px 0}
+.step h3{margin:0 0 2px;font-size:16px}.step p{margin:4px 0;color:var(--ink-2)}.step.g-done{opacity:.8}.step.g-next{border-color:var(--s1);box-shadow:0 0 0 1px var(--s1)}
+.step .num{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:650;font-size:14px;background:var(--soft);color:var(--ink-2)}
+.step.g-done .num{background:var(--good);color:#fff}.step.g-waiting .num{background:var(--caution);color:#fff}.step.g-next .num{background:var(--s1);color:#fff}
+.step .who{font-weight:400;font-size:12.5px;color:var(--ink-3);margin-left:4px}
+.gtag{display:inline-block;font-size:11.5px;font-weight:600;padding:0 7px;border-radius:999px;border:1px solid var(--s1);color:var(--s1);margin-left:4px;vertical-align:1px}
+.gtag.g-waiting,.gtag.g-todo{border-color:var(--caution);color:var(--caution)}.gtag.g-done{border-color:var(--good);color:var(--good)}.gtag.g-later{border-color:var(--rule);color:var(--ink-3)}
+ul.g-checks{list-style:none;padding:0;margin:4px 0}ul.g-checks li{padding:2px 0 2px 22px;position:relative;color:var(--ink-2)}
+ul.g-checks li:before{position:absolute;left:0;top:2px;width:16px;text-align:center}
+ul.g-checks li.g-done:before{content:"✓";color:var(--good);font-weight:700}ul.g-checks li.g-todo:before{content:"○";color:var(--ink-3)}
+ul.g-checks li.g-later:before{content:"–";color:var(--ink-3)}
+details summary{cursor:pointer;color:var(--ink-2);font-size:13.5px;margin-top:4px}details.setup{margin-top:34px}
+ul.plain{padding-left:18px;color:var(--ink-2);max-width:760px}ul.plain li{margin:4px 0}ul.plain b{color:var(--ink)}
+.tw{overflow-x:auto}table.ask{border-collapse:collapse;width:100%;max-width:900px;font-size:14px}
+table.ask th{text-align:left;font-size:12.5px;color:var(--ink-3);font-weight:600;padding:6px 10px 6px 0;border-bottom:1px solid var(--rule)}
+table.ask td{padding:8px 10px 8px 0;border-bottom:1px solid var(--rule);vertical-align:top;color:var(--ink-2)}
+table.ask td:first-child{color:var(--ink);min-width:150px}table.ask td:last-child{white-space:nowrap}
+@media (max-width:560px){table.ask thead{display:none}table.ask tr{display:block;padding:8px 0;border-bottom:1px solid var(--rule)}table.ask td{display:block;border:0;padding:1px 0}table.ask td:first-child{min-width:0}table.ask td:last-child{font-size:12.5px}}
+"""
+STANDALONE_CSS = """
+:root{color-scheme:light;--bg:#fcfcfb;--card:#fff;--ink:#0b0b0b;--ink-2:#52514e;--ink-3:#7b7a75;--rule:#e6e5e0;--soft:#f3f2ee;
+--s1:#2a78d6;--good:#0ca30c;--caution:#d97706}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#1a1a19;--card:#222220;--ink:#fff;--ink-2:#c3c2b7;--ink-3:#8e8d85;
+--rule:#353532;--soft:#2a2a27;--s1:#3987e5;--good:#2fbf4a;--caution:#e39a2b}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--s1)}main{max-width:900px;margin:0 auto;padding:22px 16px 60px}
+.brand{font-weight:650;margin:0;color:var(--ink-2)}h1{font-size:30px;margin:4px 0 6px;letter-spacing:-.02em}
+h2{font-size:19px;margin:34px 0 6px;padding-top:8px;border-top:1px solid var(--rule)}
+.lede{color:var(--ink-2);margin:0 0 16px;max-width:760px}.sub{color:var(--ink-2)}.small{font-size:13px;color:var(--ink-3)}
+code{font-size:13px;background:var(--soft);padding:1px 5px;border-radius:5px}
+"""
+
+
+def render():
+    """(filename, html) with the pages' header when config.json exists, standalone before."""
+    st, states, in_setup = setup_state()
+    inner = f"<style>{GUIDE_CSS}</style>\n" + body(st, states, in_setup)
+    title = "Welcome · pacecraft" if in_setup else "Guide · pacecraft"
+    if (ROOT / "config.json").exists():
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import template
+        return template.page("guide.html", title.split(" · ")[0], "What you can ask the agent, and where setup stands.", inner, {}, "",
+                             date.today().isoformat(), toc=False)
+    return f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{title}</title><style>{STANDALONE_CSS}</style></head>
+<body><main><p class="brand">pacecraft</p>
+{inner}
+</main></body></html>
+"""
+
+
+def main():
+    (ROOT / "guide.html").write_text(render())
+    missing, unknown = check_skills()
+    for s in missing:
+        print(f"warning: skill {s} isn't in guide.py → ASK: add what to say for it")
+    for s in unknown:
+        print(f"warning: guide.py → ASK names {s}, which isn't in skills/")
+    print("wrote guide.html")
+
+
+if __name__ == "__main__":
+    main()

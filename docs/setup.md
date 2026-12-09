@@ -3,11 +3,11 @@
 What the `sports-setup` skill asks a new athlete, why, and where each answer goes. The agent runs it as a short
 conversation: **at most three questions at a time, each with a default**, skipping what the data or an earlier
 answer already settles. Only the essentials are asked during setup; everything else starts from a default, is
-listed on the setup page (welcome.html) and can be changed any time by asking the agent.
+listed on the setup page (guide.html) and can be changed any time by asking the agent.
 
 ## The essentials (asked during setup)
 
-The keys are the ones `data/setup.json → answered` records and welcome.html shows.
+The keys are the ones `data/setup.json → answered` records and guide.html shows.
 
 | Key | Ask | Details below |
 |---|---|---|

@@ -162,10 +162,11 @@ def coaching_sources():
 
 def plan_page():
     weeks = PLAN["weeks"]
-    if not weeks:  # no plan yet (data/plan.json): the review skill writes one
+    if not weeks:  # no plan yet (data/plan.json): the sports-plan skill writes one
         return page("plan.html", "Training plan", "The training plan, week by week.",
-                    '<h1>Training plan</h1><p class="lede">No plan yet. A weekly or block review (the run-review skill) writes one into '
-                    '<code>data/plan.json</code>: weeks with their sessions, phases and targets. Until then, every analysis page works from the runs.</p>',
+                    '<h1>Training plan</h1><p class="lede">No plan yet. Ask the agent for one (“I want a plan for my half in March”): '
+                    'it drafts it with you from your last weeks of running, your goal and the days you can run, and writes it here once you agree. '
+                    'Until then, every analysis page works from the runs. <a href="guide.html">What you can ask</a>.</p>',
                     {}, "", UPDATED)
     wk_actual = weekly_km()
     end = date.fromisoformat(UPDATED)

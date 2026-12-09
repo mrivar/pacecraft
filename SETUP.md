@@ -2,7 +2,7 @@
 
 **The short way:** clone the repo, open your agent in the folder and tell it what you want. The `sports-setup` skill
 walks you through everything below, starting with the slow part (the Strava archive), and keeps a setup page
-(`welcome.html`) showing where you are. This file is the reference, and the way to do it by hand.
+(`guide.html`) showing where you are. This file is the reference, and the way to do it by hand.
 
 ## 1. What you need
 
@@ -84,7 +84,8 @@ folder that isn't set up starts the `sports-setup` skill, and ends with what you
 6. end with what you came for, usually a first plan (the `sports-plan` skill): you see a draft and agree it first.
 
 When the archive arrives, tell the agent: it builds your full history and checks the zones and the plan again.
-`welcome.html` shows the steps and where you are; stop any time and setup picks up where it stopped.
+The agent opens `guide.html` in your browser: the steps and where you are. Stop any time and setup picks up where it
+stopped. Once you're set up, the same page (the "?" at the top of every page) lists what you can ask the agent.
 
 ## 6. Keep it up to date
 

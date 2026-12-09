@@ -1,5 +1,5 @@
 {
-  "$comment": "data/setup.json: where a new athlete's setup stands, written by the sports-setup skill after each step and shown by build/welcome.py on welcome.html. Only what a script can't see for itself: what the athlete asked for, whether the archive was requested, which apps the agent checked, which interview topics are answered. The rest (archive present, config, pages, plan) welcome.py checks on disk.",
+  "$comment": "data/setup.json: where a new athlete's setup stands, written by the sports-setup skill after each step and shown by build/guide.py on guide.html. Only what a script can't see for itself: what the athlete asked for, whether the archive was requested, which apps the agent checked, which interview topics are answered. The rest (archive present, config, pages, plan) guide.py checks on disk.",
   "type": "object",
   "required": ["started"],
   "properties": {

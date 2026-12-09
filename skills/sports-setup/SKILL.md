@@ -1,6 +1,6 @@
 ---
 name: sports-setup
-description: Welcome and set up a new athlete - explain what pacecraft does and the steps ahead, start the run-history download first, ask the essentials a few at a time, connect their apps, pull their recent runs so the pages work the same day, estimate heart-rate zones, and end with what they came for (usually a first plan, via sports-plan). Keeps a setup page (welcome.html) current and can be resumed. Use when the user asks to set up, install or start pacecraft, when there is no config.json in the project folder (whatever they asked for), or when data/setup.json is not done.
+description: Welcome and set up a new athlete - explain what pacecraft does and the steps ahead, start the run-history download first, ask the essentials a few at a time, connect their apps, pull their recent runs so the pages work the same day, estimate heart-rate zones, and end with what they came for (usually a first plan, via sports-plan). Keeps a setup page (guide.html) current and can be resumed. Use when the user asks to set up, install or start pacecraft, when there is no config.json in the project folder (whatever they asked for), or when data/setup.json is not done.
 argument-hint: "[what they want, e.g. 'a plan for the Valencia half']"
 ---
 
@@ -10,7 +10,7 @@ and wait; welcome them and start. Read `AGENTS.md`, `docs/setup.md` (the questio
 `docs/config.md` first.
 
 **Resuming?** If `data/setup.json` exists and isn't `done`, read it, check what changed on disk
-(`python3 build/welcome.py` rewrites the page), say in one line where things stand and go on from the first step
+(`python3 build/guide.py` rewrites the page), open the page for them (below), say in one line where things stand and go on from the first step
 not done. The usual reason to come back: the Strava archive arrived (step 6).
 
 ## How to talk
@@ -21,8 +21,13 @@ not done. The usual reason to come back: the Strava archive arrived (step 6).
   agent supports it). Skip anything the data or an earlier answer already settles.
 - **Say who does what:** things only they can do (request the archive, sign in to an app, paste a key) are asked
   for clearly, with the exact clicks; everything else you do, and you say when it's done.
-- **Keep `data/setup.json` current** (`schemas/setup.json`) after every step and run `python3 build/welcome.py`:
-  welcome.html is the map they can open at any time.
+- **Keep `data/setup.json` current** (`schemas/setup.json`) after every step and run `python3 build/guide.py`.
+  guide.html is the setup map: the steps, who does each, where each stands, and what they can ask once set up.
+  After setup it stays as their guide, behind the "?" (during setup "Setup n/6") at the top of every page.
+- **Open it for them; don't just name it.** At the welcome, when setup resumes, when the history arrives and at the
+  end, open guide.html in their browser (`xdg-open` on Linux, `open` on macOS, `start ""` on Windows) and say so in
+  one line ("I've opened the setup page in your browser: it shows where we are"). Opening a local page is harmless,
+  so don't ask first. If it can't be opened (a remote machine, no browser), give the full path instead.
 
 ## 0. Welcome (first message)
 
@@ -36,7 +41,7 @@ Before any tool output, in about ten lines:
 4. The first two questions, and nothing else: **(a)** Do they use Strava (and since when), or only a watch's app
    (which brand)? **(b)** What do they want from their running: the race or goal, and its date if there is one.
 
-Then write `data/setup.json` (`started`, `asked`) and the welcome page, and give them its path.
+Then write `data/setup.json` (`started`, `asked`), build the page (`python3 build/guide.py`) and open it.
 
 ## 1. Start the history download (minute one)
 
@@ -67,7 +72,7 @@ first pages need now; the rest goes to `later`. Check each with a cheap call bef
 
 `docs/setup.md` → The essentials: their running now, goal, races, days, health, other sports and gym, watch and
 apps. Some are already answered (steps 0–2); ask the rest, three at a time. Everything in docs/setup.md → Later
-gets its default now and is listed on the welcome page; mention once that they can change any of it whenever they
+gets its default now and is listed on the setup page; mention once that they can change any of it whenever they
 like. Pain or injuries they mention: logged as observations now (`docs/coaching.md` → Pain: ask, log, follow up).
 
 Summarise what you understood in a few lines and let them correct it. Then write:
@@ -109,7 +114,8 @@ Usually a plan: run the `sports-plan` skill now, with what setup already learnt 
 what they asked. Then:
 - mark `done: true` in `data/setup.json` once the essentials, the zones (provisional is fine) and their request are
   done; anything still waiting stays in `later`;
-- tell them how a normal week goes, in three lines: "update my pages", "how did the week go?" for the weekly review,
-  and pain reported any day, not only at reviews.
+- rebuild and open guide.html: it's now their guide. Tell them how a normal week goes, in three lines ("update my
+  pages", "how did the week go?" for the weekly review, pain reported any day), and that the "?" at the top of every
+  page lists everything they can ask.
 
 Don't commit anything unless the user asks.

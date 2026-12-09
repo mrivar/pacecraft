@@ -319,7 +319,7 @@ def overview():
     l28 = lb["last_28d"]
     tg = lb["targets"]
     if not HAS_HR:  # a new athlete before the history arrives: no load to show yet (common.py → HAS_HR)
-        tl.append(("Load mix", "", "—", 'needs heart rate: arrives with your history (<a href="welcome.html">setup</a>)'))
+        tl.append(("Load mix", "", "—", 'needs heart rate: arrives with your history (<a href="guide.html">setup</a>)'))
     else:
         tl.append(("Load mix", mix_cls(l28["status"], l28["low_sample"]), f'<span class="mix">{mix_txt(l28["share_pct"], l28["status"])}</span>',
                    f'low / high aerobic / anaerobic, 28 days · target {" / ".join(f"{tg[k][0]}–{tg[k][1]}" for k, _, _ in BUCKETS)}'

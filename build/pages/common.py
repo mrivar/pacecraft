@@ -527,7 +527,7 @@ def waiting_page(filename, title, what):
             + box("note", "Waiting for your heart-rate data",
                   "<p>This page needs the heart rate of your runs. It fills in at the next refresh after your history arrives: "
                   "the Strava archive in <code>strava-export/</code>, or your watch's files in <code>activity-files/</code> "
-                  "(see <a href=\"welcome.html\">the setup page</a>).</p>"))
+                  "(see <a href=\"guide.html\">the setup page</a>).</p>"))
     return template.page(filename, title, what, body, {}, "", UPDATED)
 
 

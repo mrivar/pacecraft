@@ -72,6 +72,6 @@ plan.html (phone width, light and dark: `skills/sports-refresh/scripts/shot.sh p
   (`skills/sports-run-review/SKILL.md` → Pushing to the watch); send them only after a yes.
 - Tell them how it goes from here, in two sentences: a short review every week ("how did the week go?") that adjusts
   the next weeks, and pain reported any day, not only at reviews.
-- During setup: mark the plan done in `data/setup.json` and rebuild the welcome page.
+- During setup: mark the plan done in `data/setup.json` and rebuild the guide page (`python3 build/guide.py`).
 
 Don't commit anything unless the user asks.

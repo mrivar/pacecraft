@@ -68,7 +68,7 @@ build/
   intervals.py       intervals.icu wellness → data/snapshots/wellness_<date>.json (modules.recovery = "intervals")
   strava_export.py   activity files of the Strava archive (activities.zip or the unzipped activities/ folder)
   fit_set_sport.py   change a FIT file's sport        scan_personal.py  personal-data check before publishing
-  welcome.py         welcome.html: a new athlete's setup checklist (data/setup.json + what's on disk; runs without config.json)
+  guide.py           guide.html: the setup checklist while setting up, then the athlete's guide (what to ask; every skill must be in its ASK list)
   plan_start.py      the last 12 weeks in one table: where a new plan starts (sports-plan)
   v150_compare.py, climb_fit.py   test benches for model choices (docs/metrics.md)
 ```
