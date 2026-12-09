@@ -13,6 +13,9 @@ setup ends ("make me a plan" → setup, then the plan). Never stop at "you need 
 scripts; then open guide.html for the rest. **Opening any page:** `python3 build/open_page.py <page>.html`, which uses the
 web browser; `xdg-open` / `open` / `start` use whatever app owns .html files, often an editor.
 
+**"Back up my data"** (their files only live in a plain clone, ignored by git): `python3 build/make_project.py
+<folder>` moves them into a git repo of their own with pacecraft as a submodule (`skills/sports-setup` → step 1b).
+
 **Read the athlete file first** (`ATHLETE.md` in the project folder, or the name in `config.json → athlete_file`). It holds their context: goals, constraints, injuries,
 decisions and the reasons for them, their accounts and habits. Where it differs from these generic instructions, it
 wins. Then use the docs below as needed.
@@ -75,6 +78,7 @@ build/
   fit_set_sport.py   change a FIT file's sport        scan_personal.py  personal-data check before publishing
   guide.py           guide.html: the setup checklist while setting up, then the athlete's guide (what to ask; every skill must be in its ASK list)
   open_page.py       open a page in the web browser (not the app that owns .html files)
+  make_project.py    a plain clone → the athlete's own git repo with pacecraft as a submodule (their data versioned)
   zones.py           HR zones from what the athlete knows (watch zones, LTHR, a 30-min test, max HR, age) when the runs can't give them
   plan_start.py      the last 12 weeks in one table: where a new plan starts (sports-plan)
   v150_compare.py, climb_fit.py   test benches for model choices (docs/metrics.md)

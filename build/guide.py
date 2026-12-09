@@ -57,6 +57,8 @@ ASK = [
     ("“I finished my race”", "Race debrief: result, pacing, what it says about the next targets.", "sports-run-review"),
     ("“Show X” / “track my knee”", "A change to the pages or a new thing to follow: settings, your data or a plugin, "
      "kept across upgrades.", ""),
+    ("“Back up my data”", "Moves your plan and history into a git repo of their own, with pacecraft inside it, so "
+     "they're versioned and updates still never clash.", ""),
     ("“Update pacecraft”", "Installs the new version without losing your settings, notes or changes.", "sports-upgrade"),
     ("“Set me up” / “the archive is here”", "Setup, or picking it up where it stopped.", "sports-setup"),
 ]
@@ -170,6 +172,22 @@ def zones_state(st):
     return ("done" if src in ("data", "athlete") else "partly"), text
 
 
+def backup_state(st):
+    """Is the athlete's data in a git repo of its own (the engine a submodule, or any repo that isn't the engine's)?"""
+    import subprocess
+    top = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip()
+    own_repo = bool(top) and Path(top).resolve() != ENGINE  # the project is versioned somewhere, and not as the engine's clone
+    if own_repo:
+        return "done", ("Your settings, plan and history are in a git repo of their own, with pacecraft in "
+                        "<code>engine/</code>: back it up by pushing it to a private remote.")
+    if st.get("backup") == "no":
+        return "skipped", ("Not backed up: your plan and history live only on this computer. Say "
+                           "“back up my data” any time to move them into a git repo of their own.")
+    return "todo", ("Your plan, reviews and history aren't backed up in this copy of pacecraft (git ignores them on "
+                    "purpose, so updates never clash). The agent can move them into a folder of their own with "
+                    "git, keeping pacecraft inside it, so they're versioned and updates still never clash.")
+
+
 def pages_state():
     if (ROOT / "index.html").exists():
         return "done", 'Built. Start with the <a href="index.html">overview</a>; every page says what it shows.'
@@ -187,7 +205,8 @@ def plan_state(st):
                     "You see the draft before anything is written.")
 
 
-STEPS = [("history", "Your running history", "you", "required"), ("apps", "Connect your apps", "you + agent", ""),
+STEPS = [("history", "Your running history", "you", "required"), ("backup", "Back up your data", "agent", "recommended"),
+         ("apps", "Connect your apps", "you + agent", ""),
          ("about", "About you", "agent asks", ""), ("zones", "Heart-rate zones", "agent", "required"),
          ("pages", "Your pages", "agent", ""), ("plan", "Your plan", "together", "recommended")]
 
@@ -196,7 +215,7 @@ def setup_state():
     """(setup.json, {step: (status, html)}, in_setup)."""
     st = jload(DATA / "setup.json", {})
     states = {"history": history_state(st), "apps": connections_state(st), "about": about_state(st),
-              "zones": zones_state(st), "pages": pages_state(), "plan": plan_state(st)}
+              "zones": zones_state(st), "pages": pages_state(), "plan": plan_state(st), "backup": backup_state(st)}
     in_setup = not (ROOT / "config.json").exists() or (bool(st) and not st.get("done"))
     return st, states, in_setup
 
@@ -204,7 +223,7 @@ def setup_state():
 def setup_progress():
     """'n/6' while setting up (for the header link), else None."""
     st, states, in_setup = setup_state()
-    return f"{sum(1 for s, _ in states.values() if s == 'done')}/{len(STEPS)}" if in_setup else None
+    return f"{sum(1 for s, _ in states.values() if s in ('done', 'skipped'))}/{len(STEPS)}" if in_setup else None
 
 
 # ── the page ─────────────────────────────────────────────────────────────────
@@ -238,7 +257,7 @@ def where_html():
 
 
 def body(st, states, in_setup):
-    n_done = sum(1 for s, _ in states.values() if s == "done")
+    n_done = sum(1 for s, _ in states.values() if s in ("done", "skipped"))
     asked = st.get("asked")
     later = st.get("later") or []
     later_html = f'<h2>Left for later</h2><ul class="plain">{"".join(f"<li>{E(x)}</li>" for x in later)}</ul>' if later else ""
@@ -276,6 +295,7 @@ ol.steps{list-style:none;padding:0;margin:14px 0;max-width:760px}
 .step{display:grid;grid-template-columns:34px 1fr;gap:12px;background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:12px 14px;margin:10px 0}
 .step h3{margin:0 0 2px;font-size:16px}.step p{margin:4px 0;color:var(--ink-2)}.step.g-done{opacity:.8}.step.g-next{border-color:var(--s1);box-shadow:0 0 0 1px var(--s1)}
 .step .num{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:650;font-size:14px;background:var(--soft);color:var(--ink-2)}
+.step.g-skipped .num{background:var(--soft);color:var(--ink-3)}.step.g-skipped{opacity:.8}
 .step.g-done .num{background:var(--good);color:#fff}.step.g-waiting .num{background:var(--caution);color:#fff}.step.g-next .num{background:var(--s1);color:#fff}
 .step .who{font-weight:400;font-size:12.5px;color:var(--ink-3);margin-left:4px}
 .gtag{display:inline-block;font-size:11.5px;font-weight:600;padding:0 7px;border-radius:999px;border:1px solid var(--s1);color:var(--s1);margin-left:4px;vertical-align:1px}

@@ -35,6 +35,11 @@ live here and are ignored by git. To keep them elsewhere, set `SPORTS_ROOT=/path
 inside your own project as a subfolder (e.g. a git submodule at `my-running/engine/`): with no `config.json` of its own,
 the engine uses the folder above it, so `python3 engine/build/refresh.py` builds `my-running/`.
 
+**Recommended: that second layout.** In a plain clone your plan and history are ignored by git, so they aren't backed
+up. In `my-running/` with pacecraft as `engine/`, they're a git repo of their own (push it to a private remote) and
+updates are a submodule update that never clashes. Setup offers to switch; any time later, "back up my data" or
+`python3 build/make_project.py ../my-running` does it (it shows what it will do first; `--go` to do it).
+
 ## 3. Your Strava archive and the environment
 
 Unzip the Strava archive into **`strava-export/`** in the project folder, so that `strava-export/activities.csv` and

@@ -59,6 +59,25 @@ The archive is the slow part, so it starts first:
 - Already have the archive: unzip into `strava-export/` (`activities.csv` + `activities/`), or point
   `STRAVA_EXPORT_DIR` at it.
 
+## 1b. Where their data lives (recommended)
+
+Only when the project folder is a plain clone of pacecraft (the engine's own folder; not when the engine is already
+a submodule of their project). Ask early, while little is written, in one question:
+
+> Your plan and training history will be ignored by git in this folder: that keeps pacecraft's updates from ever
+> clashing with them, but it also means they aren't backed up. Recommended: I move them into a folder of their own
+> (say `../my-running`), a git repo with pacecraft inside it as `engine/`. Updates still never clash, and your
+> history is versioned. Do that? (default: yes, `../my-running`)
+
+- **Yes:** `python3 build/make_project.py <folder>`, show them what it will do, then `--go`. From then on run
+  everything from the new folder (`cd <folder>`; commands as `engine/build/…`); setup goes on there in this same
+  conversation. Next time they open the agent in the new folder. It refuses if the clone has engine changes that
+  exist nowhere else: say which, and leave it for later. It doesn't commit: offer the first commit at the end of
+  setup, and a **private** remote (e.g. `gh repo create <name> --private --source <folder>`) only with their yes.
+  Their old clone now holds only the engine: tell them they can delete it once the new folder works (never delete
+  it yourself). `backup: "git"` in `data/setup.json`.
+- **No:** `backup: "no"`; the setup page shows the step as skipped, and "back up my data" does it any time later.
+
 ## 2. Connect the apps
 
 Ask which they use (watch brand, Strava subscription, Hevy for the gym, intervals.icu), then connect only what the
@@ -132,6 +151,7 @@ tagged as races and confirm them in `races.json`; if the plan was built on provi
 
 Usually a plan: run the `sports-plan` skill now, with what setup already learnt (don't ask again). Otherwise do
 what they asked. Then:
+- if they chose the backup (step 1b): offer the first commit now (`git add -A && git commit`), and a private remote;
 - mark `done: true` in `data/setup.json` once the essentials, the zones (provisional is fine) and their request are
   done; anything still waiting stays in `later`;
 - rebuild and open guide.html: it's now their guide. Tell them how a normal week goes, in three lines ("update my
