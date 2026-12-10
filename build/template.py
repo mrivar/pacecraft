@@ -62,8 +62,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-ap
 a{color:var(--s1)}
 header.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--rule)}
 header.top .in{max-width:1080px;margin:0 auto;padding:10px 16px;display:flex;gap:14px;align-items:center;flex-wrap:nowrap}
-header.top .brand{font-weight:650;letter-spacing:-.01em;display:inline-flex;align-items:center;gap:7px}
-header.top .brand .mark{width:22px;height:22px;flex:none}
+header.top .brand{font-weight:650;letter-spacing:-.01em;display:inline-flex;align-items:center;gap:8px}
+header.top .brand .mark{width:30px;height:30px;flex:none;margin:-4px 0}
 header.top .brand,header.top .ptoggle{flex:none;white-space:nowrap}
 header.top nav{display:flex;flex:none;gap:4px;align-items:center}
 header.top nav .grp{display:contents} header.top nav .gl{display:none}
@@ -598,36 +598,77 @@ OBSIDIAN_JS = r"""
 
 
 BRAND = "#eb6834"
-# The mark: a running shoe drawn as a rocket (docs/img/icon.svg is the full one, with its dashed trail), here in its small
-# cut for 16-32 px: no trail, so it stays legible in a browser tab.
-MARK_GLYPH = (  # {c}: the disc's colour (the porthole)
-    '<g transform="translate(24 24) scale(0.882) translate(-24.65 -29.55)">'
-    '<g transform="rotate(-15 24 26)">'
-    '<path fill="white" d="M8.2 21.5L3 18v8.5l5.2 2zM7.2 33.2L2.2 36v5.2l5-1.9z"/>'
-    '<path fill="white" d="M8 33V21.5c0-1.4 1.1-2.5 2.5-2.5H16l4.5 4 4-3.2 3.8 3.2c3.2 2.6 8 3.6 11.2 5.6 2.4 1.5 4.4 3.1 5.7 4.9z"/>'
-    '<path fill="white" d="M7 35h38c-1 2.3-3 4-5.8 4H9.5C8.1 39 7 37.9 7 36.5z"/>'
-    '<path fill="white" d="M8 32h36v4H8z"/>'
-    '<circle cx="29.5" cy="28.4" r="2.5" fill="{c}"/>'
+# The mark (docs/img/icon.svg): a running shoe drawn as a rocket, climbing at 35° with a dashed trail, inside a dashed lane
+# ring, in the brand colour on no background. The porthole is cut out (a mask), so the page shows through in light and dark.
+# docs/img/icon-app.svg is the same on an orange disc, for an app icon.
+MARK_SVG = (
+    '<circle cx="24" cy="24" r="22" fill="none" stroke="#eb6834" stroke-width="2.2" pathLength="96" stroke-dasharray="2.4 1.6"/>'
+    '<defs>'
+    '<mask id="pc-porthole">'
+    '<g transform="translate(24 24) scale(0.531) translate(-19.59 -33.48)">'
+    '<g transform="rotate(-35 24 26)">'
+    '<rect x="-40" y="-40" width="140" height="140" fill="white"/>'
+    '<circle cx="29.5" cy="28.4" r="2.5" fill="black"/>'
+    '</g>'
+    '</g>'
+    '</mask>'
+    '</defs>'
+    '<g mask="url(#pc-porthole)">'
+    '<g transform="translate(24 24) scale(0.531) translate(-19.59 -33.48)">'
+    '<g transform="rotate(-35 24 26)">'
+    '<path d="M-13 22.3H-1M-13 38.6H-1" stroke="#eb6834" stroke-width="3" stroke-dasharray="4.5 3"/>'
+    '<path fill="#eb6834" d="M8.2 21.5L3 18v8.5l5.2 2zM7.2 33.2L2.2 36v5.2l5-1.9z"/>'
+    '<path fill="#eb6834" d="M8 33V21.5c0-1.4 1.1-2.5 2.5-2.5H16l4.5 4 4-3.2 3.8 3.2c3.2 2.6 8 3.6 11.2 5.6 2.4 1.5 4.4 3.1 5.7 4.9z"/>'
+    '<path fill="#eb6834" d="M7 35h38c-1 2.3-3 4-5.8 4H9.5C8.1 39 7 37.9 7 36.5z"/>'
+    '</g>'
     '</g>'
     '</g>'
 )
-# the dashed lane ring of the brand badge: 24 dashes exactly (pathLength), so the ring closes without a half dash
-MARK_RING = ('<circle cx="24" cy="24" r="21" fill="none" stroke="white" stroke-opacity=".9" stroke-width="1.6" '
-             'pathLength="96" stroke-dasharray="2.4 1.6"/>')
 
 
-def mark_svg(c: str, ring: bool = False, attrs: str = "") -> str:
-    """The mark on a disc of colour c (48×48 viewBox): with the dashed ring as the brand badge (page header), without
-    it as the tab icon, where the glyph gets the room."""
-    scale = 0.76 if ring else 0.86
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"{attrs}><circle cx="24" cy="24" r="24" fill="{c}"/>'
-            + (MARK_RING if ring else "")
-            + f'<g transform="translate(24 24) scale({scale}) translate(-24 -24)">' + MARK_GLYPH.format(c=c) + "</g></svg>")
+def mark_svg(attrs: str = "") -> str:
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"{attrs}>' + MARK_SVG + "</svg>"
+
+
+# The tab icon, drawn on the 16 × 16 pixel grid so it stays sharp at the size tabs show it (a scaled-down drawing blurs):
+# the shoe alone, level (a tilt turns into stairs at 16 px), in the page's colour, with its porthole and sole band.
+TAB_PIXELS = """
+................
+...###..........
+...###.##.......
+...###.###......
+...#########....
+...###########..
+..#############.
+..#########.###.
+..##############
+..##############
+................
+..##############
+...############.
+................
+"""
 
 
 def icon(page: str) -> str:
-    """The tab icon: the mark on a disc of the page's colour, so open tabs stay told apart."""
-    svg = mark_svg(ICON_COLOURS.get(page, "#57534e")).replace('"', "'")
+    """The tab icon: the pixel shoe in the page's colour, so open tabs stay told apart. A near-black one turns light
+    when the system is in dark mode, where the browser's tab bar is dark too."""
+    c = ICON_COLOURS.get(page, "#57534e")
+    rects = []
+    for y, row in enumerate(TAB_PIXELS.strip("\n").split("\n"), start=1):
+        x = 0
+        while x < len(row):
+            if row[x] != "#":
+                x += 1
+                continue
+            end = x
+            while end < len(row) and row[end] == "#":
+                end += 1
+            rects.append(f"<rect x='{x}' y='{y}' width='{end - x}' height='1'/>")
+            x = end
+    dark = "<style>@media (prefers-color-scheme:dark){g{fill:#e8e6e3}}</style>" if c.lower() in ("#0b0b0b", "#000000") else ""
+    svg = (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'>{dark}<g fill='{c}' shape-rendering='crispEdges'>"
+           f"{''.join(rects)}</g></svg>")
     return "data:image/svg+xml," + svg.replace("#", "%23").replace("<", "%3C").replace(">", "%3E")
 
 
@@ -709,7 +750,7 @@ def page(filename: str, title: str, description: str, body: str, data: dict, scr
 </head>
 <body>
 <header class="top"><div class="in">
-  <span class="brand">{mark_svg(BRAND, True, ' class="mark" aria-hidden="true"')}pacecraft</span>
+  <span class="brand">{mark_svg(' class="mark" aria-hidden="true"')}pacecraft</span>
   <button type="button" class="navbtn" aria-expanded="false" aria-label="Pages">› {html.escape(current)}<span class="chev">▾</span></button>
   <nav>{nav}</nav>
   <span class="sp"></span>

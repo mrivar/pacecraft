@@ -1,4 +1,4 @@
-<h1><img src="docs/img/icon.svg" width="44" height="44" alt="" align="top"> pacecraft</h1>
+<h1><img src="docs/img/icon.svg" width="64" height="64" alt="" align="absmiddle"> pacecraft</h1>
 
 **Your own running coach: analysis pages and AI-agent skills built from your Strava, watch and gym data.**
 
