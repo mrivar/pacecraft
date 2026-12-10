@@ -33,6 +33,7 @@ wins. Then use the docs below as needed.
 | [docs/plugins.md](docs/plugins.md) | personal content: insights, slots, plugins |
 | [docs/coaching.md](docs/coaching.md) | the coaching method the review skills follow: evidence first, principles with their research, injury-prevention strength, adjustment rules |
 | [docs/setup.md](docs/setup.md) | the setup interview: what a new athlete is asked (the essentials first, the rest with defaults) and where each answer goes |
+| [docs/server.md](docs/server.md) | server mode: the pages on a server, opened from anywhere, with a Refresh button (scripts, or the agent) |
 
 ## Principles
 
@@ -62,7 +63,7 @@ plugins/             the athlete's personal plugins (docs/plugins.md)
 examples/            plugins and a script to copy and adapt: daily scores, skill progressions, Habitify (docs/plugins.md → Examples)
 schemas/             JSON Schemas of every file an agent or the athlete writes
 docs/                the docs above
-skills/              procedures (any agent): setup, plan, refresh, run review, strength review, upgrade
+skills/              procedures (any agent): setup, plan, refresh, run review, strength review, upgrade, server
 build/
   refresh.py         after the MCP pulls: validate → script connectors → extra scripts → extract → metrics → build
   connectors.py      the connectors: list, this project's refresh plan, an agent connector's steps, check, pull one,
@@ -92,6 +93,7 @@ build/
   fit_set_sport.py   change a FIT file's sport        scan_personal.py  personal-data check before publishing
   guide.py           guide.html: the setup checklist while setting up, then the athlete's guide (what to ask; every skill must be in its ASK list)
   open_page.py       open a page in the web browser (not the app that owns .html files)
+  serve.py           server mode: serves the pages with a Refresh button (refresh.py, or the agent), docs/server.md
   make_project.py    a plain clone → the athlete's own git repo with pacecraft as a submodule (their data versioned)
   zones.py           HR zones from what the athlete knows (watch zones, LTHR, a 30-min test, max HR, age) when the runs can't give them
   plan_start.py      the last 12 weeks in one table: where a new plan starts (sports-plan)

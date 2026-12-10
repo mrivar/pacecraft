@@ -65,6 +65,8 @@ ASK = [
      "step, and switches to the one you pick.", "sports-setup"),
     ("“Back up my data”", "Moves your plan and history into a git repo of their own, with pacecraft inside it, so "
      "they're versioned and updates still never clash.", ""),
+    ("“Put my pages on a server”", "Your pages on a server or a computer that stays on, opened from your phone anywhere, "
+     "with a Refresh button. Step by step, kept private to you.", "sports-server"),
     ("“Update pacecraft”", "Installs the new version without losing your settings, notes or changes.", "sports-upgrade"),
     ("“Set me up” / “the archive is here”", "Setup, or picking it up where it stopped.", "sports-setup"),
 ]

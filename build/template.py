@@ -95,6 +95,19 @@ header.top .help{flex:none;min-width:26px;height:26px;padding:0 6px;border:1.5px
   color:var(--ink-2);text-decoration:none;font-weight:650;font-size:13.5px;line-height:1}
 header.top .help:hover,header.top .help.on{color:var(--ink);border-color:var(--ink)}
 header.top .help.setup{border-color:var(--s1);color:var(--s1);font-size:12.5px;padding:0 9px;white-space:nowrap}
+/* server mode (build/serve.py, SERVER_JS): the Refresh button and its panel, only when a page comes from the server */
+header.top .srv{all:unset;cursor:pointer;width:30px;height:30px;display:grid;place-items:center;border-radius:7px;color:var(--ink-2);flex:none;position:relative}
+header.top .srv:hover,header.top .srv[aria-expanded=true]{background:var(--soft);color:var(--ink)} header.top .srv svg{width:17px;height:17px}
+header.top .srv.busy svg{animation:srvspin 1.1s linear infinite} header.top .srv.fail:after{content:"";position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--bad)}
+@keyframes srvspin{to{transform:rotate(360deg)}} @media (prefers-reduced-motion:reduce){header.top .srv.busy svg{animation:none;color:var(--s1)}}
+.srvp{position:absolute;top:100%;right:16px;width:min(390px,calc(100vw - 32px));background:var(--card);border:1px solid var(--rule);border-radius:10px;
+  box-shadow:0 8px 24px rgba(0,0,0,.14);padding:12px 14px;font-size:13.5px;z-index:6}
+.srvp[hidden]{display:none} .srvp .h{font-weight:650;margin-bottom:2px} .srvp .sub{color:var(--ink-3);font-size:12.5px}
+.srvp .mode{border-top:1px solid var(--rule);margin-top:10px;padding-top:10px}
+.srvp button{font:inherit;font-weight:600;cursor:pointer;border:1px solid var(--rule);background:var(--soft);color:var(--ink);border-radius:7px;padding:5px 12px}
+.srvp button:hover:not(:disabled){border-color:var(--ink-3)} .srvp button:disabled{opacity:.5;cursor:default}
+.srvp .row{display:flex;gap:10px;align-items:center;justify-content:space-between} .srvp .ok{color:var(--good)} .srvp .bad{color:var(--bad)}
+.srvp pre{margin:10px 0 0;max-height:220px;overflow:auto;background:var(--bg);border:1px solid var(--rule);border-radius:7px;padding:8px;font-size:11.5px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
 main{max-width:1080px;margin:0 auto;padding:22px 16px 60px}
 h1{font-size:28px;line-height:1.2;margin:6px 0 6px;letter-spacing:-.02em}
 h2{font-size:21px;margin:42px 0 6px;letter-spacing:-.01em;padding-top:8px;border-top:1px solid var(--rule)}
@@ -599,6 +612,51 @@ OBSIDIAN_JS = r"""
 """
 
 
+# Server mode (build/serve.py, docs/server.md): served over http(s) by serve.py, the header gets a Refresh button whose
+# panel starts a refresh (scripts, or the agent when configured), follows its log and reloads the page when it's done.
+# Opened as a file or inside Obsidian there is no api/status to answer, and nothing is added.
+SERVER_JS = r"""
+(function(){if(!/^https?:$/.test(location.protocol))return;const h=document.querySelector('header.top');if(!h)return;
+  const api=p=>new URL('api/'+p,location.href).href,esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const ago=t=>{if(!t)return'never';const m=Math.round((Date.now()-new Date(t))/6e4);return m<1?'just now':m<60?m+' min ago':m<2880?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago'};
+  const NAMES={scripts:['Refresh','Pulls the apps with a key (no agent), then rebuilds the pages'],agent:['Refresh with the agent','Runs the agent for every source, then rebuilds: takes minutes and costs what the agent costs']};
+  let st=null,b=null,p=null,timer=null,seen=null;const bad=l=>l.exit!==0||(l.git&&!l.git.ok);
+  const icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>';
+  function draw(log){const r=st.running,last=st.last||{};
+    const lastAll=Object.entries(last).sort((a,c)=>(c[1].finished||'').localeCompare(a[1].finished||''))[0];
+    b.classList.toggle('busy',!!r);b.classList.toggle('fail',!r&&!!lastAll&&bad(lastAll[1]));
+    b.title=r?'Refreshing…':'Refresh the data (pages built '+ago(st.built)+')';
+    let x='<div class="h">Data refresh</div><div class="sub">Pages built '+ago(st.built)+'</div>';
+    for(const [m,info] of Object.entries(st.modes)){const l=last[m],[name,what]=NAMES[m]||[m,''];
+      const res=l?(l.exit===0?'<span class="ok">✓</span> '+ago(l.finished):'<span class="bad">✗ failed</span> '+ago(l.finished))
+        +(l.git?(l.git.ok?' · git ✓':' · <span class="bad">not pushed</span>'):''):'not run yet';
+      x+='<div class="mode"><div class="row"><button data-m="'+m+'"'+(r?' disabled':'')+'>'+(r&&r.mode===m?'Refreshing…':name)+'</button><span class="sub">Last: '+res+'</span></div>'
+        +'<div class="sub" style="margin-top:6px">'+what+'.'+(info.pulls.length?' Pulls: '+esc(info.pulls.join(', '))+'.':'')
+        +(info.leaves.length?' Keeps the last pull of: '+esc(info.leaves.join(', '))+' (they need the agent).':'')+'</div></div>'}
+    const lm=r?r.mode:lastAll&&bad(lastAll[1])?lastAll[0]:null;
+    if(lm&&log!=null)x+='<pre>'+esc(log)+'</pre>';
+    p.innerHTML=x;const pre=p.querySelector('pre');if(pre)pre.scrollTop=pre.scrollHeight;
+    p.querySelectorAll('button[data-m]').forEach(e=>e.onclick=()=>start(e.dataset.m))}
+  async function poll(){try{const r=await fetch(api('status'),{cache:'no-store'});if(!r.ok)return;st=await r.json()}catch(e){return}
+    const run=st.running;let log=null;const lastAll=Object.entries(st.last||{}).sort((a,c)=>(c[1].finished||'').localeCompare(a[1].finished||''))[0];
+    const lm=run?run.mode:lastAll&&bad(lastAll[1])?lastAll[0]:null;
+    if(lm&&!p.hidden){try{const r=await fetch(api('log?mode='+lm),{cache:'no-store'});if(r.ok)log=await r.text()}catch(e){}}
+    if(seen&&!run){const l=st.last[seen.mode];seen=null;if(l&&!bad(l)){location.reload();return}p.hidden=false;b.setAttribute('aria-expanded','true');return poll()}
+    if(run)seen=run;draw(log);clearTimeout(timer);if(run)timer=setTimeout(poll,2500)}
+  async function start(m){try{const r=await fetch(api('refresh?mode='+m),{method:'POST',headers:{'X-Pacecraft':'1'}});
+      if(!r.ok&&r.status!==409){const j=await r.json().catch(()=>({}));alertBox(j.error||('error '+r.status));return}}catch(e){alertBox('the server didn\'t answer');return}poll()}
+  function alertBox(t){p.insertAdjacentHTML('beforeend','<div class="sub bad" style="margin-top:8px">'+esc(t)+'</div>')}
+  fetch(api('status'),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(!j||!j.modes)return;st=j;
+    const i=h.firstElementChild,th=i.querySelector('.theme');b=document.createElement('button');b.type='button';b.className='srv';b.innerHTML=icon;
+    b.setAttribute('aria-label','Refresh the data');b.setAttribute('aria-expanded','false');i.insertBefore(b,th);
+    p=document.createElement('div');p.className='srvp';p.hidden=true;i.appendChild(p);
+    if(i.scrollWidth>i.clientWidth+1)h.classList.add('compact');
+    b.onclick=e=>{e.stopPropagation();p.hidden=!p.hidden;b.setAttribute('aria-expanded',String(!p.hidden));if(!p.hidden)poll()};
+    document.addEventListener('click',e=>{if(!p.hidden&&!p.contains(e.target)&&e.target!==b){p.hidden=true;b.setAttribute('aria-expanded','false')}});
+    if(j.running){seen=j.running;poll()}else draw(null)}).catch(()=>{})})();
+"""
+
+
 BRAND = "#eb6834"
 # The mark (docs/img/icon.svg): a running shoe drawn as a rocket, climbing at 35° with a dashed trail, inside a dashed lane
 # ring, in the brand colour on no background. The porthole is cut out (a mask), so the page shows through in light and dark.
@@ -706,7 +764,7 @@ def lib_js():
 
 def assets():
     return {"assets/style.css": CSS.strip() + "\n", "assets/lib.js": lib_js(),
-            "assets/page.js": "\n".join(x.strip() for x in (OBSIDIAN_JS, THEME_JS, NAV_JS, PERIOD_JS, TOC_JS, TAB_JS)) + "\n"}
+            "assets/page.js": "\n".join(x.strip() for x in (OBSIDIAN_JS, THEME_JS, NAV_JS, PERIOD_JS, TOC_JS, TAB_JS, SERVER_JS)) + "\n"}
 
 
 def write_assets(root):
