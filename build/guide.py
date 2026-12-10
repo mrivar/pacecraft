@@ -11,12 +11,14 @@
 
 Works before config.json exists (a standalone page; it doesn't import config.py). Once config.json is there,
 build.py writes it with the pages' header (render() → template.page), and every page's header links to it ("?",
-or "Setup n/6" during setup: setup_progress()).
+or "Setup n/7" during setup: setup_progress()).
 
 The project folder: SPORTS_ROOT, else the engine's folder, or its parent when the engine sits inside a project (as in
 config.py; before config.json exists, the parent's data/setup.json says so). Most of the setup state is checked on
 disk; data/setup.json (sports-setup, ../schemas/setup.json) adds what a script can't see: what the athlete asked
-for, whether the archive was requested, which apps the agent checked, which interview topics are answered.
+for, whether the archive was requested, which apps the agent checked, which interview topics are answered. A project
+set up before the setup skill existed has no setup.json: its apps come from config.json → sources (or the older
+`modules`) and its interview from the athlete file (config.json → athlete_file), so those steps don't stay open.
 """
 
 import html
@@ -111,6 +113,32 @@ def check_skills():
 
 # ── setup state ──────────────────────────────────────────────────────────────
 
+def athlete_path() -> Path:
+    """The athlete file: config.json → athlete_file, as config.py reads it."""
+    return ROOT / (jload(ROOT / "config.json", {}).get("athlete_file") or "ATHLETE.md")
+
+
+def configured_sources() -> dict:
+    """{capability: [connector, …]} as config.py reads it (the older `modules` included); {} before config.json."""
+    if not (ROOT / "config.json").exists():
+        return {}
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import config
+        return config.SOURCES
+    except (Exception, SystemExit):  # noqa: BLE001: config.py can't load here: the sources as written
+        return {k: v if isinstance(v, list) else [v] for k, v in (jload(ROOT / "config.json", {}).get("sources") or {}).items()}
+
+
+APP_OF = {"strava_mcp": "strava", "coros_mcp": "coros", "intervals": "intervals", "hevy": "hevy"}  # connector → APPS key
+NOT_APPS = {"strava_archive", "files", "folder"}  # the history and file folders: step 1, not an app to connect
+
+
+def configured_apps() -> dict:
+    """The apps config.json already uses, as setup.json → connections would record them (for a project with no setup.json)."""
+    return {APP_OF.get(c, c): {"status": "ok"} for v in configured_sources().values() for c in v if c not in NOT_APPS}
+
+
 def history_state(st):
     """('done' | 'waiting' | 'todo', html)."""
     env = {} if jload(ROOT / "config.json", {}).get("isolated") else os.environ  # as config.py → ISOLATED
@@ -164,10 +192,13 @@ def connections_state(st):
     lead = route_html(dev) or ('<p>Which watch and phone you use, and whether you pay for Strava, decide how new runs reach '
                                'pacecraft: tell the agent, and it shows you the way in for yours, step by step.</p>')
     con = st.get("connections") or {}
+    inferred = not con and not dev.get("route") and configured_apps()  # set up before setup.json: what config.json uses
+    if inferred:
+        con = inferred
     rows = []
     # with a route chosen, only the apps that matter to it: Strava, Hevy, what the athlete connected, what the route uses
     used = {c for v in (routes.ROUTES.get(dev.get("route"), {}).get("sources") or {}).values() for c in [v]}
-    shown = [k for k in APPS if not dev.get("route") or k in con or k in ("strava", "hevy") or k in used or (k == "coros" and dev.get("watch") == "coros")]
+    shown = [k for k in APPS if k in con] if inferred else [k for k in APPS if not dev.get("route") or k in con or k in ("strava", "hevy") or k in used or (k == "coros" and dev.get("watch") == "coros")]
     for key in shown + [k for k in con if k not in APPS]:
         name, what, level = APPS.get(key, (key, "", "optional"))
         c = con.get(key)
@@ -176,18 +207,19 @@ def connections_state(st):
         status = f' <span class="gtag g-{mark[0]}">{mark[1]}</span>' if mark[1] else ""
         rows.append(f'<li class="g-{mark[0]}"><b>{E(name)}</b> {lvl(level)}{status}'
                     f'<br><span class="small">{E((c or {}).get("note") or what)}</span></li>')
-    pending = not con or any(c["status"] == "todo" for c in con.values()) or not dev.get("route")
+    pending = not con or any(c["status"] == "todo" for c in con.values()) or not (dev.get("route") or inferred)
     unchecked = bool(dev.get("route")) and not dev.get("checked") and routes.ROUTES.get(dev["route"], {}).get("check")
     state = "todo" if pending else "partly" if unchecked else "done"
     return state, lead + f'<ul class="g-checks">{"".join(rows)}</ul>'
 
 
 def about_state(st):
-    got = set(st.get("answered") or [])
+    files = (ROOT / "config.json").exists() and athlete_path().exists()
+    # no setup.json: set up by hand, and the answers live in the athlete file
+    got = set(st.get("answered") or ([k for k, _ in ESSENTIALS] if not st and files else []))
     rows = "".join(f'<li class="g-{"done" if k in got else "todo"}">{E(t)}</li>' for k, t in ESSENTIALS)
     later = "".join(f'<li class="g-{"done" if k in got else "later"}">{E(t)}'
                     f'{"" if k in got else f" <span class=small>(for now: {E(d)})</span>"}</li>' for k, t, d in LATER)
-    files = (ROOT / "config.json").exists() and (ROOT / "ATHLETE.md").exists()
     done = all(k in got for k, _ in ESSENTIALS) and files
     return ("done" if done else "todo"), (f'<p>The essentials {lvl("required")}, a few at a time:</p><ul class="g-checks">{rows}</ul>'
                                           f'<details><summary>Later {lvl("optional")}: a default until you change it</summary><ul class="g-checks">{later}</ul></details>')
@@ -258,7 +290,7 @@ def setup_state():
 
 
 def setup_progress():
-    """'n/6' while setting up (for the header link), else None."""
+    """'n/7' while setting up (for the header link), else None."""
     st, states, in_setup = setup_state()
     return f"{sum(1 for s, _ in states.values() if s in ('done', 'skipped'))}/{len(STEPS)}" if in_setup else None
 
@@ -287,7 +319,7 @@ def ask_html():
 
 def where_html():
     docs = os.path.relpath(ENGINE / "docs", ROOT)
-    rows = "".join(f"<li><code>{E(f)}</code>: {E(w)}</li>" for f, w in WHERE)
+    rows = "".join(f"<li><code>{E(f)}</code>: {E(w)}</li>" for f, w in [(athlete_path().name if f == "ATHLETE.md" else f, w) for f, w in WHERE])
     links = " · ".join(f'<a href="{docs}/{f}.md">{n}</a>' for f, n in (("pages", "the pages"), ("coaching", "how the coaching works"),
                                                                         ("metrics", "every number"), ("customising", "making it yours")))
     return f'<ul class="plain">{rows}</ul><p class="small">More: {links}.</p>'
@@ -297,8 +329,7 @@ def data_html(st) -> str:
     """After setup: the route the data comes by, and the connectors config.json → sources names."""
     dev = st.get("devices") or {}
     r = routes.ROUTES.get(dev.get("route"))
-    cfg = jload(ROOT / "config.json", {})
-    src = cfg.get("sources") or {}
+    src = configured_sources()
     if not r and not src:
         return ""
     try:  # the connectors' own labels (config.json exists here, so the registry can load)
@@ -306,7 +337,7 @@ def data_html(st) -> str:
         label = {n: c.label for n, c in load_all()[0].items()}
     except (Exception, SystemExit):  # noqa: BLE001: fall back to the names
         label = {}
-    caps = {"activities": "New runs", "gear": "Shoes", "fit_files": "Run files", "training_effect": "Training effect",
+    caps = {"history": "Run history", "activities": "New runs", "gear": "Shoes", "fit_files": "Run files", "training_effect": "Training effect",
             "other_sports": "Other sports", "wellness": "Recovery (HRV, sleep)", "strength": "Gym", "workouts_out": "Workouts to the watch"}
     rows = "".join(f"<li><b>{E(caps.get(cap, cap))}</b>: {E(', '.join(label.get(x, x) for x in (v if isinstance(v, list) else [v])))}</li>"
                    for cap, v in src.items())
@@ -345,7 +376,7 @@ week go?” once a week. Pain, any day.</p>
 <h2>Where things live</h2>
 {where_html()}
 {later_html}
-<details class="setup"><summary>Setup ✓ (all {len(STEPS)} steps)</summary>{steps_html(states)}</details>"""
+<details class="setup"><summary>{f"Setup ✓ (all {len(STEPS)} steps)" if n_done == len(STEPS) else f"Setup: {n_done} of {len(STEPS)} steps done"}</summary>{steps_html(states)}</details>"""
 
 
 # The guide's own styles; on the pages they sit on top of template.CSS. STANDALONE_CSS is the small subset of the
