@@ -25,7 +25,7 @@ MODULE_PAGES = {"strength.html": "strength", "recovery.html": "recovery"}
 NAV_GROUPS = [(label, [(h, n) for h, n in g if MODULE_PAGES.get(h, "") in MODULES or h not in MODULE_PAGES])
               for label, g in NAV_GROUPS]
 
-# Inline SVG tab icon: running-shoe-ish glyph, one colour per page.
+# The tab icon's colour per page (icon() below): the pacecraft mark on a disc of this colour.
 ICON_COLOURS = {"load.html": "#2a78d6", "history.html": "#7a4f1d", "recovery.html": "#1baf7a", "plan.html": "#eb6834",
                 "index.html": "#0b0b0b", "reviews.html": "#6250d6", "fitness.html": "#e34948", "races.html": "#eda100",
                 "strength.html": "#57534e"}
@@ -62,7 +62,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-ap
 a{color:var(--s1)}
 header.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--rule)}
 header.top .in{max-width:1080px;margin:0 auto;padding:10px 16px;display:flex;gap:14px;align-items:center;flex-wrap:nowrap}
-header.top .brand{font-weight:650;letter-spacing:-.01em}
+header.top .brand{font-weight:650;letter-spacing:-.01em;display:inline-flex;align-items:center;gap:7px}
+header.top .brand .mark{width:22px;height:22px;flex:none}
 header.top .brand,header.top .ptoggle{flex:none;white-space:nowrap}
 header.top nav{display:flex;flex:none;gap:4px;align-items:center}
 header.top nav .grp{display:contents} header.top nav .gl{display:none}
@@ -596,11 +597,38 @@ OBSIDIAN_JS = r"""
 """
 
 
+BRAND = "#eb6834"
+# The mark: a running shoe drawn as a rocket (docs/img/icon.svg is the full one, with its dashed trail), here in its small
+# cut for 16-32 px: no trail, so it stays legible in a browser tab.
+MARK_GLYPH = (  # {c}: the disc's colour (the porthole)
+    '<g transform="translate(24 24) scale(0.882) translate(-24.65 -29.55)">'
+    '<g transform="rotate(-15 24 26)">'
+    '<path fill="white" d="M8.2 21.5L3 18v8.5l5.2 2zM7.2 33.2L2.2 36v5.2l5-1.9z"/>'
+    '<path fill="white" d="M8 33V21.5c0-1.4 1.1-2.5 2.5-2.5H16l4.5 4 4-3.2 3.8 3.2c3.2 2.6 8 3.6 11.2 5.6 2.4 1.5 4.4 3.1 5.7 4.9z"/>'
+    '<path fill="white" d="M7 35h38c-1 2.3-3 4-5.8 4H9.5C8.1 39 7 37.9 7 36.5z"/>'
+    '<path fill="white" d="M8 32h36v4H8z"/>'
+    '<circle cx="29.5" cy="28.4" r="2.5" fill="{c}"/>'
+    '</g>'
+    '</g>'
+)
+# the dashed lane ring of the brand badge: 24 dashes exactly (pathLength), so the ring closes without a half dash
+MARK_RING = ('<circle cx="24" cy="24" r="21" fill="none" stroke="white" stroke-opacity=".9" stroke-width="1.6" '
+             'pathLength="96" stroke-dasharray="2.4 1.6"/>')
+
+
+def mark_svg(c: str, ring: bool = False, attrs: str = "") -> str:
+    """The mark on a disc of colour c (48×48 viewBox): with the dashed ring as the brand badge (page header), without
+    it as the tab icon, where the glyph gets the room."""
+    scale = 0.76 if ring else 0.86
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"{attrs}><circle cx="24" cy="24" r="24" fill="{c}"/>'
+            + (MARK_RING if ring else "")
+            + f'<g transform="translate(24 24) scale({scale}) translate(-24 -24)">' + MARK_GLYPH.format(c=c) + "</g></svg>")
+
+
 def icon(page: str) -> str:
-    c = ICON_COLOURS.get(page, "#57534e").replace("#", "%23")
-    svg = (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='{c}'/>"
-           "<path d='M7 21c4 0 6-1 8-4l2-4 4 2c2 1 3 3 3 5v1H7z' fill='white'/></svg>")
-    return "data:image/svg+xml," + svg.replace("<", "%3C").replace(">", "%3E").replace("\"", "'")
+    """The tab icon: the mark on a disc of the page's colour, so open tabs stay told apart."""
+    svg = mark_svg(ICON_COLOURS.get(page, "#57534e")).replace('"', "'")
+    return "data:image/svg+xml," + svg.replace("#", "%23").replace("<", "%3C").replace(">", "%3E")
 
 
 # Shared by every page, written once next to them by write_assets(): a CSS change touches one file, not all pages.
@@ -681,7 +709,7 @@ def page(filename: str, title: str, description: str, body: str, data: dict, scr
 </head>
 <body>
 <header class="top"><div class="in">
-  <span class="brand">pacecraft</span>
+  <span class="brand">{mark_svg(BRAND, True, ' class="mark" aria-hidden="true"')}pacecraft</span>
   <button type="button" class="navbtn" aria-expanded="false" aria-label="Pages">› {html.escape(current)}<span class="chev">▾</span></button>
   <nav>{nav}</nav>
   <span class="sp"></span>
