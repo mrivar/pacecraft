@@ -25,10 +25,12 @@ MODULE_PAGES = {"strength.html": "strength", "recovery.html": "recovery"}
 NAV_GROUPS = [(label, [(h, n) for h, n in g if MODULE_PAGES.get(h, "") in MODULES or h not in MODULE_PAGES])
               for label, g in NAV_GROUPS]
 
-# The tab icon's colour per page (icon() below): the pacecraft mark on a disc of this colour.
-ICON_COLOURS = {"load.html": "#2a78d6", "history.html": "#7a4f1d", "recovery.html": "#1baf7a", "plan.html": "#eb6834",
-                "index.html": "#0b0b0b", "reviews.html": "#6250d6", "fitness.html": "#e34948", "races.html": "#eda100",
+# The tab icon's colour per page (icon() below): the overview has the brand colour; the plan is black with a white outline
+# (ICON_OUTLINED), so it stays visible on light and dark tabs alike.
+ICON_COLOURS = {"load.html": "#2a78d6", "history.html": "#7a4f1d", "recovery.html": "#1baf7a", "plan.html": "#0b0b0b",
+                "index.html": "#eb6834", "reviews.html": "#6250d6", "fitness.html": "#e34948", "races.html": "#eda100",
                 "strength.html": "#57534e"}
+ICON_OUTLINED = {"plan.html"}
 
 CSS = r"""
 :root{
@@ -651,24 +653,27 @@ TAB_PIXELS = """
 
 
 def icon(page: str) -> str:
-    """The tab icon: the pixel shoe in the page's colour, so open tabs stay told apart. A near-black one turns light
-    when the system is in dark mode, where the browser's tab bar is dark too."""
+    """The tab icon: the pixel shoe in the page's colour, so open tabs stay told apart. An outlined one (ICON_OUTLINED)
+    moves a pixel left so its 1-pixel white outline fits in the 16 × 16 square."""
     c = ICON_COLOURS.get(page, "#57534e")
-    rects = []
-    for y, row in enumerate(TAB_PIXELS.strip("\n").split("\n"), start=1):
-        x = 0
-        while x < len(row):
-            if row[x] != "#":
-                x += 1
-                continue
-            end = x
-            while end < len(row) and row[end] == "#":
-                end += 1
-            rects.append(f"<rect x='{x}' y='{y}' width='{end - x}' height='1'/>")
-            x = end
-    dark = "<style>@media (prefers-color-scheme:dark){g{fill:#e8e6e3}}</style>" if c.lower() in ("#0b0b0b", "#000000") else ""
-    svg = (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'>{dark}<g fill='{c}' shape-rendering='crispEdges'>"
-           f"{''.join(rects)}</g></svg>")
+    outlined = page in ICON_OUTLINED
+    shoe = {(x - outlined, y) for y, row in enumerate(TAB_PIXELS.strip("\n").split("\n"), start=1)
+            for x, ch in enumerate(row) if ch == "#"}
+    line = {(x + dx, y + dy) for x, y in shoe for dx in (-1, 0, 1) for dy in (-1, 0, 1)} - shoe if outlined else set()
+
+    def rects(pixels: set) -> str:  # one rect per run of pixels in a row
+        out = []
+        for y in sorted({y for _, y in pixels}):
+            xs = sorted(x for x, yy in pixels if yy == y and 0 <= x < 16)
+            while xs:
+                end = 0
+                while end + 1 < len(xs) and xs[end + 1] == xs[end] + 1:
+                    end += 1
+                out.append(f"<rect x='{xs[0]}' y='{y}' width='{end + 1}' height='1'/>")
+                xs = xs[end + 1:]
+        return "".join(out)
+    svg = (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'>"
+           + (f"<g fill='white'>{rects(line)}</g>" if line else "") + f"<g fill='{c}'>{rects(shoe)}</g></svg>")
     return "data:image/svg+xml," + svg.replace("#", "%23").replace("<", "%3C").replace(">", "%3E")
 
 
