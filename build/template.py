@@ -64,7 +64,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-ap
 a{color:var(--s1)}
 header.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--rule)}
 header.top .in{max-width:1080px;margin:0 auto;padding:10px 16px;display:flex;gap:14px;align-items:center;flex-wrap:nowrap}
-header.top .brand{font-weight:650;letter-spacing:-.01em;display:inline-flex;align-items:center;gap:8px}
+header.top .brand{font-weight:650;letter-spacing:-.01em;display:inline-flex;align-items:center;gap:8px;color:inherit;text-decoration:none;border-radius:7px}
+header.top .brand:hover .wm{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
 header.top .brand .mark{width:30px;height:30px;flex:none;margin:-4px 0}
 header.top .brand,header.top .ptoggle{flex:none;white-space:nowrap}
 header.top nav{display:flex;flex:none;gap:4px;align-items:center}
@@ -73,9 +74,11 @@ header.top .sp{flex:1}
 header.top .navbtn{all:unset;display:none;cursor:pointer;font-weight:600;padding:5px 8px;border-radius:7px;white-space:nowrap}
 header.top .navbtn:hover{background:var(--soft)} header.top .navbtn .chev{display:inline-block;margin-left:4px;font-size:11px;color:var(--ink-3);transition:transform .15s}
 header.top.open .navbtn .chev{transform:rotate(180deg)}
-/* .compact (NAV_JS, when the links don't fit on one row, e.g. phones): pacecraft › page ▾ opens the links as a panel under the header */
+/* .compact (NAV_JS, when the links don't fit on one row, e.g. phones): only the logo (still the link to the overview), and › page ▾ opens the links as a panel under the header */
 header.top .in{position:relative}
-header.top.compact .navbtn{display:inline-block} header.top.compact .brand{margin-right:-10px}
+header.top.compact .navbtn{display:inline-block} header.top.compact .brand{margin-right:-10px} header.top.compact .brand .wm{display:none} header.top.compact .in{gap:8px}
+/* compact: Seasons / Years shrinks to the chosen one, a tap flips it (PERIOD_JS) */
+header.top.compact .ptoggle button:not(.on){display:none} header.top.compact .ptoggle button.on:after{content:" ⇄";font-weight:400;color:var(--ink-3)}
 header.top.compact nav{display:none;position:absolute;top:100%;left:0;right:0;flex-direction:column;align-items:stretch;gap:10px;
   padding:10px 16px 14px;background:var(--bg);border-bottom:1px solid var(--rule);box-shadow:0 8px 16px rgba(0,0,0,.08)}
 header.top.compact.open nav{display:flex}
@@ -502,7 +505,7 @@ function winToggle(g,options){const show=v=>document.querySelectorAll(`[data-wg=
 
 
 # Seasons / Years switch: [data-period] blocks show for the chosen grouping; onPeriod(fn) charts redraw. Remembered per browser.
-# One row when everything fits; otherwise .compact: the links fold into a panel opened from 'pacecraft › <page> ▾' (phones, narrow windows).
+# One row when everything fits; otherwise .compact: the wordmark hides (the logo stays) and the links fold into a panel opened from '› <page> ▾' (phones, narrow windows).
 NAV_JS = r"""
 (function(){const h=document.querySelector('header.top'),i=h&&h.querySelector('.in');if(!i)return;
   const f=()=>{h.classList.remove('compact','open');if(i.scrollWidth>i.clientWidth+1)h.classList.add('compact')};
@@ -517,7 +520,8 @@ PERIOD_JS = r"""
     document.querySelectorAll('[data-period]').forEach(e=>e.hidden=e.dataset.period!==v);
     document.querySelectorAll('.ptoggle button').forEach(b=>b.classList.toggle('on',b.dataset.p===v));
     PERIOD_CB.forEach(f=>f(v))};
-  document.querySelectorAll('.ptoggle button').forEach(b=>b.onclick=()=>apply(b.dataset.p));apply(p)})();
+  // compact header: only the chosen button shows, so tapping it flips to the other
+  document.querySelectorAll('.ptoggle button').forEach(b=>b.onclick=()=>apply(b.closest('header.compact')&&b.classList.contains('on')?(b.dataset.p==='season'?'year':'season'):b.dataset.p));apply(p)})();
 """
 
 TOC_JS = r"""
@@ -813,7 +817,7 @@ def page(filename: str, title: str, description: str, body: str, data: dict, scr
 </head>
 <body>
 <header class="top"><div class="in">
-  <span class="brand">{mark_svg(' class="mark" aria-hidden="true"')}pacecraft</span>
+  <a class="brand" href="index.html" title="Overview" aria-label="pacecraft: overview">{mark_svg(' class="mark" aria-hidden="true"')}<span class="wm">pacecraft</span></a>
   <button type="button" class="navbtn" aria-expanded="false" aria-label="Pages">› {html.escape(current)}<span class="chev">▾</span></button>
   <nav>{nav}</nav>
   <span class="sp"></span>
