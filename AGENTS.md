@@ -76,7 +76,8 @@ build/
   snapshots.py       the snapshot kinds: file names (and older names still read) and schemas
   strength_log.py    the gym log: every strength connector's snapshots merged (overrides, deletions, the same session from two apps)
   exercises.py       an exercise's muscles, equipment and set type from its name, for apps that don't say
-  routes.py          the ways in for each watch and phone (sources/routes.json): connectors, the athlete's steps, checks
+  check_strength.py  the strength connectors end to end on sample exports (strength_samples.py writes them)
+  routes.py          the ways in for each watch and phone, and the other apps (gym included: --gym) (sources/routes.json)
   validate.py        inputs against schemas/
   check_same.py      regression check: outputs vs a saved folder or a git commit
   import_files.py    no Strava archive: activity-files/ (FIT / GPX / TCX, zips) → the archive's table
@@ -132,7 +133,8 @@ request too.
 ## Changing the engine
 
 Before a change, `python3 build/check_same.py --save <folder>`; after it, rebuild and
-`python3 build/check_same.py --against <folder>`: every difference must be one you meant. Then look at the pages.
+`python3 build/check_same.py --against <folder>`: every difference must be one you meant. A change to the strength
+connectors: `python3 build/check_strength.py` too. Then look at the pages.
 Also build with the athlete's plugins off (`SPORTS_CONFIG`) and in imperial units when the change touches text or
 numbers.
 

@@ -82,7 +82,7 @@ def parse(raw: bytes) -> list[dict]:
         for part in (r.get("logs") or "").split(","):
             w, _, reps = part.strip().lower().partition("x")
             kg, n = number(w), number(reps)
-            if n is None:
+            if not n:  # no reps: not a set this format can say
                 continue
             st = {"kind": "working", "kg": round(kg * LB, 2) if kg and IMPERIAL else kg, "reps": int(n)}
             sets.append({k: v for k, v in st.items() if v not in (None, 0)})

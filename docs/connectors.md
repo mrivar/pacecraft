@@ -142,10 +142,18 @@ FitNotes isn't there yet: nothing describing its export could be found.
 - **CSV exports:** `strength-files/` in the project folder (`config.json → strength_files`); each refresh reads the
   newest export of each app there, told apart by its header. An export holds the whole log, so it is complete:
   a session missing from it was deleted in the app.
+- **Setup and the guide:** `build/sources/routes.json → apps` names each gym app (`gym: true`), its connectors, the
+  guide for each and the paid plan one needs; `python3 build/routes.py --gym hevy --pro no` gives the connector and
+  the steps, the setup skill asks for it (`data/setup.json → devices.gym`), and guide.html lists the apps from there.
+  `routes.py --check` fails when a strength connector has no app.
+- **Checking:** `python3 build/check_strength.py` writes the same sessions in every format (`build/strength_samples.py`),
+  reads them back through each connector in a throwaway project and checks merging, re-pulls and deletions. The demo
+  reads its gym log through `hevy_csv` at every build.
 - **A new app:** a CSV export is a `Format` in a short file (copy `strong_csv.py`: its columns, date format and set
   types; `sources/_strength_csv.py` does the rest; a file that isn't one table gives its own `parse` and `detect`, as
   `jefit_csv.py` does); an API is a script connector that builds the sessions and calls
-  `strength_log.write_changes` (copy `hevy.py`).
+  `strength_log.write_changes` (copy `hevy.py`). Then an entry in `routes.json → apps` with its guides, a writer in
+  `strength_samples.py` and its losses in `check_strength.py`.
 
 ## Routes: which connectors for which watch
 

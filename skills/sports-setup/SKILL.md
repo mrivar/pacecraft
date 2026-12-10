@@ -21,8 +21,8 @@ not done. The usual reason to come back: the Strava archive arrived (step 6).
   agent supports it). Skip anything the data or an earlier answer already settles.
 - **Say how much each thing matters**, with the labels the setup page uses: **required** (pacecraft can't work
   without it: a run history, the essential questions, zones), **recommended** (works without, much better with: the
-  Strava MCP, a plan), **optional** (only if they use it: COROS, intervals.icu, Hevy, the later questions). Never
-  make an optional app sound needed; one line per app is enough ("Hevy, optional: only if you log the gym there").
+  Strava MCP, a plan), **optional** (only if they use it: COROS, intervals.icu, a gym app, the later questions). Never
+  make an optional app sound needed; one line per app is enough ("a gym app, optional: only if you log the gym").
 - **Say who does what:** things only they can do (request the archive, sign in to an app, paste a key) are asked
   for clearly, with the exact clicks; everything else you do, and you say when it's done.
 - **Keep `data/setup.json` current** (`schemas/setup.json`) after every step and run `python3 build/guide.py`.
@@ -103,9 +103,15 @@ relying on it, and record it in `connections`:
   `claude mcp add --transport http strava https://mcp.strava.com/mcp`, then `/mcp` to sign in (SETUP.md → Connect
   the MCP servers); a new MCP server may need the agent restarted: say so, and that setup resumes where it was.
 - **COROS MCP** (COROS watches): `queryUserInfo`. Gives FIT files with heart rate, recovery, workouts on the watch.
-- **Hevy** (Hevy Pro): `HEVY_API_KEY`. Keys a route needs (`INTERVALS_API_KEY`, `GARMIN_API_KEY`,
-  `POLAR_ACCESS_TOKEN`) come with its steps. Keys go where the agent sees them (Claude Code:
-  `.claude/settings.local.json → env`), never in a file that's committed.
+- **The gym** (only if they lift): where do they log it? `python3 build/routes.py --gym` lists the options (Hevy,
+  Strong, Fitbod, JEFIT, or the watch's strength mode with no app); `routes.py --gym <app> --pro <yes|no>` gives the
+  connector (`--pro`: Hevy Pro, which lets Hevy's API bring sessions by itself; without it, the app's CSV export) and the
+  steps. Record `data/setup.json → devices.gym` (the app, or `none`), write `config.json → sources.strength`, walk the
+  steps, then `python3 build/strength_log.py` to show what came in. An export means re-exporting now and then: say so.
+  Weights and names are read as the app writes them: set the app to English before exporting.
+- Keys a route or app needs (`HEVY_API_KEY`, `INTERVALS_API_KEY`, `GARMIN_API_KEY`, `POLAR_ACCESS_TOKEN`) come with
+  its steps. Keys go where the agent sees them (Claude Code: `.claude/settings.local.json → env`), never in a file
+  that's committed.
 - `python3 --version` ≥ 3.12, quietly; only mention it if it fails.
 
 ## 3. The essentials

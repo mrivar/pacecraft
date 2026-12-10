@@ -1,6 +1,7 @@
 """Make the demo athlete: a year of synthetic runs, watch health data, a plan, a review and races, ending today.
 
-    python3 demo/make_demo.py            # writes demo/data/, demo/strava-export/, demo/.cache/ and demo/samples/ (ignored by git)
+    python3 demo/make_demo.py            # writes demo/data/, demo/strava-export/, demo/.cache/, demo/samples/ and
+                                         # demo/strength-files/ (ignored by git)
     SPORTS_ROOT=demo python3 build/refresh.py
 
 Nothing here is real: the runner, the places and every number are invented, with a fitness that improves over the
@@ -12,6 +13,7 @@ import json
 import math
 import random
 import shutil
+import sys
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -106,7 +108,7 @@ GOAL = TODAY + timedelta(weeks=5) + timedelta(days=(6 - TODAY.weekday()))
 
 
 def main():
-    for sub in ("data", "strava-export", ".cache", "samples"):
+    for sub in ("data", "strava-export", ".cache", "samples", "strength-files"):
         shutil.rmtree(HERE / sub, ignore_errors=True)
     (HERE / "data" / "snapshots").mkdir(parents=True)
     (HERE / "strava-export").mkdir()
@@ -233,8 +235,9 @@ def main():
 
 
 def examples():
-    """Hevy workouts (a push and a leg day a week, handstand practice on a ladder) and a daily score, so the strength
-    module and both example plugins (examples/plugins/, switched on in demo/config.json) have something to show."""
+    """Gym sessions (a push and a leg day a week, handstand practice on a ladder), written as a Hevy CSV export into
+    strength-files/ so the hevy_csv connector reads them at every demo build, and a daily score, so the strength module
+    and both example plugins (examples/plugins/, switched on in demo/config.json) have something to show."""
     tpl = {"t-bench": ("Bench Press (Barbell)", "weight_reps", "chest"), "t-row": ("Bent Over Row (Barbell)", "weight_reps", "upper_back"),
            "t-squat": ("Squat (Barbell)", "weight_reps", "quadriceps"), "t-rdl": ("Romanian Deadlift (Barbell)", "weight_reps", "hamstrings"),
            "t-calf": ("Standing Calf Raise", "weight_reps", "calves"), "t-hs1": ("Handstand – Chest to Wall", "duration", "shoulders"),
@@ -265,9 +268,16 @@ def examples():
             workouts.append({"id": f"demo-{d.isoformat()}", "title": title, "start_time": t0.isoformat(),
                              "end_time": (t0 + timedelta(minutes=55 if title != "Handstand" else 20)).isoformat(), "exercises": exs})
         d += timedelta(days=1)
-    (HERE / ".cache" / "hevy").mkdir(parents=True, exist_ok=True)
-    (HERE / ".cache" / "hevy" / "workouts.json").write_text(json.dumps({"workouts": workouts, "templates": {
-        k: {"title": t, "type": ty, "primary_muscle_group": m, "secondary_muscle_groups": [], "equipment": None} for k, (t, ty, m) in tpl.items()}}, indent=1))
+    sys.path.insert(0, str(HERE.parent / "build"))
+    import strength_samples  # stdlib only, no config: writes an app's export from sessions
+    kinds = {"normal": "working", "warmup": "warmup"}
+    sessions = [{"start": w["start_time"], "end": w["end_time"], "title": w["title"], "exercises": [
+        {"name": e["title"], "sets": [{k: v for k, v in (("kind", kinds[s["type"]]), ("kg", s["weight_kg"]), ("reps", s["reps"]),
+                                                          ("seconds", s["duration_seconds"])) if v is not None} for s in e["sets"]]}
+        for e in w["exercises"]]} for w in workouts]
+    (HERE / "strength-files").mkdir(exist_ok=True)
+    tz = json.loads((HERE / "config.json").read_text())["timezone"]
+    (HERE / "strength-files" / "hevy_workouts.csv").write_text(strength_samples.write("hevy_csv", sessions, tz))
     plan = {"order": ["push", "legs", "handstand"], "plans": [{
         "date": (TODAY - timedelta(weeks=12)).isoformat(), "summary": "Demo plan: one push and one leg day a week, handstand practice",
         "priorities": ["injury-proofing", "stronger", "handstand"],

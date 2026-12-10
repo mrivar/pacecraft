@@ -17,7 +17,7 @@ The keys are the ones `data/setup.json → answered` records and guide.html show
 | `days` | Days a week to run, days never possible, long-run day | 7 |
 | `health` | Injuries in the last 2 years, current niggles | 8 |
 | `sports` | Gym and other sports: which, which days, recorded where | 2 |
-| `apps` | Watch brand, phone (iPhone / Android), Strava subscription?, Hevy | 3 |
+| `apps` | Watch brand, phone (iPhone / Android), Strava subscription?, the gym app (if any) | 3 |
 
 ## Later (a default until the athlete changes it)
 
@@ -47,7 +47,7 @@ The sections below are the full reference: what each answer is for and where it 
 | Ask | Goes to |
 |---|---|
 | Running (always): road, trail, track? | `ATHLETE.md`; trail races get `kind: trail` in `races.json` |
-| Gym / strength: logged where? which days? priorities (injury-proofing, strength, size…)? | `sources.strength` (Hevy), `ATHLETE.md` → Strength |
+| Gym / strength: logged where? which days? priorities (injury-proofing, strength, size…)? | `sources.strength` (`routes.py --gym`), `ATHLETE.md` → Strength |
 | Team sports (football, basketball…): how often, which day, recorded on the watch? Should they count in the training load? Can they replace a run that day? | `sports.load` (with `play_hr` for on-court minutes, `days` for the weekday it can replace a run), the plan's `open` weeks and `swaps`, `ATHLETE.md` → Constraints |
 | Other sports (climbing, cycling, swimming, padel…): shown on the strength page and the calendar? | `sports.strava` / `sports.coros` mapping, `sports.calendar` |
 | Any sport logged only in an app (a habit tracker)? | `sports.day_logs` + a script in `config.json → refresh` |
@@ -58,7 +58,7 @@ The sections below are the full reference: what each answer is for and where it 
 |---|---|
 | Watch (COROS, Garmin, Polar, Suunto, Apple Watch, Xiaomi, Samsung, Huawei, phone only, other)? Phone (iPhone, Android)? A Strava subscription? | The route for new runs and recovery: `python3 build/routes.py <watch> --phone <ios\|android> --strava <yes\|no>` lists the ways in, best first, with the steps; the athlete picks one (default: the first). Its `config.json → sources`, its guides, its check (`connectors.py check-run`); `data/setup.json → devices` |
 | Strava: archive downloaded? Since when on Strava? | Archive → `strava-export/` (the history). No Strava at all → the watch's own export (Garmin, COROS, Suunto…) into `activity-files/` |
-| Hevy Pro (gym logs)? | `HEVY_API_KEY`, `sources.strength: "hevy"` |
+| The gym: logged in Hevy (with or without Pro), Strong, Fitbod, JEFIT, on the watch only, or nowhere? | `python3 build/routes.py --gym <app> --pro <yes\|no>`: the connector and its steps (a key, or the app's export into `strength-files/`); `sources.strength`, `data/setup.json → devices.gym` |
 | Anything else you track (sleep app, pain or mood in a habit tracker)? | a plugin or day log later (`docs/plugins.md`); noted in `ATHLETE.md` |
 | Which to connect now, which later? | connect now only what's needed for the first build; the rest is listed in `ATHLETE.md` → Next steps |
 

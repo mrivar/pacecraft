@@ -1,5 +1,5 @@
 {
- "$comment": "The ways a watch's data reaches pacecraft (build/routes.py reads this; docs/connectors.md → Routes). watches: per watch, its routes in order of preference, by phone (any, ios, android); a Strava subscription puts strava_mcp first. routes: which connector feeds each capability, the guides to follow, and what to check after. guides: steps for the athlete or the agent; facts marked 'check' come from forums or app listings, not the maker's documentation. Brand and app names only, no personal data.",
+ "$comment": "The ways a watch's data reaches pacecraft (build/routes.py reads this; docs/connectors.md → Routes). watches: per watch, its routes in order of preference, by phone (any, ios, android); a Strava subscription puts strava_mcp first. routes: which connector feeds each capability, the guides to follow, and what to check after. guides: steps for the athlete or the agent; facts marked 'check' come from forums or app listings, not the maker's documentation. Brand and app names only, no personal data. apps: the apps an athlete connects besides the route (guide.html lists them, the setup skill asks): label, what they bring, how much they matter (required / recommended / optional), their connectors; gym: true for the strength options (routes.py --gym), with the guide for each connector and `needs` (a paid plan) for one that needs it.",
  "watches": {
   "coros": {
    "label": "COROS",
@@ -703,6 +703,222 @@
      "text": "At each refresh, new files are read and remembered."
     }
    ]
+  },
+  "hevy_key": {
+   "title": "Connect Hevy (Pro)",
+   "steps": [
+    {
+     "who": "you",
+     "text": "In Hevy: Settings → Developer → copy the API key (it comes with Hevy Pro)."
+    },
+    {
+     "who": "agent",
+     "text": "Put it as HEVY_API_KEY where the agent runs (Claude Code: .claude/settings.local.json → env), never in a committed file."
+    },
+    {
+     "who": "agent",
+     "text": "Check it: python3 build/connectors.py pull hevy."
+    }
+   ],
+   "sources": [
+    "https://api.hevyapp.com/docs/"
+   ]
+  },
+  "hevy_export": {
+   "title": "Export Hevy's log",
+   "steps": [
+    {
+     "who": "you",
+     "text": "Set Hevy's language to English (the exercise names are read in English)."
+    },
+    {
+     "who": "you",
+     "text": "In Hevy: Profile → Settings → Export & Import Data → Export Workouts, and save the CSV file.",
+     "level": "check"
+    }
+   ],
+   "sources": [
+    "https://help.hevyapp.com/hc/en-us/articles/38001424401943-How-to-Import-Strong-App-CSV-Files-and-Export-Your-Data-in-Hevy"
+   ]
+  },
+  "strong_export": {
+   "title": "Export Strong's log",
+   "steps": [
+    {
+     "who": "you",
+     "text": "Set Strong's language to English (the exercise names are read in English)."
+    },
+    {
+     "who": "you",
+     "text": "In Strong: Settings → Export Strong Data → CSV, and save the file.",
+     "level": "check"
+    }
+   ],
+   "note": "Strong has no API: export again whenever you want the Strength page to catch up."
+  },
+  "fitbod_export": {
+   "title": "Export Fitbod's log",
+   "steps": [
+    {
+     "who": "you",
+     "text": "Set Fitbod's language to English (the exercise names are read in English)."
+    },
+    {
+     "who": "you",
+     "text": "In Fitbod: Settings → Export Workout Data, and save WorkoutExport.csv.",
+     "level": "check"
+    }
+   ],
+   "note": "Fitbod's export has no session length: the pages can't show minutes per session."
+  },
+  "jefit_export": {
+   "title": "Export JEFIT's log",
+   "steps": [
+    {
+     "who": "you",
+     "text": "On jefit.com: Settings → Data Controls → Export Data, and save the file."
+    }
+   ],
+   "note": "The export doesn't say its weight unit: keep JEFIT in the same units as pacecraft (config.json → units).",
+   "sources": [
+    "https://www.jefit.com/support/faq"
+   ]
+  },
+  "strength_files": {
+   "title": "Bring the export in",
+   "steps": [
+    {
+     "who": "you",
+     "text": "Put the file in the strength-files folder of your project (the agent tells you where)."
+    },
+    {
+     "who": "agent",
+     "text": "Read it: python3 build/connectors.py pull <connector>, then python3 build/strength_log.py to see what came in."
+    }
+   ],
+   "note": "Each refresh reads the newest export; export again whenever you want the Strength page to catch up."
+  },
+  "watch_strength_mode": {
+   "title": "Record the gym on the watch",
+   "steps": [
+    {
+     "who": "you",
+     "text": "Use the watch's strength mode for gym sessions, and press the lap button at the end of each set."
+    },
+    {
+     "who": "agent",
+     "text": "COROS: the COROS connector saves each strength recording's file by itself. Another watch: copy each strength activity's FIT file into the cache's fit_strength folder."
+    }
+   ],
+   "note": "A watch knows exercise groups (squat, bench press, pull-up), not exact exercises, and counts reps roughly."
+  }
+ },
+ "apps": {
+  "strava": {
+   "label": "Strava",
+   "level": "recommended",
+   "connectors": [
+    "strava_mcp"
+   ],
+   "what": "new runs as they happen, and your recent runs on day one (needs a Strava subscription for its MCP; without it, your route above brings them)"
+  },
+  "coros": {
+   "label": "COROS",
+   "level": "optional",
+   "connectors": [
+    "coros_mcp"
+   ],
+   "what": "COROS watches: heart rate on day one, recovery, workouts on the watch"
+  },
+  "intervals": {
+   "label": "intervals.icu",
+   "level": "optional",
+   "connectors": [
+    "intervals"
+   ],
+   "what": "recovery for Garmin, Polar, Suunto, Apple Watch, Oura, WHOOP…"
+  },
+  "hevy": {
+   "label": "Hevy",
+   "level": "optional",
+   "gym": true,
+   "connectors": [
+    "hevy",
+    "hevy_csv"
+   ],
+   "what": "if you log the gym there: the Strength page (by itself with Hevy Pro, else from its CSV export)",
+   "guides": {
+    "hevy": [
+     "hevy_key"
+    ],
+    "hevy_csv": [
+     "hevy_export",
+     "strength_files"
+    ]
+   },
+   "needs": {
+    "hevy": "Hevy Pro"
+   }
+  },
+  "strong": {
+   "label": "Strong",
+   "level": "optional",
+   "gym": true,
+   "connectors": [
+    "strong_csv"
+   ],
+   "what": "if you log the gym there: the Strength page, from its CSV export",
+   "guides": {
+    "strong_csv": [
+     "strong_export",
+     "strength_files"
+    ]
+   }
+  },
+  "fitbod": {
+   "label": "Fitbod",
+   "level": "optional",
+   "gym": true,
+   "connectors": [
+    "fitbod_csv"
+   ],
+   "what": "if you log the gym there: the Strength page, from its CSV export (no session length in it)",
+   "guides": {
+    "fitbod_csv": [
+     "fitbod_export",
+     "strength_files"
+    ]
+   }
+  },
+  "jefit": {
+   "label": "JEFIT",
+   "level": "optional",
+   "gym": true,
+   "connectors": [
+    "jefit_csv"
+   ],
+   "what": "if you log the gym there: the Strength page, from its data export",
+   "guides": {
+    "jefit_csv": [
+     "jefit_export",
+     "strength_files"
+    ]
+   }
+  },
+  "watch_gym": {
+   "label": "The watch's strength mode",
+   "level": "optional",
+   "gym": true,
+   "connectors": [
+    "watch_strength"
+   ],
+   "in_guide": false,
+   "what": "no gym app: the watch's own strength recordings, with exercise groups (squat, bench press…) rather than exact exercises",
+   "guides": {
+    "watch_strength": [
+     "watch_strength_mode"
+    ]
+   }
   }
  }
 }

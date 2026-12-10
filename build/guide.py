@@ -83,14 +83,10 @@ LATER = [("units", "Units, timezone, season start", "metric, your timezone, Sept
          ("reviews", "Review day", "weekly, when you ask"),
          ("watch", "Workouts on the watch", "ask before each push"),
          ("scores", "Daily scores (pain, soreness)", "none until something recurs")]
-APPS = {"strava": ("Strava", "new runs as they happen, and your recent runs on day one (needs a Strava subscription "
-                             "for its MCP; without it, your route above brings them)", "recommended"),
-        "coros": ("COROS", "COROS watches: heart rate on day one, recovery, workouts on the watch", "optional"),
-        "intervals": ("intervals.icu", "recovery for Garmin, Polar, Suunto, Apple Watch, Oura, WHOOP…", "optional"),
-        "hevy": ("Hevy", "if you log the gym there: the Strength page (the API with Hevy Pro, else its CSV export)", "optional"),
-        "strong": ("Strong", "if you log the gym there: the Strength page, from its CSV export", "optional"),
-        "fitbod": ("Fitbod", "if you log the gym there: the Strength page, from its CSV export", "optional"),
-        "jefit": ("JEFIT", "if you log the gym there: the Strength page, from its data export", "optional")}
+# The apps besides the route, from routes.json → apps (routes.py --check keeps them in step with the connectors): {key:
+# (label, what it brings, level)}. Gym apps are one row: the one in use, else a single "Gym app" row listing them.
+APPS = {k: (a["label"], a["what"], a["level"]) for k, a in routes.APPS.items() if a.get("in_guide", True)}
+GYM_APPS = [k for k in routes.GYM]
 # How much each piece matters: shown as a label on every step, app and question.
 LEVELS = {"required": "pacecraft can't work without it", "recommended": "it works without, much better with",
           "optional": "only if you use it"}
@@ -133,14 +129,11 @@ def configured_sources() -> dict:
         return {k: v if isinstance(v, list) else [v] for k, v in (jload(ROOT / "config.json", {}).get("sources") or {}).items()}
 
 
-APP_OF = {"strava_mcp": "strava", "coros_mcp": "coros", "intervals": "intervals", "hevy": "hevy", "hevy_csv": "hevy",
-          "strong_csv": "strong", "fitbod_csv": "fitbod", "jefit_csv": "jefit"}  # connector → APPS key
-NOT_APPS = {"strava_archive", "files", "folder", "watch_strength"}  # watch_strength: the watch's files, no app to connect  # the history and file folders: step 1, not an app to connect
 
 
 def configured_apps() -> dict:
     """The apps config.json already uses, as setup.json → connections would record them (for a project with no setup.json)."""
-    return {APP_OF.get(c, c): {"status": "ok"} for v in configured_sources().values() for c in v if c not in NOT_APPS}
+    return {a: {"status": "ok"} for v in configured_sources().values() for c in v if (a := routes.app_of(c))}
 
 
 def history_state(st):
@@ -200,11 +193,19 @@ def connections_state(st):
     if inferred:
         con = inferred
     rows = []
-    # with a route chosen, only the apps that matter to it: Strava, Hevy, what the athlete connected, what the route uses
-    used = {c for v in (routes.ROUTES.get(dev.get("route"), {}).get("sources") or {}).values() for c in [v]}
-    shown = [k for k in APPS if k in con] if inferred else [k for k in APPS if not dev.get("route") or k in con or k in ("strava", "hevy") or k in used or (k == "coros" and dev.get("watch") == "coros")]
+    # with a route chosen, only the apps that matter to it: Strava, what the athlete connected, what the route uses;
+    # gym apps: the one in use or chosen (devices.gym), else one row listing them (none when devices.gym is "none")
+    used = {routes.app_of(c) for c in (routes.ROUTES.get(dev.get("route"), {}).get("sources") or {}).values()}
+    gym = dev.get("gym") or next((k for k in con if k in GYM_APPS), None)
+    keep = lambda k: (k in con or k == gym) if k in GYM_APPS else (
+        not dev.get("route") or k in con or k == "strava" or k in used or (k == "coros" and dev.get("watch") == "coros"))
+    shown = [k for k in APPS if k in con] if inferred else [k for k in APPS if keep(k)]
+    if not inferred and not gym:
+        shown.append("gym")
+    others = {"gym": ("Gym app", "only if you log the gym: " + ", ".join(re.sub(r"^The ", "the ", routes.GYM[k]["label"]) for k in GYM_APPS)
+                      + ". Tell the agent which, or none", "optional")}
     for key in shown + [k for k in con if k not in APPS]:
-        name, what, level = APPS.get(key, (key, "", "optional"))
+        name, what, level = APPS.get(key) or others.get(key) or (key, "", "optional")
         c = con.get(key)
         mark = {"ok": ("done", "connected"), "todo": ("todo", "to connect"), "later": ("later", "later"),
                 "no": ("later", "not used")}[c["status"]] if c else ("todo", "")

@@ -3,9 +3,12 @@
     python3 routes.py                                   # the watches it knows
     python3 routes.py xiaomi --phone ios --strava no    # the routes for that watch, best first, with their steps
     python3 routes.py --route apple_healthfit            # one route: its config.json → sources and its steps
+    python3 routes.py --gym                             # the gym apps it knows
+    python3 routes.py --gym hevy --pro no               # one gym app: its config.json → sources.strength and its steps
     python3 routes.py --check                           # routes.json against the connectors (names, capabilities)
 
-A Strava subscription puts Strava's MCP first for runs, names and shoes; the watch's route still brings what Strava's
+Apps (routes.json → apps) are the rest the athlete connects: Strava's MCP, COROS, intervals.icu and the gym apps
+(`gym: true`: Hevy, Strong, Fitbod, JEFIT, or the watch's strength mode), which guide.py lists. A Strava subscription puts Strava's MCP first for runs, names and shoes; the watch's route still brings what Strava's
 MCP can't (the files with heart rate, recovery). The setup skill and guide.py use it. Runs before config.json exists,
 so it imports nothing from the engine but the JSON (except --check).
 """
@@ -15,7 +18,8 @@ import sys
 from pathlib import Path
 
 DATA = json.loads((Path(__file__).resolve().parent / "sources" / "routes.json").read_text())
-WATCHES, ROUTES, GUIDES = DATA["watches"], DATA["routes"], DATA["guides"]
+WATCHES, ROUTES, GUIDES, APPS = DATA["watches"], DATA["routes"], DATA["guides"], DATA["apps"]
+GYM = {k: a for k, a in APPS.items() if a.get("gym")}
 STRAVA_FIRST = ("activities", "gear", "other_sports")  # what Strava's MCP brings best (names, tags, shoes)
 
 
@@ -56,6 +60,23 @@ def notes(route: str) -> list[str]:
     return [GUIDES[g]["note"] for g in ROUTES[route]["guides"] if GUIDES[g].get("note")]
 
 
+def app_of(connector: str) -> str | None:
+    """The app a connector belongs to (hevy_csv → hevy), or None (the history, folders)."""
+    return next((k for k, a in APPS.items() if connector in a["connectors"]), None)
+
+
+def gym_connector(app: str, paid: bool = False) -> str:
+    """The connector for a gym app: the first one whose paid plan (`needs`) the athlete has, else the first that needs none."""
+    a = GYM[app]
+    return next(c for c in a["connectors"] if paid or c not in a.get("needs", {}))
+
+
+def gym_steps(app: str, connector: str) -> list[dict]:
+    """The steps for a gym app's connector, as steps() gives a route's."""
+    return [{"guide": g, "title": GUIDES[g]["title"], "who": st["who"], "text": st["text"].replace("<connector>", connector),
+             "level": st.get("level", "")} for g in GYM[app].get("guides", {}).get(connector, []) for st in GUIDES[g]["steps"]]
+
+
 def check() -> list[str]:
     """Problems in routes.json: unknown routes, guides or connectors, a connector that doesn't provide its capability."""
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -73,7 +94,19 @@ def check() -> list[str]:
                 problems.append(f"routes.{r}.{cap}: no connector {conn!r}")
             elif cap not in connectors[conn].provides:
                 problems.append(f"routes.{r}.{cap}: {conn} doesn't provide it")
-    used = {g for d in ROUTES.values() for g in d["guides"]}
+    for k, a in APPS.items():
+        for c in a["connectors"]:
+            if c not in connectors:
+                problems.append(f"apps.{k}: no connector {c!r}")
+            elif a.get("gym") and "strength" not in connectors[c].provides:
+                problems.append(f"apps.{k}: {c} doesn't provide strength")
+        for c, gs in a.get("guides", {}).items():
+            problems += [f"apps.{k}.guides.{c}: no guide {g!r}" for g in gs if g not in GUIDES]
+            if c not in a["connectors"]:
+                problems.append(f"apps.{k}.guides: {c} isn't one of its connectors")
+    strength = {n for n, c in connectors.items() if "strength" in c.provides}
+    problems += [f"connector {n} provides strength but no app in routes.json → apps names it" for n in sorted(strength - {c for a in APPS.values() for c in a["connectors"]})]
+    used = {g for d in ROUTES.values() for g in d["guides"]} | {g for a in APPS.values() for gs in a.get("guides", {}).values() for g in gs}
     problems += [f"guides.{g}: no route uses it" for g in GUIDES if g not in used]
     return problems
 
@@ -99,14 +132,35 @@ def main():
     ap.add_argument("--strava", choices=["yes", "no"], default="no", help="a Strava subscription (for its MCP)?")
     ap.add_argument("--route", help="show one route")
     ap.add_argument("--check", action="store_true", help="check routes.json against the connectors")
+    ap.add_argument("--gym", nargs="?", const="", metavar="APP", help="the gym apps, or one of them: its connector and steps")
+    ap.add_argument("--pro", choices=["yes", "no"], default="no", help="with --gym: has the app's paid plan (Hevy Pro)?")
     args = ap.parse_args()
     sub = args.strava == "yes"
     if args.check:
         problems = check()
         for p in problems:
             print(f"problem: {p}")
-        print(f"{len(WATCHES)} watches, {len(ROUTES)} routes, {len(GUIDES)} guides: {len(problems)} problems")
+        print(f"{len(WATCHES)} watches, {len(ROUTES)} routes, {len(APPS)} apps, {len(GUIDES)} guides: {len(problems)} problems")
         sys.exit(1 if problems else 0)
+    if args.gym is not None:
+        if not args.gym:
+            for k, a in GYM.items():
+                print(f"{k:10} {a['label']}: {a['what']}")
+            return
+        if args.gym not in GYM:
+            sys.exit(f"unknown gym app {args.gym!r}: one of {', '.join(GYM)}")
+        c = gym_connector(args.gym, args.pro == "yes")
+        a = GYM[args.gym]
+        print(f"{a['label']} → config.json → sources: {json.dumps({'strength': c})}")
+        others = [x for x in a["connectors"] if x != c]
+        if others:
+            print("   or: " + ", ".join(f"{x}" + (f" (needs {a['needs'][x]})" if x in a.get("needs", {}) else "") for x in others))
+        for i, st in enumerate(gym_steps(args.gym, c), 1):
+            print(f"   {i}. [{st['who']}] {st['text']}" + ("  (check: from forums or the app listing)" if st["level"] == "check" else ""))
+        for g in a.get("guides", {}).get(c, []):
+            if GUIDES[g].get("note"):
+                print(f"   note: {GUIDES[g]['note']}")
+        return
     if args.route:
         if args.route not in ROUTES:
             sys.exit(f"no route {args.route!r}: one of {', '.join(ROUTES)}")
