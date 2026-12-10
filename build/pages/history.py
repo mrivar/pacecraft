@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from html import escape
 
 from config import LT1, SHOE_LIMIT_KM, SHOE_WARN_KM
-from .common import DIST_U, PERIODS, RECENT, RECENT_D, RECENT_TXT, RUNS, RUNS_DOC, RUN_TYPES, SHOE_RING, SHOE_STYLE, UPDATED, breaks, by_period, card, day, details, dist_txt, km_in_window, ms, page, period_keys, period_of, period_start, table, tiles, weekly_km
+from .common import CFG, DIST_U, PERIODS, RECENT, RECENT_D, RECENT_TXT, RUNS, RUNS_DOC, RUN_TYPES, SHOE_RING, SHOE_STYLE, UPDATED, breaks, by_period, card, day, details, dist_txt, km_in_window, ms, page, period_keys, period_of, period_start, table, tiles, weekly_km
 
 
 # ══ history.html ═════════════════════════════════════════════════════════════
@@ -154,6 +154,28 @@ barChart($('#c-shoes-month'),{height:220,cats:DATA.shoesMonth.cats,series:DATA.s
     return html, data, script
 
 
+def tab_bar(tabs):
+    """The .tabs toggle for TAB_JS (template.py); a single tab needs none."""
+    if len(tabs) < 2:
+        return ""
+    on = ' class="on"'
+    return ('<div class="toggle tabs" role="tablist">'
+            + "".join(f'<button data-tab="{k}"{on if i == 0 else ""}>{n}</button>' for i, (k, n) in enumerate(tabs)) + "</div>")
+
+
+def analyses_section():
+    """History → Analyses: config.json → analyses, the athlete's one-off analysis pages (usually frozen copies), newest first."""
+    items = sorted(CFG.get("analyses", []), key=lambda a: a.get("date", ""), reverse=True)
+    if not items:
+        return ""
+    def tile(a):
+        when = date.fromisoformat(a["date"]).strftime("%-d %b %Y") if a.get("date") else ""
+        foot = " · ".join(x for x in (when, escape(a.get("summary", ""))) if x)
+        return f'<a class="tile" href="{escape(a["href"])}"><div class="value sm">{escape(a["title"])} →</div><div class="foot">{foot}</div></a>'
+    return (f'<h2 id="analyses">Analyses</h2><p class="desc">One-off analyses, newest first. Each is a snapshot as of its date: '
+            f'its numbers are not refreshed, the other pages are.</p><div class="grid links">{"".join(tile(a) for a in items)}</div>')
+
+
 def history():
     end = date.fromisoformat(UPDATED)
     wk = weekly_km()
@@ -227,9 +249,11 @@ def history():
             "monthly": mseries, "gaps": [{"x0": ms(a.isoformat()), "x1": ms(b.isoformat())} for a, b, _ in breaks(56)]}
     shoe_html, shoe_data, shoe_script = shoes_section(pkeys)
     data.update(shoe_data)
+    an_html = analyses_section()
+    tabs = tab_bar([("volume", "Volume"), *([("shoes", "Shoes")] if shoe_html else []), *([("analyses", "Analyses")] if an_html else [])])
     body = f"""
 <h1>Running history</h1>
-<p class="lede">Every run since {RUNS[0]['start_local'][:10]}: volume by week, season or year and month, the breaks in between, and the shoes.
+<p class="lede">Every run since {RUNS[0]['start_local'][:10]}: volume by week, season or year and month, the breaks in between{", the shoes" if shoe_html else ""}{", and the one-off analyses" if an_html else ""}.
 Races, PRs and build-ups are on <a href="races.html">Races</a>.</p>
 {tiles([
     ("Runs", str(len(RUNS)), f"{years[0]}–{years[-1]}"),
@@ -238,6 +262,8 @@ Races, PRs and build-ups are on <a href="races.html">Races</a>.</p>
      by_period(lambda m: f"{so_far(m)[2]} to the same date: {dist_txt(so_far(m)[3], ".0f")}", "span")),
     ("Longest run", f"{dist_txt((longest_run.get('distance') or 0) / 1000, ".1f")}", longest_run["start_local"][:10]),
 ])}
+{tabs}
+<section data-tab="volume">
 <h2>Volume</h2>
 {card("c-cal", "Weekly distance", "Each square is a week (Monday start); one row per " + by_period(lambda m: "season, starting in September" if m == "season" else "calendar year", "span") + f". Darker = more {DIST_U}.")}
 {card("c-years", "Distance by type of run, per season or year", f"Type from the run name plus a few hand overrides; easy vs steady from heart rate. Seasons run 1 Sep → 31 Aug; switch to calendar years at the top. Hover a segment for {DIST_U}.",
@@ -247,10 +273,12 @@ Races, PRs and build-ups are on <a href="races.html">Races</a>.</p>
 <div class="card"><h3>Breaks of 3+ weeks</h3><p class="desc">Average weekly {DIST_U} in the 4 weeks before the break and the 4 weeks after returning.{f" Since {RECENT_TXT}; older breaks below." if old_brk else ""}</p>
 {table(brk_cols, [r for r in brk_rows if r[1] >= RECENT], num_cols=(2, 3, 4))}
 {details(f"Breaks before {RECENT_TXT} ({len(old_brk)})", table(brk_cols, old_brk, num_cols=(2, 3, 4))) if old_brk else ""}</div>
-{shoe_html}"""
+</section>
+{f'<section data-tab="shoes" hidden>{shoe_html}</section>' if shoe_html else ""}
+{f'<section data-tab="analyses" hidden>{an_html}</section>' if an_html else ""}"""
     script = r"""
 onPeriod(p=>{fresh($('#c-cal'),h=>calendar(h,{weeks:DATA.weeks[p],thresholds:[1,10,20,30,40],lab:p==='season'?52:36}));
   fresh($('#c-years'),h=>barChart(h,{height:260,cats:DATA.cats[p],series:DATA.perType[p],y:{fmt:'km'},ml:54,total:true}))});
 lineChart($('#c-monthly'),{height:240,x:{type:'time'},y:{fmt:'km',min:0},bands:DATA.gaps,series:[{name:'km',color:'var(--s1)',points:DATA.monthly}],crosshair:true,ml:54});
 """ + shoe_script
-    return page("history.html", "Running history", "Ten years of running volume by week, season or year and month, breaks and shoes.", body, data, script, UPDATED, periods=True)
+    return page("history.html", "Running history", "Running volume by week, season or year and month, breaks, shoes and one-off analyses.", body, data, script, UPDATED, periods=True)

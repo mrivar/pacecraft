@@ -450,6 +450,20 @@
     "maxItems": 3
    }
   },
+  "analyses": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": ["href", "title"],
+    "properties": {
+     "href": {"type": "string"},
+     "title": {"type": "string"},
+     "date": {"type": "string", "format": "date"},
+     "summary": {"type": "string"}
+    },
+    "additionalProperties": false
+   }
+  },
   "plugins": {
    "type": "array",
    "items": {

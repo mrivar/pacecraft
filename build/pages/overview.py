@@ -193,6 +193,16 @@ def day_items(dd, planned, today, ready=None):
     return out
 
 
+def goal_race_items(dd, day_plan):
+    """A goal race (races.json → goals) on a day whose plan has no race (not written into the plan yet, or after its end):
+    a planned race entry, so it shows on the calendar like the ones in the plan."""
+    if any(x["t"] == "race" for x in day_plan):
+        return []
+    return [{"t": "race", "txt": f'RACE · {g["race"]}' + (f' · target {g["target"]}' if g.get("target") and g["target"] != "to decide" else "") + " · not in the plan yet",
+             **({"km": g["distance_km"]} if g.get("distance_km") else {})}
+            for g in RACES_DOC["goals"] if g["date"] == dd.isoformat()]
+
+
 def month_calendar(months, today):
     """Month views (first day of each month in `months`), one shown at a time with ‹ › to move: rows are plan weeks (Mon–Sun)
     with a week column, day cells show short planned/done entries; clicking a day or a week shows its details below the grid."""
@@ -208,7 +218,7 @@ def month_calendar(months, today):
             days = week_days(w) if w else {d: [] for d in DAYS}
             for i, d in enumerate(DAYS):
                 dd = wk + timedelta(days=i)
-                planned = [race_day_note(x, dd) for x in days[d] if x["t"] != "rest"]
+                planned = [race_day_note(x, dd) for x in days[d] if x["t"] != "rest"] + goal_race_items(dd, days[d])
                 rd = readiness_day(dd) if dd <= today else None
                 items = day_items(dd, planned, today, rd and rd[0])
                 states = {x[2].split()[0] for x in items}
@@ -359,8 +369,9 @@ def overview():
     while first < m0:
         cal_months.append(first)
         first = (first + timedelta(days=32)).replace(day=1)
-    # future: every month the plan reaches (at least the next one)
+    # future: every month the plan or a goal race reaches (at least the next one)
     last = max([date.fromisoformat(PLAN["weeks"][-1]["start"]) + timedelta(days=6)] if PLAN["weeks"] else [], default=m0)
+    last = max([last] + [date.fromisoformat(g["date"]) for g in RACES_DOC["goals"]])
     last = max(last, (m0 + timedelta(days=32)).replace(day=1))
     while m0 <= last:
         cal_months.append(m0)
@@ -404,6 +415,7 @@ def overview():
              ("fitness.html", "Fitness", f"Pace at {REF_HR} bpm, HR at fixed paces, drift on long runs."),
              ("races.html", "Races", "Next races and race plans, endurance curve, results, PRs, build-ups."),
              ("history.html", "History", "Volume by week, season and month, breaks and shoes."),
+             *([("history.html#analyses", "Analyses", f"{len(AN)} one-off analys{'is' if len(AN) == 1 else 'es'}; newest: {escape(max(AN, key=lambda a: a.get('date', ''))['title'])}.")] if (AN := CFG.get("analyses", [])) else []),
              *[tuple(x) for x in CFG.get("links", [])]]  # config.json → links: [href, title, description] of the athlete's own pages
     links = '<div class="grid links">' + "".join(f'<a class="tile" href="{h}"><div class="value sm">{n} →</div><div class="foot">{d}</div></a>' for h, n, d in pages) + "</div>"
 
