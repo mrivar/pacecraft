@@ -262,12 +262,14 @@ def month_calendar(months, today):
             '<button type="button" class="cal-ny" aria-label="A year ahead" title="A year ahead">»</button>'
             '<button type="button" class="cal-today">Today</button></div><p class="small cal-stale" hidden></p>' + "".join(panes)
             + '<p class="small cal-key"><b>E</b> easy · <b>L</b> long · <b>Q</b> quality · <b>R</b> race · ' + "".join(f'<b>{t["abbr"]}</b> {t["label"].lower()} · ' for t in TEAM.values()) + '<b>Lg</b> legs · '
-              '<b>Up</b> upper body' + "".join(f' · <b>{ab}</b> {sp}' for sp, ab in CALENDAR_SPORTS.items()) + '. Faded = planned, ✗ = missed, ↷ = leg session done another day of the week. A green day = everything planned for it done (today too, as soon as it is), amber = part of it, red = none of it. A dot marks an amber or red readiness morning (red: HRV below range two mornings running or resting HR 5+ over its 7-day average; amber: one low HRV morning, resting HR 3+ over, or a night under 6 h); a hard run (long, tempo, intervals, race) on such a morning is underlined in that colour. Tap a day or a week for details.</p></div>')
+              '<b>Up</b> upper body' + "".join(f' · <b>{ab}</b> {sp}' for sp, ab in CALENDAR_SPORTS.items()) + '. Faded = planned, ✗ = missed, ↷ = leg session done another day of the week. A green day = everything planned for it done (today too, as soon as it is), amber = part of it, red = none of it. A dot marks an amber or red readiness morning (red: HRV below range two mornings running or resting HR 5+ over its 7-day average; amber: one low HRV morning, resting HR 3+ over, or a night under 6 h); a hard run (long, tempo, intervals, race) on such a morning is underlined in that colour. Tap a day or a week for details; then the arrow keys move between days.</p></div>')
 
 
 # month switching and day/week details for month_calendar.
 # The today marker follows the browser's date (as on the German progress page): today outline, past fading, current week,
 # opened month/day. Tints, week km and readiness stay as of the data date (data-asof), and a note says so when it's older.
+# Keyboard, once a day has focus (clicked or tabbed to): ← → a day, ↑ ↓ a week, Page Up / Down a month, Home / End the
+# week's Monday / Sunday, Esc closes the details. The month follows the day; it stops at the calendar's first and last month.
 CAL_JS = r"""
 (function(){const cal=document.querySelector('.cal');if(!cal)return;const ms=[...cal.querySelectorAll('.calm')];
   const n=new Date(),LIVE=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0'),AS=cal.dataset.asof;
@@ -284,7 +286,17 @@ CAL_JS = r"""
   const show=j=>{i=j;ms.forEach((m,n)=>m.hidden=n!==i);t.textContent=ms[i].dataset.title;pv.disabled=i===0;nx.disabled=i===ms.length-1;py.disabled=i<12;ny.disabled=i+12>=ms.length};
   ms.forEach(m=>{pick(m,m.dataset.sel);m.querySelectorAll('button[data-k]').forEach(b=>b.onclick=()=>{const on=b.classList.contains('sel');pick(m,on?'':b.dataset.k)})});
   const ti=ms.findIndex(m=>m.dataset.sel);cal.querySelector('.cal-today').onclick=()=>{if(ti<0)return;show(ti);pick(ms[ti],ms[ti].dataset.sel)};
-  pv.onclick=()=>show(i-1);nx.onclick=()=>show(i+1);py.onclick=()=>show(i-12);ny.onclick=()=>show(i+12);show(i)})();
+  pv.onclick=()=>show(i-1);nx.onclick=()=>show(i+1);py.onclick=()=>show(i-12);ny.onclick=()=>show(i+12);show(i);
+  const add=(k,n)=>new Date(Date.parse(k+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
+  const addM=(k,n)=>{let y=+k.slice(0,4),m=+k.slice(5,7)+n;y+=Math.floor((m-1)/12);m=(m-1)%12+1;if(m<1)m+=12;
+    const d=Math.min(+k.slice(8,10),new Date(Date.UTC(y,m,0)).getUTCDate());return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`};
+  cal.addEventListener('keydown',e=>{const b=e.target.closest&&e.target.closest('.cal-d[data-k]');if(!b||e.altKey||e.ctrlKey||e.metaKey)return;
+    const k=b.dataset.k,wd=(new Date(k+'T00:00:00Z').getUTCDay()+6)%7;
+    if(e.key==='Escape'){e.preventDefault();pick(ms[i],'');return}
+    const to={ArrowLeft:add(k,-1),ArrowRight:add(k,1),ArrowUp:add(k,-7),ArrowDown:add(k,7),PageUp:addM(k,-1),PageDown:addM(k,1),Home:add(k,-wd),End:add(k,6-wd)}[e.key];
+    if(!to)return;e.preventDefault();
+    const j=ms.findIndex(m=>m.dataset.m===to.slice(0,7)),nb=j<0?null:ms[j].querySelector(`.cal-d[data-k="${to}"]`);if(!nb)return;
+    if(j!==i)show(j);pick(ms[j],to);nb.focus()})})();
 """
 
 
