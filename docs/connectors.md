@@ -22,7 +22,7 @@ In the order a refresh pulls them:
 | `training_effect` | the watch's own load and training effect per activity | `coros_te_<date>.json` |
 | `other_sports` | other sports' sessions and their names | `coros_other_…`, `strava_other_…` |
 | `wellness` | daily health: HRV, resting HR, sleep, the watch's load | `coros_<date>.json`, `wellness_<connector>_<date>.json` |
-| `strength` | gym sessions set by set | `$SPORTS_CACHE_DIR/hevy/` |
+| `strength` | gym sessions set by set | `strength_<connector>_<date>.json` |
 | `workouts_out` | planned workouts sent to the watch (from the run review, not a refresh) | the watch |
 
 ## Choosing them: `config.json → sources`
@@ -108,6 +108,36 @@ The rules each connector keeps:
 - **Snapshots are added, never edited.** Later ones override earlier ones by id or date.
 - **Stdlib only**, like the rest of the engine. Keys come from the environment, never from a file that's committed.
 - **Imports are free of side effects**: `connectors.py` imports every connector to read its declaration.
+
+## Strength: gym apps
+
+Every gym app's connector writes the same snapshot (`schemas/snapshot.strength.json`), and nothing after it knows
+which app it was: `build/strength_log.py` merges them, `metrics.py` reads only that, and the pages name the app from
+each session's `app`.
+
+| Connector | App | How |
+|---|---|---|
+| `hevy` | Hevy | its API (Hevy Pro): every refresh, by itself |
+| `hevy_csv` | Hevy without Pro | the app's CSV export, dropped in `strength-files/` |
+| `strong_csv` | Strong | the app's CSV export (Strong has no API), dropped in `strength-files/` |
+
+- **Only what changed.** A pull lists everything the source has and `strength_log.write_changes` writes the sessions
+  that are new or changed since the connector's previous snapshots, plus `{id, deleted: true}` for one the app no
+  longer has. A daily pull of a long history adds a few lines; a pull with no change writes nothing.
+- **Only what the source says.** A connector leaves out muscles, equipment and type when its app doesn't give them;
+  the engine fills them from the exercise name (`build/exercises.py`: `python3 exercises.py "<name>"` shows what it
+  makes of one). Hevy's API gives its own, which win. Names are read in English: set the app to English before exporting.
+- **kg and metres.** A CSV connector converts: the column's name says the unit (`weight_lbs`), else a unit column,
+  else the athlete's units.
+- **The same session from two apps** (a history imported from Strong into Hevy, or an export next to the API): sessions
+  of two connectors starting within 10 minutes are one; the first to bring it owns it (by snapshot date; the same day,
+  the connector named first in `sources.strength`), the other's id goes in `alt_ids`.
+- **CSV exports:** `strength-files/` in the project folder (`config.json → strength_files`); each refresh reads the
+  newest export of each app there, told apart by its header. An export holds the whole log, so it is complete:
+  a session missing from it was deleted in the app.
+- **A new app:** a CSV export is a `Format` in a short file (copy `strong_csv.py`: its columns, date format and set
+  types; `sources/_strength_csv.py` does the rest); an API is a script connector that builds the sessions and calls
+  `strength_log.write_changes` (copy `hevy.py`).
 
 ## Routes: which connectors for which watch
 

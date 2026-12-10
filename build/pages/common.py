@@ -1,5 +1,6 @@
 """Shared by every page: data loading, the slots that plugins and insights.json fill, formatting helpers, health merge."""
 
+import collections
 import importlib.util
 import math
 import json
@@ -68,6 +69,9 @@ STRENGTH_REVIEWS = load_data("strength_reviews.json", {"entries": []})["entries"
 OTHER = load_data("activities.json", {"activities": []})["activities"]
 STRENGTH_DOC = load_data("strength.json", {})
 STRENGTH = STRENGTH_DOC.get("sessions", [])
+# The gym app(s) the sessions came from, as the pages name them ("Hevy", "Strong and Hevy"): most sessions first
+_apps = collections.Counter(x.get("app") or "Hevy" for x in STRENGTH)  # sessions from before `app` existed were Hevy's
+GYM_APP = " and ".join(a for a, _ in _apps.most_common()) or "your gym app"
 OTHER_SPORTS = STRENGTH_DOC.get("other_sports", [])
 
 
@@ -413,8 +417,8 @@ PAGE_SOURCES = {
          ("Core training builds trunk strength a lot but transfers only modestly to performance; in climbers dynamic and isometric core work both helped",
           ["prieske", "saeterbakken_climb"])],
         [("Balance ratios (pull : push, posterior : quads, single-leg, calves and legs sets a week)", "rules of thumb for a runner who lifts, not lab norms"),
-         ("Movement patterns, regions and session focus", "grouping by exercise name and Hevy's muscle groups"),
-         ("Pairing watch sets with Hevy sets, inferred sets", "own method, checked on the Jun–Oct 2026 sessions"),
+         ("Movement patterns, regions and session focus", "grouping by exercise name and the app's muscle groups (from the name when the app has none)"),
+         ("Pairing watch sets with the app's sets, inferred sets", "own method, checked on the Jun–Oct 2026 sessions"),
          ("Climbing attempts from heart rate", "own method, thresholds chosen on 8 recordings (Nov 2025 – Sep 2026)"),
          ("About 10–12 hard core sets a week; the exercise choice for running and climbing", "rule of thumb from the general volume research, not a core-specific study")]),
     "load.html": (

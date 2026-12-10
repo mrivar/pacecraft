@@ -9,7 +9,7 @@ from pathlib import Path
 
 from config import EASY_SHARE, LT1
 from config import REF_HR
-from .common import RUNS_PLUS, DAYS, DAY_NAMES, DIST_U, TEAM, team_txt, HEALTH, LB_PER_KG, LEG_ROUTINES, LEG_RX, OTHER, PHASES, PLAN, RACES_DOC, REVIEWS, RUNS, SERIES, STRENGTH, UPDATED, box, card, day, dist_txt, fdate, ms, page, score_badge, slot, table, v150_txt, v150_weekly, weekly_km, wt_txt
+from .common import GYM_APP, RUNS_PLUS, DAYS, DAY_NAMES, DIST_U, TEAM, team_txt, HEALTH, LB_PER_KG, LEG_ROUTINES, LEG_RX, OTHER, PHASES, PLAN, RACES_DOC, REVIEWS, RUNS, SERIES, STRENGTH, UPDATED, box, card, day, dist_txt, fdate, ms, page, score_badge, slot, table, v150_txt, v150_weekly, weekly_km, wt_txt
 from .load import load_events, mix_bars
 from .strength import routine_html
 from .weeks import SPIKE_DAYS, SPIKE_OVER, RUN_SESSIONS, day_done, planned_spikes, spike_pct, spike_txt, week_days
@@ -106,10 +106,10 @@ def leg_programme():
 {table(["", "Heavy", "Light"], lt.get("light", []))}</div>
 <div class="grid two">
 {"".join(box(b["kind"], b["title"], b["html"].replace("{since}", since)) + "\n" for b in lt.get("boxes", []))}</div>
-<div class="card"><h3>Your leg days (Hevy)</h3><p class="desc">{len(legs)} leg sessions since {since}{last}. "Heavy" means the weight, not the effort: a weight you can only lift {HEAVY_REPS} times or fewer.
+<div class="card"><h3>Your leg days ({GYM_APP})</h3><p class="desc">{len(legs)} leg sessions since {since}{last}. "Heavy" means the weight, not the effort: a weight you can only lift {HEAVY_REPS} times or fewer.
 A set of 15 to failure is all-out but not heavy. The programme's main lifts are 4–6.</p>
 {table(["Date", "Session", "Heaviest sets", "Leg sets", f"Sets ≤ {HEAVY_REPS} reps", "Median reps"], rows, num_cols=(3, 4, 5))}</div>
-{card("c-lifts", "Heaviest set per session", "Last 12 months: leg lifts done in 3+ sessions, as logged in Hevy (dumbbell weights as Hevy records them). Hover for the reps.") if series else ""}"""
+{card("c-lifts", "Heaviest set per session", f"Last 12 months: leg lifts done in 3+ sessions, as logged in {GYM_APP} (dumbbell weights as the app records them). Hover for the reps.") if series else ""}"""
     return html, series
 
 

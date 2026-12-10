@@ -13,6 +13,8 @@
 # or, without Strava, your watch's activity files
 /activity-files/*
 !/activity-files/README.md
+# gym apps' CSV exports (Strong, Hevy without Pro): read into data/snapshots/, so the files themselves can go
+/strength-files/
 
 # the demo's generated files (demo/make_demo.py rebuilds them)
 /demo/data/

@@ -18,6 +18,7 @@ Only `timezone`, `hr` and `threshold_pace_s_per_km` are required. With nothing e
 | `drift_from` | first day of the drift chart on Fitness (ISO date) | `recent_from` |
 | `calendar_from` | first month of the overview calendar (ISO date) | two seasons back |
 | `sources` | which connector feeds each kind of data: `{"activities": "strava_mcp", "wellness": "intervals", "strength": "hevy", …}`, a name or a list ([connectors.md](connectors.md); `python3 build/connectors.py list`). A capability left out is off: without `strength` or `wellness`, the Strength or Recovery page isn't built nor in the header, and metrics.py skips it | none |
+| `strength_files` | the folder gym-app CSV exports go in (Strong, Hevy without Pro), absolute or relative to the project folder; read by the `strong_csv` and `hevy_csv` connectors | `strength-files` |
 | `activity_folders` | folders that fill themselves with new activity files (a phone app's export, Syncthing…), absolute or relative to the project folder; read by the `folder` connector (`sources.activities: "folder"`) | none |
 | `modules` | the older form of `sources`, still read: `{"strength": "hevy", "recovery": "coros"}` (recovery `"coros"` or `"intervals"`) means Strava's MCP for runs and shoes, that source for health, Hevy for strength. Ignored when `sources` is there | none |
 | `hr.rest`, `hr.max` | HR reserve for the TRIMP load | required |

@@ -1,4 +1,4 @@
-"""Per-run metrics → data/runs.json; Hevy strength sessions → data/strength.json.
+"""Per-run metrics → data/runs.json; gym sessions (strength_log.py) → data/strength.json.
 
 Reads the Strava export CSV, the post-export Strava snapshot(s) in data/snapshots/,
 and the stream cache written by extract.py. Stdlib only:
@@ -538,38 +538,36 @@ def watch_detail(fit: Path, hv: list[dict]):
             "spans": [sp + [nm or "", i >= len(act)] for i, (sp, nm) in sorted(enumerate(zip(spans, span_names)), key=lambda t: t[1][0][0])]}
 
 def strength_sessions(cache: Path, watch: list[dict]):
-    """Every Hevy workout, oldest first, with every exercise (pattern, muscle, working sets) and the watch's HR when a
-    strength recording overlaps it (≥ 50 % of the shorter span, or starts within 20 min). Returns (sessions, other sports)."""
-    f_ = cache / "hevy" / "workouts.json"
-    if not f_.exists():
+    """Every gym session of the strength connectors (strength_log.py: Hevy, a Strong or Hevy CSV export…), oldest first,
+    with every exercise (pattern, muscle, working sets) and the watch's HR when a strength recording overlaps it (≥ 50 %
+    of the shorter span, or starts within 20 min). Returns (sessions, other sports)."""
+    import strength_log
+    log = strength_log.sessions()
+    if not log:
         return [], watch_others(watch, set())
-    d = json.loads(f_.read_text())
-    tpl = d["templates"]
     used = set()
     out = []
-    for w in d["workouts"]:
-        start = datetime.fromisoformat(w["start_time"])
-        end = datetime.fromisoformat(w["end_time"])
+    for w in log:
+        start, end = w["start_dt"], w["end_dt"]
         n_sets = n_leg = 0
         legs, exercises, kept = [], [], []
         regions = {}
         for e in w["exercises"]:
-            t = tpl.get(e["exercise_template_id"], {})
-            sets = [s for s in e["sets"] if s["type"] != "warmup" and (s.get("reps") or s.get("duration_seconds"))]
+            sets = [s for s in e["sets"] if s.get("kind") != "warmup" and (s.get("reps") or s.get("seconds"))]
             if not sets:
                 continue
             kept.append(e)
-            muscle = t.get("primary_muscle_group")
-            pat = pattern_of(e["title"], muscle)
+            muscle = e.get("muscle")
+            pat = pattern_of(e["name"], muscle)
             n_sets += len(sets)
             regions[REGION[pat]] = regions.get(REGION[pat], 0) + len(sets)
-            rows = [[s.get("weight_kg"), s.get("reps"), s.get("duration_seconds")] for s in sets]
-            exercises.append({"name": e["title"], "muscle": muscle, "secondary": t.get("secondary_muscle_groups") or [],
-                              "type": t.get("type"), "pattern": pat,
+            rows = [[s.get("kg"), s.get("reps"), s.get("seconds")] for s in sets]
+            exercises.append({"name": e["name"], "muscle": muscle, "secondary": e.get("secondary") or [],
+                              "type": e.get("type"), "pattern": pat,
                               "sets": [r + [s.get("rpe")] for r, s in zip(rows, sets)]})
             if muscle in LEG_MUSCLES:
                 n_leg += len(sets)
-                legs.append({"name": e["title"], "muscle": muscle, "sets": rows})
+                legs.append({"name": e["name"], "muscle": muscle, "sets": rows})
         # focus ignores unclassified sets (region "other": handstand holds, rotator-cuff work); a shoulder day is mostly
         # delts by Hevy's primary muscle (press, raises, rear-delt flyes), which the push/pull regions split in two
         n_sh = sum(len(x["sets"]) for x in exercises
@@ -588,8 +586,8 @@ def strength_sessions(cache: Path, watch: list[dict]):
             hv, owner = [], []
             for e, src in zip(exercises, kept):
                 for s_ in src["sets"]:
-                    if s_.get("reps") or s_.get("duration_seconds"):
-                        hv.append({"kg": s_.get("weight_kg"), "reps": s_.get("reps"), "warm": s_["type"] == "warmup", "ex": e["name"]})
+                    if s_.get("reps") or s_.get("seconds"):
+                        hv.append({"kg": s_.get("kg"), "reps": s_.get("reps"), "warm": s_.get("kind") == "warmup", "ex": e["name"]})
                         owner.append(e)
             detail = watch_detail(cache / "fit_strength" / f"{hr['id']}.fit", hv)
             if detail and detail["aligned"]:
@@ -600,7 +598,7 @@ def strength_sessions(cache: Path, watch: list[dict]):
                     if not h["warm"]:
                         e["watch"].append(x)
         ls = start.astimezone(LOCAL_TZ)
-        out.append({"id": w["id"], "date": training_day(ls), "start_local": ls.strftime("%Y-%m-%dT%H:%M"),
+        out.append({"id": w["id"], "app": w["label"], "date": training_day(ls), "start_local": ls.strftime("%Y-%m-%dT%H:%M"),
                     "title": w["title"], "routine": routine_name(w["title"]), "minutes": round((end - start).total_seconds() / 60),
                     "sets": n_sets, "leg_sets": n_leg, "leg": is_leg_session(w["title"], n_sets, n_leg),
                     "focus": focus, "focus_share": None if focus_share is None else round(focus_share, 2), "regions": regions,
@@ -1366,7 +1364,7 @@ def main():
     slope_txt = f"{slope:.1f} bpm per m/s" if slope else "none (no HR streams yet)"
     print(f"{len(runs)} runs, {n_stream} with streams, pooled slope {slope_txt}; "
           f"{sum(1 for r in runs if 'coros' in r)} matched to COROS TE, {len(others)} other activities; "
-          f"{len(strength)} Hevy workouts, {sum(1 for x in strength if x['leg'])} leg sessions, {sum(1 for x in strength if x['hr'])} with watch HR; "
+          f"{len(strength)} gym sessions, {sum(1 for x in strength if x['leg'])} leg sessions, {sum(1 for x in strength if x['hr'])} with watch HR; "
           f"{len(other_sports)} other sports sessions")
 
 

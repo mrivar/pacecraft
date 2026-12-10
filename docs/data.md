@@ -40,6 +40,7 @@ Never edited, only added; later snapshots override earlier ones (by id or date).
 | `wellness` | the same `days` records from any other source, with `source` (e.g. `intervals.icu`, written by `build/sources/intervals.py` as `wellness_intervals_<date>.json`); `hrv_kind: sdnn` when the source has no RMSSD. No ranges needed: the build computes them |
 | `coros_te` | per run and load sport: label_id, sport (football always 1003), start_ts, load, aerobic_te, anaerobic_te, focus |
 | `coros_other` | strength and other-sport records: label_id, sport, start_ts, end_ts, avg_hr, sets, name |
+| `strength` (`strength_<connector>_<date>`) | gym sessions set by set from any strength connector (Hevy's API, a Strong or Hevy CSV export): id, start, end or minutes, title, exercises [{name, muscle, secondary, equipment, type, sets [{kind, kg, reps, seconds, meters, rpe}]}]. Only what changed since the connector's previous snapshots; `{id, deleted: true}` for a session gone from the app. Merged by `strength_log.py` ([connectors.md](connectors.md) → Strength) |
 | `<sport>` (day logs) | `days` [dates]: the full history of a sport in `config.json → sports.day_logs` |
 
 Plugins may add their own snapshot kinds (no schema here).
@@ -50,7 +51,7 @@ Plugins may add their own snapshot kinds (no schema here).
 |---|---|---|
 | `runs.json` | metrics.py | one row of metrics per run (see [metrics.md](metrics.md)), plus zones, reference paces, `hr_speed_slope`, shoes |
 | `activities.json` | metrics.py | team sports (config.json → sports.load) with load, watch training effect, `played`, `hr10`, `play` |
-| `strength.json` | metrics.py | every Hevy workout (sets, leg sets, focus, parts, regions, exercises with pattern and sets [kg, reps, s, rpe], `hr`, `watch`) + `other_sports` (watch recordings and day-log days; `source` = strava / coros / the app's name) |
+| `strength.json` | metrics.py | every gym session, from `strength_log.py` (`app`, sets, leg sets, focus, parts, regions, exercises with pattern and sets [kg, reps, s, rpe], `hr`, `watch`) + `other_sports` (watch recordings and day-log days; `source` = strava / coros / the app's name) |
 | `load.json` | build.py | 28-day load balance, phase targets, verdict, last 8 weeks, `spikes` (runs of the last 28 days and planned runs of the next 8 weeks > 10% longer than the longest of the previous 30 days, docs/metrics.md → Spikes): read by the run review |
 | `activity-files/activities.csv`, `activity-files/.imported/` | import_files.py | without a Strava archive: the runs found in `activity-files/`, in the archive's columns, with a copy of each file and `index.json` (what was read) |
 | `health.json` | build.py | the merged daily health data (`coros` + `wellness` snapshots, later ones winning per day; `source` when it isn't COROS); HRV baseline and range computed where the source gives none (`hrv_range: computed`) |
@@ -62,5 +63,5 @@ Plugins may add their own snapshot kinds (no schema here).
 `streams/<strava_id>.json.gz` (normalised per-run streams, written by extract.py), `fit/<strava_id>.fit` (watch FIT
 downloads), `fit_other/`, `streams_other/` (load sports), `fit_climb/`, `fit_strength/` (by watch label id),
 `fit_laps/` (any FIT with the watch's laps, matched by start time), `alt_strava/<strava_id>.json` (Strava's own
-altitude for runs recorded without one: `{source, d, alt}`, applied by `extract.py → apply_alt_patches()` by distance), `hevy/workouts.json` (hevy.py).
+altitude for runs recorded without one: `{source, d, alt}`, applied by `extract.py → apply_alt_patches()` by distance), `hevy/templates.json` (hevy.py: exercise templates already fetched; the older `hevy/workouts.json` is read until Hevy's first strength snapshot).
 A full Strava re-export can replace `$STRAVA_EXPORT_DIR` at any time; `extract.py --force` rebuilds the cache.

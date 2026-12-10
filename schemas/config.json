@@ -472,6 +472,10 @@
     "female"
    ],
    "description": "for the TRIMP weighting"
+  },
+  "strength_files": {
+   "type": "string",
+   "description": "the folder gym-app CSV exports go in (Strong, Hevy without Pro), absolute or relative to the project folder: read by the strong_csv and hevy_csv connectors (default strength-files)"
   }
  }
 }

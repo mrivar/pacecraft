@@ -68,10 +68,13 @@ build/
   connectors.py      the connectors: list, this project's refresh plan, an agent connector's steps, check, pull one,
                      check-run (is a route's heart rate detailed enough?)
   sources/           one connector per source (docs/connectors.md): strava_archive, files, folder (folders that fill
-                     themselves), strava_mcp (+ .md: the agent's steps), coros_mcp (+ .md), hevy (Hevy API → cache),
-                     intervals (runs, files, shoes, wellness), garmin (Garmin's personal API), polar (AccessLink),
+                     themselves), strava_mcp (+ .md: the agent's steps), coros_mcp (+ .md), hevy (Hevy API → strength snapshots),
+                     hevy_csv / strong_csv (gym apps' CSV exports in strength-files/), intervals (runs, files, shoes, wellness),
+                     garmin (Garmin's personal API), polar (AccessLink),
                      garmin_unofficial (opt-in: needs pip install garminconnect); _common.py: what they share
   snapshots.py       the snapshot kinds: file names (and older names still read) and schemas
+  strength_log.py    the gym log: every strength connector's snapshots merged (overrides, deletions, the same session from two apps)
+  exercises.py       an exercise's muscles, equipment and set type from its name, for apps that don't say
   routes.py          the ways in for each watch and phone (sources/routes.json): connectors, the athlete's steps, checks
   validate.py        inputs against schemas/
   check_same.py      regression check: outputs vs a saved folder or a git commit

@@ -1,0 +1,81 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Gym sessions from any strength source",
+ "description": "data/snapshots/strength_<connector>_<date>.json: gym sessions set by set, from any connector that provides `strength` (Hevy's API, a Strong or Hevy CSV export…; build/sources/). A snapshot holds the sessions that are new or changed since the source's previous snapshots, and a `deleted` entry for a session the source no longer has; later snapshots override earlier ones by id (build/strength_log.py). Weights are kg whatever the app shows. Fields a source doesn't have are left out, never guessed: the engine fills muscle, equipment and type from the exercise name (build/exercises.py).",
+ "type": "object",
+ "required": ["source", "fetched", "sessions"],
+ "properties": {
+  "source": {"type": "string", "description": "the app as the pages name it, e.g. Hevy, Strong"},
+  "fetched": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}", "description": "date of the pull (a time may follow)"},
+  "notes": {"type": "string"},
+  "sessions": {
+   "type": "array",
+   "items": {
+    "anyOf": [
+     {
+      "type": "object",
+      "required": ["id", "deleted"],
+      "additionalProperties": false,
+      "properties": {
+       "id": {"type": "string"},
+       "deleted": {"enum": [true], "description": "the source no longer has this session (deleted in the app)"}
+      }
+     },
+     {
+      "type": "object",
+      "required": ["id", "start", "title", "exercises"],
+      "additionalProperties": false,
+      "properties": {
+       "id": {"type": "string", "description": "the source's own id, or one made from the start and title when it has none (strong-<start>…); unique within the connector"},
+       "start": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}", "description": "ISO start; with an offset when the source has one, else local time"},
+       "end": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}", "description": "ISO end, same form as start; left out when unknown (the duration may stand in)"},
+       "minutes": {"type": ["integer", "number"], "minimum": 0, "description": "duration, when the source gives it but not an end"},
+       "title": {"type": "string", "description": "the session's name as logged (a routine's name, usually)"},
+       "notes": {"type": "string"},
+       "routine_id": {"type": ["string", "null"]},
+       "exercises": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": ["name", "sets"],
+         "additionalProperties": false,
+         "properties": {
+          "name": {"type": "string", "description": "as logged in the app, e.g. Squat (Barbell)"},
+          "app_id": {"type": ["string", "null"], "description": "the app's id for the exercise (Hevy's exercise template)"},
+          "muscle": {"$ref": "#/$defs/muscle"},
+          "secondary": {"type": "array", "items": {"$ref": "#/$defs/muscle"}},
+          "equipment": {"enum": ["barbell", "dumbbell", "kettlebell", "machine", "plate", "resistance_band", "suspension", "none", "other"]},
+          "type": {"enum": ["weight_reps", "reps_only", "bodyweight_reps", "bodyweight_weighted", "bodyweight_assisted", "duration",
+                            "distance_duration", "weight_duration", "short_distance_weight"],
+                   "description": "what a set records: weight × reps, reps only, bodyweight plus or minus kg, time, distance…"},
+          "notes": {"type": ["string", "null"]},
+          "superset": {"type": ["integer", "null"]},
+          "sets": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+             "kind": {"enum": ["warmup", "working", "drop", "failure"], "description": "working when the app doesn't say"},
+             "kg": {"type": ["integer", "number", "null"], "description": "weight in kg (dumbbells: as the app logs them)"},
+             "reps": {"type": ["integer", "null"], "minimum": 0},
+             "seconds": {"type": ["integer", "number", "null"], "minimum": 0},
+             "meters": {"type": ["integer", "number", "null"], "minimum": 0},
+             "rpe": {"type": ["integer", "number", "null"], "minimum": 0, "maximum": 10}
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ },
+ "$defs": {
+  "muscle": {"enum": ["abdominals", "abductors", "adductors", "biceps", "calves", "cardio", "chest", "forearms", "full_body", "glutes",
+                      "hamstrings", "lats", "lower_back", "neck", "quadriceps", "shoulders", "traps", "triceps", "upper_back", "other"]}
+ }
+}

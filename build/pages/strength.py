@@ -1,4 +1,4 @@
-"""strength.html: Hevy sessions, plan, routines, main lifts, balance, breaks, other sports."""
+"""strength.html: gym sessions, plan, routines, main lifts, balance, breaks, other sports."""
 
 import re
 import statistics as st
@@ -9,7 +9,7 @@ from html import escape
 from config import BODYWEIGHT_KG, DAY_LOG_SOURCE
 from metrics import ATTEMPT_RISE, ATTEMPT_SMOOTH, DAY_LOG_SPORTS
 
-from .common import TEAM, team_txt, BREAKS_FROM, BREAK_CONTEXT, DIST_U, LB_PER_KG, LEG_ROUTINES, OTHER, OTHER_SPORTS, RUNS, STRENGTH, STRENGTH_ORDER, STRENGTH_PLANS, STRENGTH_REVIEWS, UPDATED, WEIGHT_U, box, by_period, card, day, details, dist_txt, dur, fdate, ms, page, period_of, period_start, plugin_result, plugin_routine, points, rich, slot, sources_html, table, tiles, when_txt, win_panes, win_toggle, wt_txt
+from .common import GYM_APP, TEAM, team_txt, BREAKS_FROM, BREAK_CONTEXT, DIST_U, LB_PER_KG, LEG_ROUTINES, OTHER, OTHER_SPORTS, RUNS, STRENGTH, STRENGTH_ORDER, STRENGTH_PLANS, STRENGTH_REVIEWS, UPDATED, WEIGHT_U, box, by_period, card, day, details, dist_txt, dur, fdate, ms, page, period_of, period_start, plugin_result, plugin_routine, points, rich, slot, sources_html, table, tiles, when_txt, win_panes, win_toggle, wt_txt
 from .load import load_events, load_scale
 
 
@@ -254,7 +254,7 @@ def muscle_bars(b):
 
 def strength_page():
     if not STRENGTH:
-        return page("strength.html", "Strength", "Hevy strength sessions.", "<h1>Strength</h1><p>No Hevy data yet.</p>", {}, "", UPDATED)
+        return page("strength.html", "Strength", "Gym sessions.", "<h1>Strength</h1><p>No gym sessions yet.</p>", {}, "", UPDATED)
     end = date.fromisoformat(UPDATED)
     first = date.fromisoformat(STRENGTH[0]["date"])
     mon = lambda d: d - timedelta(days=d.weekday())
@@ -314,7 +314,7 @@ def strength_page():
     ]
     bal_tables = {v: table(["", "Now", "Aim", "Why"], [[n, ratio_cell(bal[v][key], BALANCE_REF[key], fmt), aim, why] for n, aim, why, key, fmt in ratio_rows], num_cols=(1,))
                   for v, *_ in wins}
-    bal_panes = [(v, lab, f'<div class="grid two"><div>{muscle_bars(bal[v])}<p class="small">Working sets a week by Hevy\'s primary muscle; colour = legs / push / pull / core. '
+    bal_panes = [(v, lab, f'<div class="grid two"><div>{muscle_bars(bal[v])}<p class="small">Working sets a week by primary muscle ({GYM_APP}\'s, else from the exercise name); colour = legs / push / pull / core. '
                           f'{bal[v]["total"]:.0f} sets and {bal[v]["sessions"]:.1f} sessions a week.</p></div><div>{bal_tables[v]}</div></div>') for v, lab, _ in wins]
 
     # leg patterns per month
@@ -401,7 +401,7 @@ def strength_page():
     easy_loads = [sum(r["load_split"]) * scale for r in RUNS if r["type"] in ("easy",) and r.get("load_split") and day(r) >= w0]
     gload = [{"name": lab, "color": col, "line": False, "dots": True, "r": 4,
               "points": [{"x": ms(x["date"]), "y": round(x["watch"]["load"] * scale), "title": re.sub(r"^[^\w(]+", "", x["title"]),
-                          "sub": f'{when_txt(x["date"])} · {x["minutes"]}\' in Hevy', "label": "load",
+                          "sub": f'{when_txt(x["date"])} · {x["minutes"]}\' in {GYM_APP}', "label": "load",
                           "extra": [{"value": f'{x["hr"]["avg"]} bpm', "label": "average HR"}]}
                          for x in timed if x["focus"] == k]} for k, lab, col in FOCUS]
     gload = [s_ for s_ in gload if s_["points"]]
@@ -549,8 +549,8 @@ def strength_page():
 {strength_plan_html(STRENGTH_PLANS[-1])}
 </section>
 <section data-tab="progress" hidden>
-<p class="lede">Every Hevy workout since {first.strftime("%-d %b %Y")} ({len(STRENGTH)} sessions), with the watch's heart rate where a recording overlaps it
-({len(with_hr)} sessions, from {hr0.strftime("%b %Y")}). Older sessions from the paper notebook (back to 2021) appear here as they're typed into Hevy.
+<p class="lede">Every {GYM_APP} session since {first.strftime("%-d %b %Y")} ({len(STRENGTH)} sessions), with the watch's heart rate where a recording overlaps it
+({len(with_hr)} sessions, from {hr0.strftime("%b %Y")}). Older sessions from the paper notebook (back to 2021) appear here as they're typed into {GYM_APP}.
 The plan, legs included, is on the <a href="#plan">Plan</a> tab; the leg sessions' timing and phases are on <a href="plan.html#legs">Plan → How it works</a>.</p>
 {tiles([
     ("Sessions, last 4 weeks", f"{len(strength_window(28)[0])}", f"{len(yr[0]) / yr[1]:.1f}/week over the last 12 months"),
@@ -562,17 +562,17 @@ The plan, legs included, is on the <a href="#plan">Plan</a> tab; the leg session
 ])}
 {strength_reviews_html()}
 <h2>Main lifts</h2>
-{card("c-lifts", "Estimated 1-rep max", f"Best set of each session, as {WEIGHT_U} × (1 + reps / 30) (<a href='#sources'>Epley formula</a>) from sets of {E1RM_MAX_REPS} reps or fewer; a session with only higher-rep sets (up to {E1RM_ROUGH_MAX}) is a hollow point, a rough estimate that the table leaves out. Dumbbell weights are the total of both, as Hevy logs them. {f"Pull-ups count your body weight ({wt_txt(BODYWEIGHT_KG)}, COROS profile) plus any added kg, so bodyweight and weighted sets compare directly. " if BODYWEIGHT_KG else "Pull-ups and dips need your body weight (config.json → body_weight_kg) to be estimated. "}A movement done with dumbbells and with a barbell shows both as separate lines: a barbell usually reads ~10–20% higher for the same strength (it is more stable), so a step where you switched is the equipment, not progress. Grouped like the plan’s days; in each group, movements done in the last {LIFT_RECENT_DAYS // 7} weeks come first (most sessions first), then older ones, dimmed. Movements done in {LIFT_MIN_SESSIONS}+ sessions; pick one above the chart.")}
+{card("c-lifts", "Estimated 1-rep max", f"Best set of each session, as {WEIGHT_U} × (1 + reps / 30) (<a href='#sources'>Epley formula</a>) from sets of {E1RM_MAX_REPS} reps or fewer; a session with only higher-rep sets (up to {E1RM_ROUGH_MAX}) is a hollow point, a rough estimate that the table leaves out. Dumbbell weights as {GYM_APP} logs them. {f"Pull-ups count your body weight ({wt_txt(BODYWEIGHT_KG)}, COROS profile) plus any added kg, so bodyweight and weighted sets compare directly. " if BODYWEIGHT_KG else "Pull-ups and dips need your body weight (config.json → body_weight_kg) to be estimated. "}A movement done with dumbbells and with a barbell shows both as separate lines: a barbell usually reads ~10–20% higher for the same strength (it is more stable), so a step where you switched is the equipment, not progress. Grouped like the plan’s days; in each group, movements done in the last {LIFT_RECENT_DAYS // 7} weeks come first (most sessions first), then older ones, dimmed. Movements done in {LIFT_MIN_SESSIONS}+ sessions; pick one above the chart.")}
 <div class="card"><h3>Summary</h3>{details("Best, latest and 6 months ago per lift", table(["Lift", "Sessions", f"Best e1RM ({WEIGHT_U})", "Latest", "Latest vs best", "vs 6 months ago"], lift_rows, num_cols=(1, 2, 3, 4, 5)))}</div>
 <h2>Consistency</h2>
 {card("c-weeks", "Sessions per week", f"Coloured by the session's focus: the routine's name when it names one area (Chest Day = push, Back Day = pull, Leg Day, Shoulder Day, Abs = core); mixed when it names two (Chest+Legs, Push+Pull), unless one region has at least 80% of the sets. With no area in the name, from the sets: core when at least half are core; else, leaving core, cardio, handstand holds and rotator-cuff sets out, shoulders when at least half are shoulder exercises (press, raises, rear-delt flyes), else the region (legs, push, pull) with at least half (a tie is mixed), else mixed. In the session log, ⚠ marks a named day where under half the sets matched its name. All time: {focus_note}.")}
-<div class="card"><h3>Per season</h3><p class="desc">Per week counts every week of the season up to today (or from the first Hevy session). Run {DIST_U}/week for context.</p>
+<div class="card"><h3>Per season</h3><p class="desc">Per week counts every week of the season up to today (or from the first gym session). Run {DIST_U}/week for context.</p>
 {by_period(season_rows)}</div>
 <div class="card"><h3>Breaks of {STRENGTH_BREAK}+ days</h3><p class="desc">Running, gym and climbing on one time axis since {BREAKS_FROM.strftime("%b %Y")}. A short return doesn't end a break:
 two breaks count as one when the return between them lasted {BREAK_RETURN_DAYS} days or less, or {BREAK_RETURN_N} sessions or fewer, and a short return followed by {BREAK_TAIL}+ more days off stays in the break too.
 Coloured = doing the sport, dashed = a break, ticks inside it = the short returns. Days = the whole span. Hover for details; running breaks with the {DIST_U} before and after are on <a href="history.html">History</a>.</p>
 {strip}
-<div style="margin-top:14px"><h4>Gym</h4><p class="desc">Between two Hevy sessions. The notebook backfill may fill some of the older ones.</p>
+<div style="margin-top:14px"><h4>Gym</h4><p class="desc">Between two gym sessions. The notebook backfill may fill some of the older ones.</p>
 {table(["Last session", "Back on", "Days", "Why"], gap_rows, num_cols=(2,))}</div>
 <div style="margin-top:14px"><h4>Climbing</h4><p class="desc">Between two climbing days ({DAY_LOG_SOURCE} or the watch).</p>
 {table(["Last session", "Back on", "Days"], c_gap_rows, num_cols=(2,))}</div></div>
@@ -581,17 +581,17 @@ Coloured = doing the sport, dashed = a break, ticks inside it = the short return
 <div class="card"><div id="w-bal"></div>{win_panes("bal", bal_panes)}</div>
 {card("c-patterns", "Leg work by movement, per month", "Working sets. Hinge and single-leg work build the hamstrings, glutes and hip control that running needs; squats and leg presses mostly the quads.")}
 <h2>Effort and heart rate</h2>
-{card("c-sess", "One session, set by set", f"Heart rate from the watch; shaded = a set. Hover for the exercise. Watch sets are paired with Hevy's in order, or by reps and weight when the counts differ; "
-      f"a set not pressed on the watch is placed at the heart-rate spike where it should be ({n_inferred} so far); {n_untimed} Hevy sets had no clear spike and stay untimed. Pick a session above the chart.")}
-{f"""<div class="card"><h3>Probably missing in Hevy</h3><p class="desc">Sets the watch recorded that no Hevy set matches (by order, reps and weight). Watch weights and reps are as typed or counted on the watch, so treat these as hints.</p>
+{card("c-sess", "One session, set by set", f"Heart rate from the watch; shaded = a set. Hover for the exercise. Watch sets are paired with {GYM_APP}'s in order, or by reps and weight when the counts differ; "
+      f"a set not pressed on the watch is placed at the heart-rate spike where it should be ({n_inferred} so far); {n_untimed} {GYM_APP} sets had no clear spike and stay untimed. Pick a session above the chart.")}
+{f"""<div class="card"><h3>Probably missing in {GYM_APP}</h3><p class="desc">Sets the watch recorded that no {GYM_APP} set matches (by order, reps and weight). Watch weights and reps are as typed or counted on the watch, so treat these as hints.</p>
 {table(["Date", "Session", "After", "Watch says", "Minute"], extra_rows, num_cols=(4,))}</div>""" if extra_rows else ""}
-<div class="card"><h3>Rest and effort by movement</h3><p class="desc">Sets paired with Hevy since {w0.strftime("%b %Y")}. Rest = until the next set started (pauses over {REST_MAX // 60}' left out).
+<div class="card"><h3>Rest and effort by movement</h3><p class="desc">Sets paired with {GYM_APP} since {w0.strftime("%b %Y")}. Rest = until the next set started (pauses over {REST_MAX // 60}' left out).
 Peak HR = highest in the set and the {20} s after it; drop = how far HR fell in the first minute of rest. For strength, heavy compound sets want 2–3' of rest; under {SHORT_REST} s suits accessories.</p>
 {table(["Movement", "Sets", "Set time", "Median rest", f"Rests < {SHORT_REST} s", "Peak HR", "HR drop 1'"], mv_rows, num_cols=(1, 2, 3, 4, 5, 6))}</div>
 {card("c-gload", "Load per gym session", f"From heart rate, the same way as runs{' and ' + team_txt(sep=' and ') if TEAM else ''}, in COROS units. For scale, an easy run since {w0.strftime('%b %Y')}: {data['easyLoad'] or '–'}. Heart rate misses most of what lifting costs the muscles, so this is the floor of a session's cost, not the whole of it.")}
 <div class="grid two">
 <div class="card"><h3>By focus</h3>{table(["Focus", "Sessions", "Avg HR", "Max HR", "Load", "Median rest"], focus_rows, num_cols=(1, 2, 3, 4, 5))}</div>
-{box("tip", "Log reps in reserve", f"<p>{n_rpe} of {n_sets} working sets have an RPE in Hevy. Log it on the <b>last set of each exercise</b>: RPE 10 = 0 reps left (failure), 9 = 1, 8 = 2, 7 = 3. "
+{box("tip", "Log reps in reserve", f"<p>{n_rpe} of {n_sets} working sets have an RPE in {GYM_APP}. Log it on the <b>last set of each exercise</b>: RPE 10 = 0 reps left (failure), 9 = 1, 8 = 2, 7 = 3. "
      "A last set at RPE 10 is fine on chest and back; on the leg programme's main lifts it should read 8 (2 in reserve). Once logged, effort × minutes can go into the training load next to runs and football.</p>")}
 </div>
 <h2>Sessions</h2>
@@ -602,7 +602,7 @@ Peak HR = highest in the set and the {20} s after it; drop = how far HR fell in 
 <section data-tab="other-sports" hidden>
 <h2>Other sports</h2>
 <div class="card"><h3>Gym, climbing, swimming, padel and more</h3><p class="desc">Sessions that aren't runs{' or ' + team_txt() if TEAM else ''}: count · hours per season or year, and median average HR.
-The gym row is every Hevy session, hours from Hevy, HR only from the watch-recorded ones.{slot("strength.html", "other-sports-desc")}{f' {team_txt(sep=" and ").capitalize()}: match by match on <a href="load.html#{next(iter(TEAM))}">Load</a>.' if TEAM else ''}
+The gym row is every {GYM_APP} session, hours from {GYM_APP}, HR only from the watch-recorded ones.{slot("strength.html", "other-sports-desc")}{f' {team_txt(sep=" and ").capitalize()}: match by match on <a href="load.html#{next(iter(TEAM))}">Load</a>.' if TEAM else ''}
 {log_txt}Not in the training load yet.</p>
 {by_period(o_table)}</div>
 
@@ -649,7 +649,7 @@ if(DATA.gload.length)lineChart($('#c-gload'),{height:240,x:{type:'time'},y:{fmt:
   hlines:DATA.easyLoad?[{y:DATA.easyLoad,text:'easy run '+DATA.easyLoad}]:[]});
 """
     # Sources go inside the Progress tab (sources=False: page() would append them after the tabs)
-    return page("strength.html", "Strength", "Hevy strength sessions: the plan, consistency, muscle balance, main lifts and heart rate.", body, data, script, UPDATED,
+    return page("strength.html", "Strength", "Gym sessions: the plan, consistency, muscle balance, main lifts and heart rate.", body, data, script, UPDATED,
                 periods=True, sources=False)
 
 
@@ -679,7 +679,7 @@ def strength_review_body(r):
             + sec("Went well", points(r.get("wins") or [], "good") if r.get("wins") else "")
             + sec("Watch out", points(r.get("flags") or [], "warn") if r.get("flags") else "")
             + sec("Plan changes", li(r.get("changes")))
-            + sec("Hevy routines", li(r.get("hevy")))
+            + sec(f"{GYM_APP} routines", li(r.get("hevy")))
             + sec("What to watch", li(r.get("watch_next")))
             + sec("Last review's watch items", li([f'**{x["item"]}**: {x["outcome"]}' for x in fu])))
 

@@ -21,6 +21,7 @@ KINDS = {
     "coros_other": ("snapshot.coros_other", ("coros_other_",)),
     "coros": ("snapshot.coros", ("coros_2",)),  # coros_<date>.json: the date makes it unique among the coros_ kinds
     "wellness": ("snapshot.wellness", ("wellness_",)),
+    "strength": ("snapshot.strength", ("strength_",)),  # gym sessions from any strength connector (strength_log.py)
 }
 
 

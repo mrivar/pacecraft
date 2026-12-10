@@ -29,7 +29,7 @@ from pathlib import Path
 
 ENGINE = Path(__file__).resolve().parent.parent
 # the athlete's files in a plain clone (everything .gitignore keeps out of the engine's repo)
-MOVE = ["config.json", "ATHLETE.md", "data", "plugins", "archive", "LOCAL_CHANGES.md", ".cache", "assets"]
+MOVE = ["config.json", "ATHLETE.md", "data", "plugins", "archive", "LOCAL_CHANGES.md", ".cache", "assets", "strength-files"]
 FOLDERS = ["strava-export", "activity-files"]  # their contents move; the engine keeps its README in each
 GITIGNORE = """# Rebuilt at every update: the pages and the data generated from the inputs
 /*.html
@@ -43,6 +43,7 @@ GITIGNORE = """# Rebuilt at every update: the pages and the data generated from 
 # Big and re-downloadable: the run history and the stream cache
 /strava-export/
 /activity-files/
+/strength-files/
 /.cache/
 # Keys and machine settings
 .claude/settings.local.json
