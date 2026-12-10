@@ -20,6 +20,10 @@ strong that is; anything the doc doesn't cover, look up and check before advisin
 - From the user's message take: pain (where, how bad 0–10, gone by the next morning?), illness, missed or moved
   sessions, travel, fixed dates (matches, races), how sessions felt. If something decisive is missing, ask **one**
   short question; otherwise go on and state the assumption.
+- **Settings changed since the last review** (`data/settings_log.json`, written by the pages' Settings dialog, newer
+  than the last `reviews.json` entry): name each one and its reason, and read the numbers it moves accordingly (a
+  higher LT1 makes more runs easy, a new reference HR restarts the pace trend, new zones move time in zone). Never
+  report such a jump as a change in fitness. A change that looks wrong for the evidence: say so, and propose the value.
 - **Team-sport dates** (a sport in `config.json → sports.load`: football, basketball…): dates the athlete gives are
   fixed. Record them in `plan.json → sport_dates → <sport>` (anything to remember in `sport_notes`), put the match in
   that week (`{"t": "<sport>", "txt": …}` on its day) and rearrange the week as `plan.json → swaps → <sport>` says (or

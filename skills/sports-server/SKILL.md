@@ -61,7 +61,9 @@ set up the cache sync (`docs/server.md` → Where the data lives).
 ## 7. Check and note
 
 - From the phone: the pages load (the password asked once, on the public route), the Refresh button shows, a Refresh
-  runs and the page reloads with the new data; the panel's "Last" line says ✓ (and "git ✓" with git sync).
+  runs and the page reloads with the new data; the panel's "Last" line says ✓ (and "git ✓" with git sync). The gear
+  opens Settings with their values (show them it: `docs/server.md` → The Settings button; they may want it off:
+  `config.json → server.settings: false`).
 - Not reachable from outside the private network, or the password required: check from a device that shouldn't get
   in.
 - Write in the athlete file what was set up: where it runs, how it's reached (no secrets: say "the token is in

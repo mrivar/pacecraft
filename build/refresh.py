@@ -2,6 +2,7 @@
 
     python3 refresh.py                   # validate → script connectors → extra steps → extract → metrics → build
     python3 refresh.py --against REF     # then compare the outputs with a reference (check_same.py)
+    python3 refresh.py --rebuild         # no pulls: validate → metrics → build (after a settings change, serve.py)
 
 Only agent connectors (the Strava and COROS MCPs) need an agent: it follows their steps first
 (`python3 connectors.py plan` lists them), writing snapshots into data/snapshots/ (formats in ../schemas/), then runs
@@ -46,8 +47,13 @@ def run(label, cmd, must=True):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--against", metavar="COMMIT_OR_FOLDER", help="after building, compare the outputs with this reference")
+    ap.add_argument("--rebuild", action="store_true", help="pull nothing: validate, measure the runs again and build (a settings change)")
     args = ap.parse_args()
     run("validate", ["validate.py"])
+    if args.rebuild:  # config.json changed (the Settings dialog): the streams are as they were, only what's read from them moves
+        run("metrics", ["metrics.py"])
+        run("build", ["build.py"])
+        return
     if FROM_FILES:  # no Strava archive: the activity-file folder stands in for it
         run("activity files", ["import_files.py"])
     steps, problems = refresh_steps()

@@ -94,6 +94,8 @@ build/
   guide.py           guide.html: the setup checklist while setting up, then the athlete's guide (what to ask; every skill must be in its ASK list)
   open_page.py       open a page in the web browser (not the app that owns .html files)
   serve.py           server mode: serves the pages with a Refresh button (refresh.py, or the agent), docs/server.md
+  settings.py        server mode's Settings dialog: the keys it may change, checks, config.json's layout, the change log
+  settings_ui.js/.css  the dialog itself (served by serve.py, loaded by the header's gear button)
   make_project.py    a plain clone → the athlete's own git repo with pacecraft as a submodule (their data versioned)
   zones.py           HR zones from what the athlete knows (watch zones, LTHR, a 30-min test, max HR, age) when the runs can't give them
   plan_start.py      the last 12 weeks in one table: where a new plan starts (sports-plan)

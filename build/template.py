@@ -617,14 +617,16 @@ OBSIDIAN_JS = r"""
 
 
 # Server mode (build/serve.py, docs/server.md): served over http(s) by serve.py, the header gets a Refresh button whose
-# panel starts a refresh (scripts, or the agent when configured), follows its log and reloads the page when it's done.
+# panel starts a refresh (scripts, or the agent when configured), follows its log and reloads the page when it's done,
+# and a Settings button (unless config.json → server.settings is false) that loads the dialog from the server the first
+# time it's pressed (api/settings.js and .css: build/settings_ui.*), so pages opened as files carry none of it.
 # Opened as a file or inside Obsidian there is no api/status to answer, and nothing is added.
 SERVER_JS = r"""
 (function(){if(!/^https?:$/.test(location.protocol))return;const h=document.querySelector('header.top');if(!h)return;
   const api=p=>new URL('api/'+p,location.href).href,esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const ago=t=>{if(!t)return'never';const m=Math.round((Date.now()-new Date(t))/6e4);return m<1?'just now':m<60?m+' min ago':m<2880?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago'};
   const NAMES={scripts:['Refresh','Pulls the apps with a key (no agent), then rebuilds the pages'],agent:['Refresh with the agent','Runs the agent for every source, then rebuilds: takes minutes and costs what the agent costs']};
-  let st=null,b=null,p=null,timer=null,seen=null;const bad=l=>l.exit!==0||(l.git&&!l.git.ok);
+  let st=null,b=null,p=null,timer=null,seen=null;const bad=l=>l.exit!==0||!!(l.git&&!l.git.ok);
   const icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>';
   function draw(log){const r=st.running,last=st.last||{};
     const lastAll=Object.entries(last).sort((a,c)=>(c[1].finished||'').localeCompare(a[1].finished||''))[0];
@@ -654,6 +656,14 @@ SERVER_JS = r"""
     const i=h.firstElementChild,th=i.querySelector('.theme');b=document.createElement('button');b.type='button';b.className='srv';b.innerHTML=icon;
     b.setAttribute('aria-label','Refresh the data');b.setAttribute('aria-expanded','false');i.insertBefore(b,th);
     p=document.createElement('div');p.className='srvp';p.hidden=true;i.appendChild(p);
+    if(j.settings){const g=document.createElement('button');g.type='button';g.className='srv set';g.title='Settings';
+      g.setAttribute('aria-label','Settings');g.setAttribute('aria-expanded','false');
+      g.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
+      i.insertBefore(g,b);
+      g.onclick=()=>{p.hidden=true;b.setAttribute('aria-expanded','false');g.setAttribute('aria-expanded','true');const go=()=>PacecraftSettings.open(api);
+        if(window.PacecraftSettings)return go();const l=document.createElement('link');l.rel='stylesheet';l.href=api('settings.css');document.head.appendChild(l);
+        const s=document.createElement('script');s.src=api('settings.js');s.onload=go;s.onerror=()=>g.setAttribute('aria-expanded','false');document.head.appendChild(s)}
+      if(/^#settings\b/.test(location.hash))g.click()}
     if(i.scrollWidth>i.clientWidth+1)h.classList.add('compact');
     b.onclick=e=>{e.stopPropagation();p.hidden=!p.hidden;b.setAttribute('aria-expanded',String(!p.hidden));if(!p.hidden)poll()};
     document.addEventListener('click',e=>{if(!p.hidden&&!p.contains(e.target)&&e.target!==b){p.hidden=true;b.setAttribute('aria-expanded','false')}});

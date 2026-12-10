@@ -27,6 +27,11 @@ The API, all relative to the pages (works behind a proxy's sub-path):
     GET  api/log?mode=scripts    the newest refresh's output (its last 300 lines)
     POST api/refresh?mode=…      start one ("scripts" or "agent"); 202, or 409 when one is running. Needs the header
                                  X-Pacecraft: 1, which another site's page can't send (no cross-site posts)
+    GET  api/settings            what the Settings dialog shows (settings.py → snapshot); api/settings.js, .css: the dialog
+    POST api/settings            {set: {key: value}, was: {key: value}, why}: checked (400 with {errors}), refused when
+                                 config.json changed meanwhile (409); else a "settings" run writes it after the git pull
+                                 and rebuilds (refresh.py --rebuild). Same header. config.json → server.settings: false
+                                 turns the dialog off.
 config.json → server.git_sync: the project is a git repo with other copies (a laptop): pull before each refresh,
 commit the project folder and push after a good one (class Git). Without pages yet (a fresh clone: they aren't in
 git), the first thing it does is build them. Logs and the last runs: $SPORTS_CACHE_DIR/server/. Stdlib only.
@@ -77,11 +82,13 @@ for _i, _a in enumerate(sys.argv):
 
 from config import CACHE_DIR, CFG, ISOLATED, ROOT  # noqa: E402
 from connectors import env, refresh_steps, scripts_to_run  # noqa: E402
+import settings  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 STATE_DIR = CACHE_DIR / "server"
 SERVER = CFG.get("server", {})
-TIMEOUT_MIN = {"scripts": 30, "agent": SERVER.get("agent_timeout_min", 45)}
+TIMEOUT_MIN = {"scripts": 30, "agent": SERVER.get("agent_timeout_min", 45), "settings": 30}
+SETTINGS_ON = SERVER.get("settings", True) is not False
 LOG_LINES = 300
 
 # The engine's folder as the agent sees it from the project folder: "engine/" when pacecraft is a submodule, "" when the
@@ -179,13 +186,16 @@ class Jobs:
         """(argv, working folder) for a mode, or None when it isn't available."""
         if mode == "scripts":
             return [sys.executable, str(HERE / "refresh.py")], HERE
+        if mode == "settings":  # config.json changed: measure the runs again and rebuild, pulling nothing
+            return [sys.executable, str(HERE / "refresh.py"), "--rebuild"], HERE
         cmd = SERVER.get("agent_command")
         if mode == "agent" and cmd:
             return [AGENT_PROMPT if a == "{prompt}" else a for a in cmd], ROOT
         return None
 
-    def start(self, mode: str) -> str | None:
-        """Starts a refresh in the background; returns why it can't, or None."""
+    def start(self, mode: str, before=None) -> str | None:
+        """Starts a refresh in the background; returns why it can't, or None. before(log): runs after the git pull and
+        before the command (the settings run writes config.json there) and returns the commit message; raising stops it."""
         cmd = self.command(mode)
         if not cmd:
             return f"no such refresh: {mode}"
@@ -193,32 +203,33 @@ class Jobs:
             if self.running:
                 return f"a refresh ({self.running['mode']}) is already running"
             self.running = {"mode": mode, "started": now()}
-        threading.Thread(target=self._run, args=(mode, *cmd), daemon=True).start()
+        threading.Thread(target=self._run, args=(mode, *cmd, before), daemon=True).start()
         return None
 
-    def _run(self, mode, argv, cwd):
+    def _run(self, mode, argv, cwd, before=None):
         log = STATE_DIR / f"{mode}.log"
         e = {**env(), "SPORTS_ROOT": str(ROOT), "PYTHONUNBUFFERED": "1"}
         code, git = None, None
         with log.open("w") as out:
-            out.write(f"── {mode} refresh, started {self.running['started']}\n")
+            out.write(f"── {'settings change' if mode == 'settings' else mode + ' refresh'}, started {self.running['started']}\n")
             out.flush()
             sync = Git(out) if SERVER.get("git_sync") else None
             if sync:
                 git = sync.pull()
-            try:
-                p = subprocess.Popen(argv, cwd=cwd, env=e, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+            message = f"pacecraft: {mode} refresh {datetime.now().strftime('%Y-%m-%d %H:%M')}"
+            if before and git:  # the pull failed: a change written now could clash with what the other copy has
+                out.write("\n── not saved: the git pull failed (see above)\n")
+                code = 1
+            elif before:
                 try:
-                    code = p.wait(timeout=TIMEOUT_MIN[mode] * 60)
-                except subprocess.TimeoutExpired:
-                    p.kill()
-                    code = p.wait()
-                    out.write(f"\n── stopped after {TIMEOUT_MIN[mode]} minutes\n")
-            except OSError as err:  # the agent's program isn't installed, say
-                out.write(f"\n── couldn't start {argv[0]}: {err}\n")
-                code = 127
+                    message = before(out) or message
+                except Exception as err:  # noqa: BLE001  (a conflict, a value that no longer passes: nothing is written)
+                    out.write(f"\n── not saved: {err}\n")
+                    code = 1
+            if code is None:
+                code = self._command(mode, argv, cwd, e, out)
             if sync and code == 0 and git is None:  # pulled cleanly: commit and push what the refresh changed
-                git = sync.push(f"pacecraft: {mode} refresh {datetime.now().strftime('%Y-%m-%d %H:%M')}")
+                git = sync.push(message)
             elif sync and git is None:
                 git = {"ok": False, "say": "refresh failed, nothing pushed"}
             out.write(f"\n── finished {now()}, exit {code}" + (f" · git: {git['say']}" if git else "") + "\n")
@@ -228,6 +239,20 @@ class Jobs:
                 self.last[mode]["git"] = git
             self.running = None
             self.path.write_text(json.dumps(self.last, indent=1))
+
+    @staticmethod
+    def _command(mode, argv, cwd, e, out) -> int:
+        try:
+            p = subprocess.Popen(argv, cwd=cwd, env=e, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+        except OSError as err:  # the agent's program isn't installed, say
+            out.write(f"\n── couldn't start {argv[0]}: {err}\n")
+            return 127
+        try:
+            return p.wait(timeout=TIMEOUT_MIN[mode] * 60)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            out.write(f"\n── stopped after {TIMEOUT_MIN[mode]} minutes\n")
+            return p.wait()
 
 
 def modes() -> dict:
@@ -305,7 +330,15 @@ class Handler(BaseHTTPRequestHandler):
         if api == "status":
             idx = ROOT / "index.html"
             built = datetime.fromtimestamp(idx.stat().st_mtime, timezone.utc).isoformat(timespec="seconds") if idx.exists() else None
-            return self.json(200, {"built": built, "running": self.jobs.running, "last": self.jobs.last, "modes": modes()})
+            return self.json(200, {"built": built, "running": self.jobs.running, "last": self.jobs.last, "modes": modes(),
+                                   "settings": SETTINGS_ON})
+        if api in ("settings", "settings.js", "settings.css"):
+            if not SETTINGS_ON:
+                return self.send(404, b"", "text/plain")
+            if api == "settings":
+                return self.json(200, settings.snapshot())
+            kind = "javascript" if api.endswith(".js") else "css"
+            return self.send(200, (HERE / f"settings_ui.{api.rsplit('.', 1)[1]}").read_bytes(), f"text/{kind}; charset=utf-8")
         if api == "log":
             mode = (q.get("mode") or ["scripts"])[0]
             log = STATE_DIR / f"{mode}.log"
@@ -332,13 +365,37 @@ class Handler(BaseHTTPRequestHandler):
         if not self.authorised():
             return
         api, q, _ = self.route()
-        if api != "refresh":
+        if api not in ("refresh", "settings") or (api == "settings" and not SETTINGS_ON):
             return self.send(404, b"", "text/plain")
         if self.headers.get("X-Pacecraft") != "1":  # a custom header: other sites' pages can't send it
             return self.json(403, {"error": "missing X-Pacecraft header"})
+        if api == "settings":
+            return self.save_settings()
         why = self.jobs.start((q.get("mode") or ["scripts"])[0])
         if why:
             return self.json(409 if "running" in why else 400, {"error": why})
+        self.json(202, {"running": self.jobs.running})
+
+
+    def save_settings(self):
+        """The Settings dialog's Save: check now (so the dialog can show what's wrong), write after the git pull."""
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            body = json.loads(self.rfile.read(n)) if 0 < n <= 65536 else None
+            new, was, why = body["set"], body["was"], str(body.get("why") or "")[:500]
+            assert isinstance(new, dict) and isinstance(was, dict) and new
+        except (ValueError, KeyError, TypeError, AssertionError):
+            return self.json(400, {"error": "expected {set: {key: value}, was: {key: value}, why}"})
+        cfg = settings.read()
+        moved = [k for k in new if k in settings.BY_KEY and settings.value(cfg, k) != was.get(k)]
+        if moved:
+            return self.json(409, {"error": "config.json changed since the dialog opened: reopen it", "keys": moved})
+        _, errs = settings.check_changes(new, was)
+        if errs:
+            return self.json(400, {"errors": errs})
+        why_not = self.jobs.start("settings", before=lambda out: settings.summary(settings.apply(new, was, why, out)))
+        if why_not:
+            return self.json(409, {"error": why_not})
         self.json(202, {"running": self.jobs.running})
 
 

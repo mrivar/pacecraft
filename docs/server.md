@@ -1,4 +1,4 @@
-# Server mode: the pages on a server, with a Refresh button
+# Server mode: the pages on a server, with Refresh and Settings buttons
 
 For an athlete who keeps the project on a server (a small VPS, an always-on box at home) and opens the pages from
 anywhere: a phone on the way to a run, a laptop at work. `build/serve.py` serves the pages and adds a **Refresh**
@@ -28,6 +28,39 @@ there is: nothing needs an agent. With MCP connectors (Strava's MCP, COROS's MCP
 or let the plain one refresh the rest and pull the MCPs from a conversation now and then; the panel says which
 sources were left. pacecraft has no Strava API connector: Strava's API policy forbids its data in any AI tool, a
 context window included, except through Strava's own MCP ([integrations.md](integrations.md) → Why not Strava's API).
+
+## The Settings button
+
+Next to Refresh, a gear opens the **Settings** dialog over the page (`build/settings_ui.js` and `.css`, loaded from the
+server the first time it's pressed; `build/settings.py` behind it). It changes the everyday part of `config.json`
+without a terminal or an agent: heart rate (rest, max, LTHR, LT1, zones, reference HR, easy share), pace (threshold,
+the paces of "HR at fixed paces"), body and recovery, shoe limits, display (units, time zone, season start, when the
+day starts) and the start of three date ranges. On a phone it is a full-screen sheet: the groups as a list with their
+current values, tapped into.
+
+- **Help from the athlete's own data** where it has some: the 30-day resting HR, the highest HR of the last two years,
+  the 10K races' heart rate and pace, LT1 ≈ 85% of LTHR (a rule of thumb, as on the pages), the reference HR's default
+  (LT1 − 5). Each comes with a *Use* button; nothing is changed until the athlete saves.
+- **Pictures for the values that are about the data:** the zones as a bar with draggable edges and LT1 marked (LT1
+  and the top of Z1 are separate settings: only the three-zone model ties LT1 to a boundary), the paces over a
+  histogram of the last 12 months' running (a pace with under 15 km near it is flagged: its line will be thin), the
+  shoes as one bar each with the two limits as lines across them, and the date ranges over a timeline of monthly
+  running with and without heart rate, each date naming the views it moves.
+- **Saving:** the bar at the bottom lists the changes; *Review & save* shows each old → new with what else moves
+  (LT1 re-sorts every run's easy share, the reference HR recomputes the whole trend…) and asks why (optional). The
+  server checks every value, the values against each other (rest < LT1 < LTHR ≤ max, zones below max, amber below
+  replace) and the schema, then, as one run like a refresh: git pull (with `git_sync`), writes `config.json`, appends
+  to `data/settings_log.json`, `refresh.py --rebuild` (validate → metrics → build, nothing pulled), commit and push.
+  The page follows the log and reloads. A value changed elsewhere since the dialog opened is refused, never overwritten.
+- **The change log** (`data/settings_log.json`, also in the dialog) is read by the next run review, so a changed
+  setting isn't taken for a change in fitness.
+- **Not editable here:** sources, plugins, the athlete's extra scripts, the server's own settings, run-name patterns,
+  sports, `rep_trace_from`, analyses and links. They run code or change how the data is read: by hand or by the
+  agent. The server refuses any key outside `settings.py → FIELDS`, whatever a request asks.
+- `config.json` is written in one fixed layout (two-space indent, anything that fits in 120 characters on one line;
+  `python3 build/settings.py --format` applies it by hand). Keys keep their order.
+- A page address ending in `#settings` opens the dialog, `#settings-<group>` on that group (`hr`, `pace`, `body`,
+  `shoes`, `display`, `dates`, `log`).
 
 ## Where it can run
 
@@ -114,7 +147,7 @@ for the project folder.
 
    Caddy fetches the HTTPS certificate itself. The token (step 3) is the password.
 
-5. **Check it** from the phone: the pages load, the Refresh button is in the header, a Refresh runs and the page
+5. **Check it** from the phone: the pages load, the Refresh and Settings buttons are in the header, a Refresh runs and the page
    reloads with the new data. From a terminal: `curl -u x:$TOKEN https://…/api/status`.
 
 6. **The agent refresh (optional),** for MCP sources. On the server: install the agent, sign it in for use without a
@@ -139,6 +172,7 @@ for the project folder.
 | `agent_command` | the agent refresh: the program and its arguments, `"{prompt}"` standing for the instructions. Without it, there is only the plain Refresh | none |
 | `agent_timeout_min` | an agent refresh still running after this is stopped | 45 |
 | `git_sync` | pull before each refresh, commit the project folder and push after a good one | `false` |
+| `settings` | `false` hides the Settings button and refuses `api/settings` | `true` |
 
 The agent runs in the project folder with the environment of `serve.py` (the env file included), and must work
 **without a person present**: its sign-in and the MCP servers set up beforehand, and its permissions allowing what a
@@ -183,3 +217,5 @@ Two copies that both refresh drift apart, so pick one of:
 | `GET api/status` | `{built, running, last: {mode: {started, finished, exit, git}}, modes: {mode: {pulls, leaves}}}` |
 | `GET api/log?mode=scripts` | the newest refresh's output, last 300 lines |
 | `POST api/refresh?mode=scripts` or `agent` | start one: 202, 409 when one is running, 403 without `X-Pacecraft: 1` |
+| `GET api/settings` | what the Settings dialog shows: groups, fields, values, hints and pictures from the data, the change log |
+| `POST api/settings` | `{set: {key: value}, was: {key: value}, why}`: 202 and a `settings` run (its log: `api/log?mode=settings`); 400 `{errors}` when a value doesn't pass, 409 when `config.json` changed since (or a run is going). Same header |

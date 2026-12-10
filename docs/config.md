@@ -48,8 +48,12 @@ Only `timezone`, `hr` and `threshold_pace_s_per_km` are required. With nothing e
 | `refresh` | the athlete's extra scripts run by `build/refresh.py` before extract (paths relative to the project folder) | none |
 | `plugins` | personal plugins (paths relative to the project folder); see [plugins.md](plugins.md), and its Examples to start from | none |
 | `isolated` | `true` for a demo or test project: `STRAVA_EXPORT_DIR`, `SPORTS_CACHE_DIR` and `ACTIVITY_FILES_DIR` are ignored (only the project's own `strava-export/`, `.cache/`, `activity-files/`), and `build/refresh.py` makes no API pulls and runs no `refresh` scripts. Keeps a shell set up for the athlete's own project from feeding their data into another one | false |
-| `server` | server mode (`build/serve.py`): `host`, `port`, the opt-in agent refresh `agent_command`, `agent_timeout_min`, and `git_sync` (pull before a refresh, commit and push after); see [server.md](server.md) | none |
+| `server` | server mode (`build/serve.py`): `host`, `port`, the opt-in agent refresh `agent_command`, `agent_timeout_min`, `git_sync` (pull before a refresh, commit and push after), and `settings: false` to hide the Settings dialog; see [server.md](server.md) | none |
 
 Environment: `STRAVA_EXPORT_DIR` (the unzipped Strava archive; default `strava-export/` in the project folder),
 `SPORTS_CACHE_DIR` (stream and FIT cache; default `.cache/` in the project folder), `HEVY_API_KEY` (strength module), `PACECRAFT_TOKEN` (server mode: the password of `build/serve.py`, [server.md](server.md)), `INTERVALS_API_KEY` (recovery from intervals.icu), `ACTIVITY_FILES_DIR` (the activity-file folder; default `activity-files/`; used when there is no Strava archive), `SPORTS_ROOT` (run the engine on another project folder; without it, the engine's own folder, or its parent when the engine is a subfolder such as `engine/` with no config.json of its own),
-`SPORTS_CONFIG` (another config file, e.g. for tests). Never hardcode paths: if one is missing, ask the user.
+`SPORTS_CONFIG` (another config file, e.g. for tests).
+
+In server mode the **Settings dialog** changes the everyday keys of this file from the pages ([server.md](server.md) →
+The Settings button; the list is `build/settings.py → FIELDS`). It writes the whole file back in one fixed layout and logs
+each change in `data/settings_log.json`. Never hardcode paths: if one is missing, ask the user.
