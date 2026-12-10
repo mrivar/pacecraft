@@ -110,6 +110,10 @@ Docs: [pages](docs/pages.md) · [metrics](docs/metrics.md) · [coaching](docs/co
 [sources](docs/sources.md) · [customising](docs/customising.md) · [plugins](docs/plugins.md) ·
 [setup interview](docs/setup.md).
 
+On Linux and macOS, `make` lists shortcuts for the commands run by hand (`make rebuild`, `make serve`, `make open
+PAGE=load`, `make check-save` / `make check` around an engine change…); each shows the plain `python3 build/…` command it
+runs, for Windows. With pacecraft as a submodule: `make -C engine <target>` from the project.
+
 Pull requests are welcome. Run `python3 build/scan_personal.py . --deny <your private list>` before pushing
 anything, so none of your own data goes with it.
 

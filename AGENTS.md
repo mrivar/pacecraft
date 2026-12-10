@@ -57,6 +57,7 @@ wins. Then use the docs below as needed.
 
 ```
 AGENTS.md            this file          ATHLETE.md  the athlete's context (config.json → athlete_file)
+Makefile             shortcuts for the commands run by hand (`make` lists them; each is one build/ script)
 config.json          the athlete's settings (docs/config.md)
 data/                inputs and generated data (docs/data.md); data/snapshots/ = raw pulls
 plugins/             the athlete's personal plugins (docs/plugins.md)
