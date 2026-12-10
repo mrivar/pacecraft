@@ -8,7 +8,8 @@ reads them back for metrics.py:
 - per connector, later snapshots override earlier ones by id; `deleted` removes one;
 - across connectors, **the first to bring a session owns it** (by snapshot date; on the same day, the connector named
   first in config.json → sources) (as runs do, docs/connectors.md → The same run from two
-  sources): a session of another connector starting within SAME_SESSION_S of it is the same one (the history imported
+  sources): a session of another connector starting within SAME_SESSION_S of it, or overlapping it by
+  SAME_SESSION_OVERLAP of the shorter, is the same one (the history imported
   from Strong into Hevy, or a CSV export next to the API) and only adds its id to the owner's `alt_ids`;
 - muscles, equipment and type the source left out come from the exercise's name (exercises.py).
 
@@ -24,13 +25,23 @@ import exercises
 import snapshots
 from config import CACHE_DIR, LOCAL_TZ, SOURCES
 
-SAME_SESSION_S = 10 * 60  # two connectors' sessions starting this close are one session
+SAME_SESSION_S = 10 * 60  # two connectors' sessions starting this close are one session …
+SAME_SESSION_OVERLAP = 0.5  # … or overlapping by at least this share of the shorter one (a watch started late)
 
 
 def when(s: str) -> datetime:
     """A snapshot time (with an offset, or local time without one) as an aware datetime."""
     t = datetime.fromisoformat(s)
     return t if t.tzinfo else t.replace(tzinfo=LOCAL_TZ)
+
+
+def same(a0: datetime, a1: datetime, b0: datetime, b1: datetime) -> bool:
+    """Two sessions are one: starts within SAME_SESSION_S, or spans overlapping by SAME_SESSION_OVERLAP of the shorter."""
+    if abs((a0 - b0).total_seconds()) <= SAME_SESSION_S:
+        return True
+    shorter = min((a1 - a0).total_seconds(), (b1 - b0).total_seconds())
+    common = (min(a1, b1) - max(a0, b0)).total_seconds()
+    return shorter > 0 and common / shorter >= SAME_SESSION_OVERLAP
 
 
 def by_connector(legacy: bool = True) -> dict[str, dict[str, dict]]:
@@ -64,7 +75,7 @@ def sessions() -> list[dict]:
     for c, s in every:
         start = when(s["start"])
         end = when(s["end"]) if s.get("end") else start + timedelta(minutes=s.get("minutes") or 0)
-        twin = next((k for k in kept if k["connector"] != c and abs((k["start_dt"] - start).total_seconds()) <= SAME_SESSION_S), None)
+        twin = next((k for k in kept if k["connector"] != c and same(k["start_dt"], k["end_dt"], start, end)), None)
         if twin:
             twin["alt_ids"].append(s["id"])
             continue

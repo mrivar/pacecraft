@@ -50,9 +50,10 @@ MUSCLES = [
     (r"wrist|forearm|grip|farmer|brachioradialis", "forearms", []),
     (r"curl", "biceps", ["forearms"]),
     (r"crunch|sit.?up|plank|leg raise|knee raise|ab wheel|rollout|twist|pallof|dead bug|hollow|v.?up|toes to bar|"
-     r"windmill|wiper|halo|carry|side bend|l.?sit", "abdominals", []),
+     r"windmill|wiper|halo|carry|side bend|l.?sit|^core$", "abdominals", []),
+    (r"total body|full body", "full_body", []),
     (r"neck", "neck", []),
-    (r"run|bike|cycl|row(ing|er)|ski|elliptical|stair|treadmill|jump rope|burpee", "cardio", []),
+    (r"run|walk|hik|bike|cycl|row(ing|er)|ski|elliptical|stair|treadmill|jump rope|burpee", "cardio", []),
 ]
 MUSCLES = [(re.compile(rx, re.I), m, sec) for rx, m, sec in MUSCLES]
 

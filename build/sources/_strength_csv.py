@@ -43,6 +43,9 @@ class Format:
     kg_columns: tuple[str, ...] = ()  # weight columns in kg
     mile_columns: tuple[str, ...] = ()  # the same for distance: in miles
     km_columns: tuple[str, ...] = ()    # in km
+    meter_columns: tuple[str, ...] = ()  # in metres
+    parse: Callable[[bytes], list[dict]] | None = None  # an export that isn't one table of sets (JEFIT): its own reader
+    detect: Callable[[bytes], bool] | None = None       # … and its own way to recognise the file
     notes: dict = field(default_factory=dict)
 
 
@@ -55,11 +58,17 @@ def read_rows(raw: bytes) -> tuple[list[str], list[dict]]:
         dialect = csv.excel
     rows = list(csv.DictReader(io.StringIO(text), dialect=dialect))
     header = list(rows[0].keys()) if rows else next(csv.reader(io.StringIO(text), dialect=dialect), [])
-    return [h.strip() for h in header], [{(k or "").strip(): (v or "").strip() for k, v in r.items()} for r in rows]
+    # rows longer than the header put their extra cells under None (a list): left out
+    return ([(h or "").strip() for h in header],
+            [{k.strip(): (v or "").strip() for k, v in r.items() if k is not None and not isinstance(v, list)} for r in rows])
 
 
 def matches(fmt: Format, header: list[str]) -> bool:
     return all(h in header for h in fmt.signature)
+
+
+def is_export(fmt: Format, raw: bytes) -> bool:
+    return fmt.detect(raw) if fmt.detect else matches(fmt, read_rows(raw)[0])
 
 
 def newest_export(fmt: Format) -> Path | None:
@@ -67,8 +76,7 @@ def newest_export(fmt: Format) -> Path | None:
     d = folder()
     found = []
     for p in sorted(d.glob("*.csv")) if d.is_dir() else []:
-        header, _ = read_rows(p.read_bytes())
-        if matches(fmt, header):
+        if is_export(fmt, p.read_bytes()):
             found.append(p)
     return max(found, key=lambda p: p.stat().st_mtime) if found else None
 
@@ -106,11 +114,15 @@ def col(row: dict, fmt: Format, name: str) -> str:
 
 def sessions(fmt: Format, raw: bytes) -> list[dict]:
     """An export → snapshot sessions (schemas/snapshot.strength.json), in kg and metres."""
+    if fmt.parse:
+        return fmt.parse(raw)
     header, rows = read_rows(raw)
+
     def fixed(name, yes, no):  # the column's own unit when its name says it, else None (a unit column or the athlete's units)
         c = next((c for c in fmt.columns.get(name, ()) if c in header), None)
         return True if c in yes else False if c in no else None
     col_lb, col_mi = fixed("kg", fmt.lb_columns, fmt.kg_columns), fixed("distance", fmt.mile_columns, fmt.km_columns)
+    col_m = fixed("distance", fmt.meter_columns, ())
     by_session: dict[tuple, dict] = {}
     for r in rows:
         title = col(r, fmt, "title") or "Workout"
@@ -144,10 +156,10 @@ def sessions(fmt: Format, raw: bytes) -> list[dict]:
         if kind is None:  # not a set (Strong's rest-timer rows)
             continue
         st = {"kind": kind,
-              "kg": round(kg * LB, 2) if kg is not None and lb else kg,
+              "kg": round(kg * LB if lb else kg, 2) if kg is not None else None,
               "reps": int(x) if (x := number(col(r, fmt, "reps"))) is not None else None,
               "seconds": number(col(r, fmt, "seconds")),
-              "meters": round(dist * (MILE if miles else 1000), 1) if dist else None,
+              "meters": (dist if col_m else round(dist * (MILE if miles else 1000), 1)) if dist else None,
               "rpe": number(col(r, fmt, "rpe"))}
         ex["sets"].append({k: v for k, v in st.items() if v not in (None, 0)})  # exports write 0 in empty cells
     return sorted(by_session.values(), key=lambda s: s["start"])

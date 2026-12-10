@@ -2,7 +2,8 @@
 fields the sports pages need. Pure stdlib, so the pipeline has no external dependency.
 
 read_records → rows of (unix_ts, distance_m, heart_rate, altitude_m, lat_semicircles, long_semicircles).
-read_sets → COROS strength sets in order: {start, end (unix), duration (s), active, reps, kg}; rest periods are
+read_sets → strength sets in order (COROS, Garmin): {start, end (unix), duration (s), active, reps, kg, category,
+exercise (FIT exercise_category and its exercise number, None when the watch didn't set them)}; rest periods are
 sets with active = False.
 read_laps → the watch's laps in order (lap button, auto-lap or a structured workout's steps): {start (unix), elapsed (s),
 timer (s), dist (m), avg_hr, max_hr, intensity (0 active, 1 rest, 2 warm-up, 3 cool-down, 4 recovery, … or None)}.
@@ -29,6 +30,7 @@ RECORD = 20
 F_TIMESTAMP, F_LAT, F_LONG, F_ALT, F_HR, F_DIST, F_ENH_ALT = 253, 0, 1, 2, 3, 5, 78
 SET = 225
 S_END, S_DUR, S_REPS, S_WEIGHT, S_TYPE, S_START = 254, 0, 3, 4, 5, 6  # weight scale 16, duration scale 1000
+S_CAT, S_SUB = 7, 8  # exercise category and the exercise within it (FIT profile enums; arrays: the first is read)
 LAP = 19
 L_START, L_ELAPSED, L_TIMER, L_DIST, L_AVG_HR, L_MAX_HR, L_INTENSITY = 2, 7, 8, 9, 15, 16, 23  # times scale 1000, dist 100
 LAP_FIELDS = (L_START, L_ELAPSED, L_TIMER, L_DIST, L_AVG_HR, L_MAX_HR, L_INTENSITY)
@@ -112,7 +114,7 @@ def _read(data: bytes):
         for num, size, base in fields:
             if gnum == RECORD and num in (F_TIMESTAMP, F_LAT, F_LONG, F_ALT, F_HR, F_DIST, F_ENH_ALT):
                 values[num] = _value(data[pos:pos + size], base, big_endian)
-            elif gnum == SET and num in (S_END, S_DUR, S_REPS, S_WEIGHT, S_TYPE, S_START):
+            elif gnum == SET and num in (S_END, S_DUR, S_REPS, S_WEIGHT, S_TYPE, S_START, S_CAT, S_SUB):
                 values[num] = _value(data[pos:pos + size], base, big_endian)
             elif gnum == LAP and num in LAP_FIELDS:
                 values[num] = _value(data[pos:pos + size], base, big_endian)
@@ -128,7 +130,8 @@ def _read(data: bytes):
                 start = values[S_START] + FIT_EPOCH
                 sets.append({"start": start, "end": start + values[S_DUR] / 1000, "duration": values[S_DUR] / 1000,
                              "active": values.get(S_TYPE) == 1, "reps": values.get(S_REPS),
-                             "kg": values[S_WEIGHT] / 16 if values.get(S_WEIGHT) is not None else None})
+                             "kg": values[S_WEIGHT] / 16 if values.get(S_WEIGHT) is not None else None,
+                             "category": values.get(S_CAT), "exercise": values.get(S_SUB)})
             continue
         if values.get(F_TIMESTAMP) is not None:
             last_ts = values[F_TIMESTAMP]

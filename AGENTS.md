@@ -69,7 +69,8 @@ build/
                      check-run (is a route's heart rate detailed enough?)
   sources/           one connector per source (docs/connectors.md): strava_archive, files, folder (folders that fill
                      themselves), strava_mcp (+ .md: the agent's steps), coros_mcp (+ .md), hevy (Hevy API → strength snapshots),
-                     hevy_csv / strong_csv (gym apps' CSV exports in strength-files/), intervals (runs, files, shoes, wellness),
+                     hevy_csv / strong_csv / fitbod_csv / jefit_csv (gym apps' exports in strength-files/),
+                     watch_strength (the watch's strength recordings), intervals (runs, files, shoes, wellness),
                      garmin (Garmin's personal API), polar (AccessLink),
                      garmin_unofficial (opt-in: needs pip install garminconnect); _common.py: what they share
   snapshots.py       the snapshot kinds: file names (and older names still read) and schemas

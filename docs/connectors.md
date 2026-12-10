@@ -120,6 +120,13 @@ each session's `app`.
 | `hevy` | Hevy | its API (Hevy Pro): every refresh, by itself |
 | `hevy_csv` | Hevy without Pro | the app's CSV export, dropped in `strength-files/` |
 | `strong_csv` | Strong | the app's CSV export (Strong has no API), dropped in `strength-files/` |
+| `fitbod_csv` | Fitbod | the app's CSV export (`WorkoutExport.csv`); no session length or name in it |
+| `jefit_csv` | JEFIT | jefit.com's data export (one file, `### … ###` sections; sets packed as `weight x reps`); no unit in it: the athlete's |
+| `watch_strength` | the watch's strength mode | the strength FIT files in `$SPORTS_CACHE_DIR/fit_strength/` (COROS's MCP saves them): exercise *groups* (squat, bench press, pull-up), not exact movements. For athletes with no gym app; next to one, it only fills days the app has none |
+
+The CSV connectors are read from what each format is documented to hold by the apps and tools that import it, not
+from the app's own documentation (none documents its file): they say `tested: sample` until a real export is checked.
+FitNotes isn't there yet: nothing describing its export could be found.
 
 - **Only what changed.** A pull lists everything the source has and `strength_log.write_changes` writes the sessions
   that are new or changed since the connector's previous snapshots, plus `{id, deleted: true}` for one the app no
@@ -136,7 +143,8 @@ each session's `app`.
   newest export of each app there, told apart by its header. An export holds the whole log, so it is complete:
   a session missing from it was deleted in the app.
 - **A new app:** a CSV export is a `Format` in a short file (copy `strong_csv.py`: its columns, date format and set
-  types; `sources/_strength_csv.py` does the rest); an API is a script connector that builds the sessions and calls
+  types; `sources/_strength_csv.py` does the rest; a file that isn't one table gives its own `parse` and `detect`, as
+  `jefit_csv.py` does); an API is a script connector that builds the sessions and calls
   `strength_log.write_changes` (copy `hevy.py`).
 
 ## Routes: which connectors for which watch

@@ -88,7 +88,9 @@ APPS = {"strava": ("Strava", "new runs as they happen, and your recent runs on d
         "coros": ("COROS", "COROS watches: heart rate on day one, recovery, workouts on the watch", "optional"),
         "intervals": ("intervals.icu", "recovery for Garmin, Polar, Suunto, Apple Watch, Oura, WHOOP…", "optional"),
         "hevy": ("Hevy", "if you log the gym there: the Strength page (the API with Hevy Pro, else its CSV export)", "optional"),
-        "strong": ("Strong", "if you log the gym there: the Strength page, from its CSV export", "optional")}
+        "strong": ("Strong", "if you log the gym there: the Strength page, from its CSV export", "optional"),
+        "fitbod": ("Fitbod", "if you log the gym there: the Strength page, from its CSV export", "optional"),
+        "jefit": ("JEFIT", "if you log the gym there: the Strength page, from its data export", "optional")}
 # How much each piece matters: shown as a label on every step, app and question.
 LEVELS = {"required": "pacecraft can't work without it", "recommended": "it works without, much better with",
           "optional": "only if you use it"}
@@ -132,8 +134,8 @@ def configured_sources() -> dict:
 
 
 APP_OF = {"strava_mcp": "strava", "coros_mcp": "coros", "intervals": "intervals", "hevy": "hevy", "hevy_csv": "hevy",
-          "strong_csv": "strong"}  # connector → APPS key
-NOT_APPS = {"strava_archive", "files", "folder"}  # the history and file folders: step 1, not an app to connect
+          "strong_csv": "strong", "fitbod_csv": "fitbod", "jefit_csv": "jefit"}  # connector → APPS key
+NOT_APPS = {"strava_archive", "files", "folder", "watch_strength"}  # watch_strength: the watch's files, no app to connect  # the history and file folders: step 1, not an app to connect
 
 
 def configured_apps() -> dict:
