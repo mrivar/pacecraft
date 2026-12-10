@@ -13,7 +13,7 @@ data; pacecraft also coaches with it, and every rule it follows is written down 
 It runs with any agent that can run Python and call MCP servers (Claude Code, Codex…), and your data stays on your
 machine.
 
-![A tour of the other pages: the plan, a weekly review, load, fitness, recovery and races](docs/img/tour.gif)
+![A tour of the pages in the header's order: overview, plan, strength, reviews, load, recovery, fitness, races, history, then the guide](docs/img/tour.gif)
 
 ## How a week works
 
