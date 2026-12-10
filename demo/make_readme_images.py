@@ -24,8 +24,8 @@ sys.path.insert(0, str(ENGINE / "build"))
 sys.dont_write_bytecode = True
 from template import NAV_GROUPS  # noqa: E402  (the header as the demo's config builds it)
 
-VIEW = (1000, 625)  # each tour frame: the top of the page at this window size (narrow enough to hide the side menu)…
-FRAME = (900, 562)  # …scaled to this
+VIEW = (1440, 900)  # each tour frame: the top of the page in a common laptop window (wide enough for the side index)…
+FRAME = (960, 600)  # …scaled to this
 HOLD_MS, FADE_MS, FADES = 2000, 120, 1
 
 
