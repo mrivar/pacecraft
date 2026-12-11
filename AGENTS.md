@@ -156,7 +156,10 @@ numbers.
   conditions and fallbacks, cues that don't fit the session text, and decisions with a short reason. When the reason
   comes from a review, set `note_review` to that review's date. Leave out what the grid already says. Labels like
   peak / taper / recovery go in `label`; race-day pacing in `races.json → goals[].plan`. Plain sentences that read on
-  their own.
+  their own. A one-idea note stays a plain string; once a note holds two or more ideas, write it as labelled points
+  `[{k, v}]` (`v` a string, or a list of sub-points; `**bold**` allowed), one idea per point, with these labels in this
+  order when they apply: **Key session** (the session that matters and how to judge it), **Adjusted** (what differs
+  from the template and why), **Legs**, **If** (conditions and fallbacks), **Body** (`Body · knee`, `Body · shoulder`…).
 - **Late-night sessions** (gym, other sports) started before `day_starts_h` count as the previous day, like sleep and
   HRV, dated by the wake-up day.
 - **Sources** on every page for formulas and thresholds from outside, checked before they're added.

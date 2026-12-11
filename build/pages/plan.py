@@ -36,10 +36,17 @@ WEEK_LABELS = {"peak": "peak", "taper": "taper", "recovery": "recovery"}  # plan
 
 
 def week_note(w):
-    """A plan week's note (only what the week's grid can't show), with a link to the review behind it (plan.json → note_review)."""
+    """A plan week's note (only what the week's grid can't show), with a link to the review behind it (plan.json → note_review).
+    The note is plain text, or a list of labelled points [{k, v}] (v a string or a list of sub-points; **bold** allowed)."""
     rv = w.get("note_review")
     link = f' <a href="reviews.html#r-{rv}">Review {date.fromisoformat(rv).strftime("%-d %b")} →</a>' if rv else ""
-    return escape(w["note"]) + link
+    n = w["note"]
+    if isinstance(n, str):
+        return escape(n) + link
+    md = lambda x: re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", escape(x))
+    body = lambda v: md(v) if isinstance(v, str) else "<ul>" + "".join(f"<li>{md(x)}</li>" for x in v) + "</ul>"
+    items = "".join(f'<li><b>{escape(p["k"])}</b>{" · " if isinstance(p["v"], str) else ""}{body(p["v"])}</li>' for p in n)
+    return f'<ul class="wnote">{items}</ul>' + (f'<span class="wnote-rv">{link.strip()}</span>' if link else "")
 
 
 def race_link(dd):
@@ -223,7 +230,7 @@ def plan_page():
         row_html[w["start"]] = (
             (f'<tr class="now" id="this-week" data-toc="This week · {s0.strftime("%-d %b")}" data-toc-first>' if now else "<tr>") + f'<td>{s0.strftime("%-d %b")}{pills}<div class="small">{done_km}{dist_txt(w["km"])}</div>{score}</td>'
             + "".join(f"<td>{c}</td>" for c in cells) + "</tr>"
-            + (f'<tr{now}><td></td><td colspan="7" class="small">{week_note(w)}</td></tr>' if w["note"] else "")
+            + (f'<tr{now}><td></td><td colspan="7" class="small"><div class="wnote-wrap">{week_note(w)}</div></td></tr>' if w["note"] else "")
             )
     # Last week, this week and everything after are open; earlier weeks fold away per block.
     head = "<tr><th>Week</th>" + "".join(f"<th>{d}</th>" for d in DAY_NAMES) + "</tr>"

@@ -53,7 +53,7 @@ def week_block(label, w, today, grid=True):
     now = s0 <= today < s0 + timedelta(days=7)
     return (f'<div class="wkblock{" now" if now and grid else ""}"><h4>{label} · {s0.strftime("%-d %b")}'
             f' <span class="small">{PHASES[w["phase"]][0]} · {km}{" · easier week" if w["deload"] else ""}{" · " + WEEK_LABELS[w["label"]] + " week" if w.get("label") else ""}{fb}</span></h4>'
-            + (week_grid(w, today) if grid else "") + (f'<p class="small">{week_note(w)}</p>' if w["note"] else "")
+            + (week_grid(w, today) if grid else "") + (f'<div class="small wknote">{week_note(w)}</div>' if w["note"] else "")
             + (f'<p class="small">{sp}</p>' if (sp := spike_week_txt(s0)) else "") + races_in + "</div>")
 
 

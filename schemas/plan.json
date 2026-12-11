@@ -116,7 +116,39 @@
       ]
      },
      "note": {
-      "type": "string"
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "k",
+          "v"
+         ],
+         "properties": {
+          "k": {
+           "type": "string"
+          },
+          "v": {
+           "anyOf": [
+            {
+             "type": "string"
+            },
+            {
+             "type": "array",
+             "items": {
+              "type": "string"
+             }
+            }
+           ]
+          }
+         }
+        }
+       }
+      ]
      },
      "note_review": {
       "type": "string",

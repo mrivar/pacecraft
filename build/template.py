@@ -65,7 +65,6 @@ a{color:var(--s1)}
 header.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--rule)}
 header.top .in{max-width:1080px;margin:0 auto;padding:10px 16px;display:flex;gap:14px;align-items:center;flex-wrap:nowrap}
 header.top .brand{font-weight:650;letter-spacing:-.01em;display:inline-flex;align-items:center;gap:8px;color:inherit;text-decoration:none;border-radius:7px}
-header.top .brand:hover .wm{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
 header.top .brand .mark{width:30px;height:30px;flex:none;margin:-4px 0}
 header.top .brand,header.top .ptoggle{flex:none;white-space:nowrap}
 header.top nav{display:flex;flex:none;gap:4px;align-items:center}
@@ -144,6 +143,7 @@ p.sub,.sub{color:var(--ink-2)}
 .obs-in{margin:8px 0 2px;font-size:13px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline} .obs-in a.obs-jump{color:var(--ink-2);text-decoration:none} .obs-in a.obs-jump:hover{color:var(--ink);text-decoration:underline}
 @keyframes obsflash{0%{box-shadow:0 0 0 3px color-mix(in srgb,var(--s1) 55%,transparent)}100%{box-shadow:0 0 0 3px transparent}} .card.flash{animation:obsflash 2.2s ease-out} .card.obs,.card.review{scroll-margin-top:72px}
 .card.obs{padding:12px 14px 4px} .card.obs.tag-body{border-left:2px solid color-mix(in srgb,var(--caution) 60%,transparent)} .card.obs.tag-signal{border-left:2px solid color-mix(in srgb,var(--s1) 60%,transparent)} .card.obs.tag-test{border-left:2px solid color-mix(in srgb,var(--tip) 60%,transparent)} .card.obs h3{font-size:15.5px;margin:0 0 2px}
+ul.wnote{margin:4px 0;padding:0;list-style:none} ul.wnote>li{margin:3px 0;line-height:1.5} ul.wnote b{color:var(--ink)} ul.wnote ul{margin:2px 0 4px;padding-left:18px;list-style:disc} ul.wnote ul>li{margin:1px 0} .wnote-rv{display:block;margin-top:2px} div.wknote{margin:6px 0} @media (max-width:720px){.wnote-wrap{max-width:calc(100vw - 150px)}}
 .card.obs p{margin:6px 0 8px;font-size:14px;line-height:1.5;color:var(--ink-2)} .card.obs p b{color:var(--ink)} .card.obs ul.obs-pts{margin:6px 0 10px;padding-left:18px;font-size:14px;line-height:1.5;color:var(--ink-2)} .card.obs ul.obs-pts>li{margin:3px 0} .card.obs ul.obs-pts ul{margin:2px 0;padding-left:18px} .card.obs ul.obs-pts b{color:var(--ink)}
 .chart{width:100%;position:relative}
 .chart svg{display:block;width:100%;overflow:visible}
