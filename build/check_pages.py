@@ -70,6 +70,21 @@ def no_history(root: Path):
     (root / "data" / "v150_weekly.json").unlink(missing_ok=True)
 
 
+def data_stops(days):
+    """Nothing recorded in the last `days` days (runs and health), no plan and no goal races."""
+    def change(root: Path):
+        cut = date.today() - timedelta(days=days)
+        old = lambda iso: date.fromisoformat(iso[:10]) < cut
+        snaps = root / "data" / "snapshots"
+        for f in snaps.glob("runs_*.json"):
+            edit_json(f, lambda d: d.update(runs=[r for r in d["runs"] if old(r["start_local"])]))
+        for f in snaps.glob("coros_*.json"):
+            edit_json(f, lambda d: d.update(fetched=cut.isoformat(), days=[x for x in d["days"] if old(x["date"])]))
+        edit_json(root / "data" / "plan.json", lambda p: p.update(weeks=[]))
+        edit_json(root / "data" / "races.json", lambda r: r.update(goals=[]))
+    return change
+
+
 def plan(fn):
     return lambda root: edit_json(root / "data" / "plan.json", fn)
 
@@ -205,6 +220,19 @@ def mix_shown_not_judged(b: Built):
             + says("load", "Load mix vs. the 10k block target", "target 50–65%", "No verdict for the last 28 days")(b) + says_not("load", "Too little easy running")(b))
 
 
+def calendar_to_today(b: Built):
+    """The calendar has every month from its first to the one after today's."""
+    page = (b.root / "index.html").read_text()
+    months = re.findall(r'class="calm" data-m="([\d-]+)"', page)
+    y, m = date.today().year, date.today().month
+    want = {f"{y}-{m:02}", f"{y + m // 12}-{m % 12 + 1:02}"}
+    n = [int(x[:4]) * 12 + int(x[5:]) for x in months]
+    asof = re.search(r'data-asof="([\d-]+)"', page).group(1)
+    return (need(asof < (date.today() - timedelta(days=60)).isoformat(), f"the scenario still has data up to {asof}")
+            + need(want <= set(months), f"index.html: the calendar ends in {months[-1]}")
+            + need(n == list(range(n[0], n[-1] + 1)), "index.html: the calendar skips months"))
+
+
 def says(page, *texts):
     return lambda b: [f"{page}.html doesn't say {t!r}" for t in texts if t not in b.text(page)]
 
@@ -244,6 +272,7 @@ SCENARIOS = [
     Scenario("load_well_outside", (easy_target(10),), (easy_is("short"), says("load", "Too little easy running"))),
     Scenario("load_taper", (this_week_is("taper"),), (mix_shown_not_judged, says("load", "This is a taper week"), says("index", "taper week: not judged"))),
     Scenario("load_recovery", (this_week_is("recovery"),), (mix_shown_not_judged, says("load", "This is a recovery week"))),
+    Scenario("calendar_no_recent_data", (data_stops(90),), (calendar_to_today,)),
     Scenario("plan_legs_no_rx", (plan(legs),), (all_weeks, says("plan", "A (PM): heavy"), says_not("plan", "RIR table →"))),
     Scenario("plan_legs_renamed", (plan(rename), plan(legs)), (all_weeks, says("plan", "A (PM): heavy")), warns="Race prep"),
 ]

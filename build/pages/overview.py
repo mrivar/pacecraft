@@ -251,7 +251,7 @@ def month_calendar(months, today):
             else:
                 done = sum((r.get("distance") or 0) for r in RUNS if wk <= day(r) < wk + timedelta(days=7)) / 1000
                 km = f'<span class="km">{dist_txt(done, ".0f", False)}<small> {DIST_U}</small></span>' if wk <= today else ""
-                grid += f'<div class="cal-w{" now" if now else ""}">{km}<span class="tg">no plan{" yet" if wk > today else ""}</span></div>'
+                grid += f'<div class="cal-w{" now" if now else ""}">{km}<span class="tg">no plan{" yet" if wk > max(today, date.today()) else ""}</span></div>'
             wk += timedelta(days=7)
         grid += "</div>"
         sel = today.isoformat() if m0 <= today < m1 else ""
@@ -268,12 +268,24 @@ def month_calendar(months, today):
 
 # month switching and day/week details for month_calendar.
 # The today marker follows the browser's date (as on the German progress page): today outline, past fading, current week,
-# opened month/day. Tints, week km and readiness stay as of the data date (data-asof), and a note says so when it's older.
+# opened month/day. When that date is past the last month built, the months up to it are added, empty. Tints, week km and readiness stay as of the data date (data-asof), and a note says so when it's older.
 # Keyboard, once a day has focus (clicked or tabbed to): ← → a day, ↑ ↓ a week, Page Up / Down a month, Home / End the
 # week's Monday / Sunday, Esc closes the details. The month follows the day; it stops at the calendar's first and last month.
 CAL_JS = r"""
-(function(){const cal=document.querySelector('.cal');if(!cal)return;const ms=[...cal.querySelectorAll('.calm')];
+(function(){const cal=document.querySelector('.cal');if(!cal)return;
   const n=new Date(),LIVE=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0'),AS=cal.dataset.asof;
+  const D=k=>new Date(k+'T00:00:00Z'),iso=d=>d.toISOString().slice(0,10),name=(k,o)=>D(k).toLocaleDateString('en-GB',{timeZone:'UTC',...o});
+  const emptyMonth=m=>{const el=document.createElement('div');el.className='calm';el.dataset.m=m;el.dataset.title=name(m+'-01',{month:'long',year:'numeric'});el.hidden=true;
+    let g=[...cal.querySelectorAll('.calm .cal-h')].slice(0,8).map(h=>h.outerHTML).join(''),x='';const d=D(m+'-01');d.setUTCDate(1-(d.getUTCDay()+6)%7);
+    while(iso(d).slice(0,7)<=m){const mon=iso(d);
+      for(let j=0;j<7;j++,d.setUTCDate(d.getUTCDate()+1)){const k=iso(d);
+        g+=`<button type="button" class="cal-d${k.slice(0,7)===m?'':' out'}" data-k="${k}"><span class="dn">${d.getUTCDate()}</span></button>`;
+        x+=`<div class="cal-x" data-k="${k}" hidden><h4>${name(k,{weekday:'long'})} ${name(k,{day:'numeric',month:'long'})}</h4></div>`}
+      g+=`<div class="cal-w"><span class="tg">no plan${mon>LIVE?' yet':''}</span></div>`}
+    el.innerHTML=`<div class="cal-g">${g}</div><div class="cal-det">${x}</div>`;return el};
+  for(let l=[...cal.querySelectorAll('.calm')].pop();l.dataset.m<LIVE.slice(0,7);l=l.nextElementSibling){
+    const d=D(l.dataset.m+'-01');d.setUTCMonth(d.getUTCMonth()+1);l.after(emptyMonth(iso(d).slice(0,7)))}
+  const ms=[...cal.querySelectorAll('.calm')];
   if(AS&&LIVE>AS&&ms.some(m=>m.dataset.m===LIVE.slice(0,7))){
     cal.querySelectorAll('.cal-d[data-k]').forEach(b=>{b.classList.toggle('today',b.dataset.k===LIVE);b.classList.toggle('past',b.dataset.k<LIVE)});
     cal.querySelectorAll('.cal-w').forEach(w=>{const k=(w.previousElementSibling||{}).dataset?.k;if(!k)return;
@@ -281,7 +293,7 @@ CAL_JS = r"""
     ms.forEach(m=>{const here=m.dataset.m===LIVE.slice(0,7);m.dataset.sel=here?LIVE:'';m.hidden=!here})}
   const nd=AS?Math.round((Date.parse(LIVE)-Date.parse(AS))/864e5):0;
   if(nd>0){const p=cal.querySelector('.cal-stale');p.hidden=false;
-    p.innerHTML=`Data up to <b>${new Date(AS+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</b> (${nd} day${nd>1?'s':''} ago): done/missed, week km and readiness are as of then. Refresh with <code>/sports-refresh</code>.`}
+    p.innerHTML=`Last run or health data: <b>${new Date(AS+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</b> (${nd} day${nd>1?'s':''} ago): done/missed, week km and readiness are as of then. If you've trained since, refresh with <code>/sports-refresh</code>.`}
   let i=Math.max(0,ms.findIndex(m=>!m.hidden));const t=cal.querySelector('.cal-t'),pv=cal.querySelector('.cal-prev'),nx=cal.querySelector('.cal-next'),py=cal.querySelector('.cal-py'),ny=cal.querySelector('.cal-ny');
   const pick=(m,k)=>{m.querySelectorAll('[data-k]').forEach(e=>{if(e.classList.contains('cal-x'))e.hidden=e.dataset.k!==k;else e.classList.toggle('sel',e.dataset.k===k)})};
   const show=j=>{i=j;ms.forEach((m,n)=>m.hidden=n!==i);t.textContent=ms[i].dataset.title;pv.disabled=i===0;nx.disabled=i===ms.length-1;py.disabled=i<12;ny.disabled=i+12>=ms.length};
@@ -382,10 +394,11 @@ def overview():
     while first < m0:
         cal_months.append(first)
         first = (first + timedelta(days=32)).replace(day=1)
-    # future: every month the plan or a goal race reaches (at least the next one)
+    # future: every month the plan or a goal race reaches, and at least the one after today's: the real today, however old
+    # the last data is (a page opened long after its build adds the months it lacks itself: CAL_JS)
     last = max([date.fromisoformat(PLAN["weeks"][-1]["start"]) + timedelta(days=6)] if PLAN["weeks"] else [], default=m0)
     last = max([last] + [date.fromisoformat(g["date"]) for g in RACES_DOC["goals"]])
-    last = max(last, (m0 + timedelta(days=32)).replace(day=1))
+    last = max(last, (max(m0, date.today().replace(day=1)) + timedelta(days=32)).replace(day=1))
     while m0 <= last:
         cal_months.append(m0)
         m0 = (m0 + timedelta(days=32)).replace(day=1)
