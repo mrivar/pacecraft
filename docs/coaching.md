@@ -30,7 +30,9 @@ The coach's advice rests on research, as much as research allows, and says how m
   *Solid for the low-intensity bulk; mixed on whether polarised beats other mixes:* elite runners train this way
   (Seiler 2010); polarised training gave the largest gains in a 9-week trial (Stöggl & Sperlich 2014) and in a small
   meta-analysis (Rosenblat et al. 2019, 3 low-quality studies); a larger one found it better for VO2peak only
-  (Oliveira et al. 2024).
+  (Oliveira et al. 2024). Elite and highly trained runners mostly train pyramidally (most easy, less moderate, least
+  hard), shifting towards polarised in the competition period (Casado et al. 2022, systematic review); so did the fastest
+  of 119,452 marathon runners (Muniz-Pumares et al. 2025, *observational*: it can't say that's what made them faster).
 - **One quality session a week** (threshold or intervals), more only in race-specific blocks for experienced runners.
   *Rule of thumb* for recreational runners.
 - **Hard days hard, easy days easy:** quality run and leg strength on the same day (run in the morning, legs in the
@@ -63,7 +65,11 @@ The coach's advice rests on research, as much as research allows, and says how m
   gain and keeping it with one session a week: *indirect* (Rønnestad et al. 2010, cyclists, small groups). For
   injuries, see the next section.
 - **Load balance** per phase: shares of 28-day load in low aerobic / high aerobic / anaerobic (`plan.json →
-  load_targets`, docs/metrics.md → Load). *Rule of thumb*, built on the intensity research above.
+  load_targets`, docs/metrics.md → Load). *Rule of thumb*: the shape comes from the intensity research above,
+  the exact percentages are this project's own (studies count time, this counts load). So a few points outside a target
+  mean nothing (`build/phases.py → MARGIN`), and a target can be changed for an athlete with a reason. In taper and
+  recovery weeks the mix isn't judged: 28 days mostly show the training before. Look at the volume and, in a taper, at
+  whether a little fast work stayed; in recovery, at whether the easy runs were easy.
 
 ## Injury-prevention strength for runners
 
@@ -204,7 +210,7 @@ the watch, what to watch next week. Name runs and dates; quote numbers from the 
 The research behind the principles above. The plan page shows this list under *Where this comes from*: keep one
 line per topic, short citations (authors, year, journal).
 
-- **Intensity distribution (~80% easy):** Seiler 2010 (Int J Sports Physiol Perform); Stöggl & Sperlich 2014 (Front Physiol); Rosenblat et al. 2019 (J Strength Cond Res, meta-analysis); Oliveira et al. 2024 (Sports Med, meta-analysis).
+- **Intensity distribution (~80% easy):** Seiler 2010 (Int J Sports Physiol Perform); Stöggl & Sperlich 2014 (Front Physiol); Rosenblat et al. 2019 (J Strength Cond Res, meta-analysis); Oliveira et al. 2024 (Sports Med, meta-analysis); Casado et al. 2022 (Int J Sports Physiol Perform, systematic review); Muniz-Pumares et al. 2025 (Sports Med, 119,452 marathon runners).
 - **Progression and injury:** Frandsen et al. 2025 (Br J Sports Med: single-run spikes vs the longest run in 30 days); Nielsen et al. 2014 (J Orthop Sports Phys Ther, novice runners); Buist et al. 2008 (Am J Sports Med: the 10% rule didn't help).
 - **Load ratios, contested:** Gabbett 2016 (Br J Sports Med); Impellizzeri et al. 2020 (Int J Sports Physiol Perform).
 - **Strength training and running economy:** Balsalobre-Fernández et al. 2016 (J Strength Cond Res, meta-analysis); Blagrove et al. 2018 (Sports Med, systematic review); Llanos-Lagos et al. 2024 (Sports Med, meta-analysis); Beattie et al. 2014 (Sports Med, systematic review); Rønnestad & Mujika 2014 (Scand J Med Sci Sports, review).

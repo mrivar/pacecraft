@@ -40,7 +40,7 @@ too much), and keep the weeks already run.
 
 ## 3. The draft
 
-Build it with `docs/coaching.md` → Principles: phases (base → build → peak → taper, shortened to the time left),
+Build it with `docs/coaching.md` → Principles: phases (base → build → peak, shortened to the time left, with the taper as the last week or two of the last one),
 weekly volume from where they are now with gradual steps and a lighter week every 3–4, long runs within the spike
 rule where the calendar allows (say which planned runs are spikes and why they can't be avoided), one quality
 session a week once there's a base, mostly easy running by HR, and **injury-prevention strength** (two short
@@ -62,8 +62,9 @@ Then ask: "Shall I write it like this, or change something?" Change it as often 
 ## 4. Write it
 
 Once they say yes: write `data/plan.json` (`weeks` with `start`, `phase`, `km`, `long_km`, `days`; `phases`,
-with `like: base / 10k / half / marathon` on every phase with another name (build, peak, taper…), so it gets that
-phase's load targets and score rules, `load_targets` if they differ from those, `paces`, `rules`, `intro`, `templates`, `leg_routines` or the
+with `like: base / 10k / half / marathon` on every phase with another name (build, peak…), so it gets that
+phase's load targets and score rules; a taper isn't a phase: its weeks stay in
+their block with `label: taper`, so their load mix isn't judged, `load_targets` if they differ from those, `paces`, `rules`, `intro`, `templates`, `leg_routines` or the
 strength plan when the strength module is on; formats in `docs/data.md` and `schemas/plan.json`), the goal races in
 `data/races.json`, and the decisions with their reasons in the athlete file → Decisions. Then
 `python3 build/validate.py data/plan.json data/races.json` and rebuild (`cd build && python3 build.py`). Look at

@@ -88,7 +88,10 @@ file, not here.
   With the watch's own loads (COROS training effect snapshots) the totals are shown in watch units (× the median
   watch / TRIMP ratio over matched activities, at least 5), else in TRIMP. Targets are **shares of 28-day load** per
   plan phase (`plan.json → load_targets`; without them, those of the standard phase it's `like`, else the base phase's,
-  and the page says so: build/phases.py). A run without HR has no load (missing, not 0) and isn't counted; with none in
+  and the page says so: build/phases.py). A share counts as short or over only beyond a margin (`MARGIN`: 5 points, 3 for
+  anaerobic), since the targets are a rule of thumb. In a week labelled
+  `taper` or `recovery`, and the race week that ends a taper, the mix is shown but gets no verdict, and the weekly score
+  leaves it out (build/phases.py → `UNJUDGED_WEEKS`): the week lasts 7 days and the mix 28. A run without HR has no load (missing, not 0) and isn't counted; with none in
   the last 28 days there's no verdict. Load weighs hard minutes
   ~2× easy ones, so 80% of *time* easy ≈ 65% of *load*. The watch's own anaerobic training effect also rises on long
   hard runs, and the pace rule misses hill repeats, so the bucket split agrees with the watch less than the total.

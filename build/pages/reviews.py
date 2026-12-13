@@ -324,7 +324,7 @@ def week_score(s0: date, upto: date):
     sub = []  # intensity sub-scores; the quality sessions' execution joins them once runs are matched to sessions (below)
     if sum(split) and upto >= s0 + timedelta(days=6):
         phase = PHASES.on(s0)
-        for key, side, focus_only in MIX_CHECKS:
+        for key, side, focus_only in MIX_CHECKS if not phase.week else ():  # taper and recovery weeks: the mix isn't judged
             if focus_only and not phase.threshold_focus:
                 continue
             v, (lo, hi) = 100 * split[BUCKET_I[key]] / sum(split), phase.targets[key]
@@ -332,7 +332,8 @@ def week_score(s0: date, upto: date):
             sub.append(max(0, 1 - d / MIX_ZERO))
             if d:
                 notes.append(f"running {BUCKET_NAME[key].lower()} {v:.0f}% (target {lo}–{hi}%)")
-        parts["mix"] = sum(sub) / len(sub)
+        if sub:
+            parts["mix"] = sum(sub) / len(sub)
 
     # plan: each planned session that is due, matched to a run (long ↔ longest run, the rest in date order) or a team-sport session
     qual = []  # execution of the quality sessions (quality_execution) and of a race plan's HR cap (race_execution), scored under intensity
@@ -427,7 +428,7 @@ SCORE_LEGEND = (f'<div id="score-legend" data-toc="Score"><b>Score</b><p>0–100
                 f'<li><b>Intensity ({W["mix"]})</b>: the week\'s running load against the phase\'s target band, once the week is complete '
                 f'(mid-week the mix depends on which sessions came first). Too little low aerobic or too much anaerobic always costs points; '
                 f'too little high aerobic only in the {" and ".join(p.name for p in FOCUS_PHASES)}, {"which are" if len(FOCUS_PHASES) > 1 else "which is"} built around threshold work. '
-                f'{MIX_ZERO} points outside the band = 0. ' + (f"{team_txt(sep=' and ').capitalize()} {'doesn' if len(TEAM) == 1 else 'don'}'t count here. " if TEAM else "") +
+                f'{MIX_ZERO} points outside the band = 0. Not checked in taper and recovery weeks. ' + (f"{team_txt(sep=' and ').capitalize()} {'doesn' if len(TEAM) == 1 else 'don'}'t count here. " if TEAM else "") +
                 f'In a week with a quality session, how its reps were run counts as a third check, next to those two: each rep at the prescribed pace '
                 f'(a single pace = ± {QUAL_TOL} s/km) = full, 0 at {QUAL_FAST_ZERO} s/km faster or {QUAL_SLOW_ZERO} s/km slower; time above the session\'s '
                 f'HR cap takes off the rest, 0 at {QUAL_HR_ZERO:.0%} of the rep. The reps are the fastest stretches of the prescribed length. '
@@ -440,8 +441,8 @@ SCORE_LEGEND = (f'<div id="score-legend" data-toc="Score"><b>Score</b><p>0–100
                 '<li><b>Cost points</b> under each score lists exactly what lost points.</li></ul></div>')
 SUMMARY_LEGEND = (f'<div id="summary-legend" data-toc="Summary table"><b>Summary table</b><ul>'
                   f'<li><b>Load mix</b>: share of 28-day load that was low aerobic (HR ≤ {LT1}), high aerobic ({LT1}–{LTHR}) and anaerobic, '
-                  'as the overview showed it on the review\'s date. A share outside the phase\'s target band is bold, with ↑ over or ↓ short. '
-                  'Green when all three are inside, amber with one off (or few activities), red with two or more.</li>'
+                  'as the overview showed it on the review\'s date. A share clearly outside the phase\'s target band (by more than a few points) is bold, with ↑ over or ↓ short. '
+                  'Green when all three are inside, amber with one off (or few activities), red with two or more, no colour in a taper or recovery week (not judged).</li>'
                   f'<li><b>Pace @{REF_HR}</b>: pace at {REF_HR} bpm as the overview showed it at the end of the reviewed weeks (median of the last {V150_DAYS} days\' easy and long runs, at least {V150_MIN}; ≈ = only {V150_ROUGH}, rough), '
                   'and the change since the week before; minus = faster.' + (f' Dot as on the overview: green at or under the {V150_BY} aim ({pace(V150_AIM)}), amber to {pace(V150_WARN)}, red slower.' if V150_AIM else '') + '</li></ul></div>')
 READING_LEGEND = f'<h2>Reading this page</h2><div class="small reading">{SUMMARY_LEGEND}{SCORE_LEGEND}{RUNS_LEGEND}</div>'

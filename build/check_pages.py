@@ -24,6 +24,7 @@ import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Callable
 
@@ -106,6 +107,39 @@ def unused(p):
     p["phases"]["taper"] = {"name": "Taper", "desc": "Less of everything"}
 
 
+def comes_back(p):
+    """base → 10k → base → 10k: the same phase in two blocks."""
+    n = len(p["weeks"])
+    for i, w in enumerate(p["weeks"]):
+        w["phase"] = ("base", "10k")[4 * i // n % 2]
+
+
+def this_week_is(label):
+    """The current week marked as a taper or a recovery week, in a 10K block with its normal targets."""
+    def change(root: Path):
+        today = date.today()
+        monday = (today - timedelta(days=today.weekday())).isoformat()
+
+        def fn(p):
+            week = next(w for w in p["weeks"] if w["start"] == monday)
+            week["phase"], week["label"] = "10k", label
+        edit_json(root / "data" / "plan.json", fn)
+    return change
+
+
+def easy_target(above: float):
+    """This week's phase asks for `above` points more easy load than the demo athlete has."""
+    def change(root: Path):
+        share = json.loads((root / "data" / "load.json").read_text())["last_28d"]["share_pct"]["low"]
+
+        def fn(p):
+            p["load_targets"] = {"10k": {"low": [round(share + above, 1), 100], "high": [0, 100], "anaerobic": [0, 100]}}
+            for w in p["weeks"]:
+                w["phase"] = "10k"
+        edit_json(root / "data" / "plan.json", fn)
+    return change
+
+
 # ── reading the pages ────────────────────────────────────────────────────────
 
 @dataclass
@@ -154,11 +188,21 @@ def few_activities(b: Built):
 
 
 def all_weeks(b: Built):
-    """Every plan week has its row in the week-by-week tables, and every phase in use its block."""
+    """Every plan week has its row in the week-by-week tables, and every run of weeks in one phase its block."""
     weeks, page = b.data("plan.json")["weeks"], (b.root / "plan.html").read_text()
     rows, blocks = len(re.findall(r"<tr[^>]*><td>\d+ \w{3}", page)), len(re.findall(r'id="blk-[^" ]+"', page))
-    used = len({w["phase"] for w in weeks})
-    return need(rows == len(weeks), f"plan.html shows {rows} of {len(weeks)} weeks") + need(blocks == used, f"plan.html has {blocks} blocks (valid ids) for {used} phases")
+    used = sum(1 for i, w in enumerate(weeks) if not i or weeks[i - 1]["phase"] != w["phase"])
+    return need(rows == len(weeks), f"plan.html shows {rows} of {len(weeks)} weeks") + need(blocks == used, f"plan.html has {blocks} blocks (valid ids), the plan {used}")
+
+
+def easy_is(status):
+    return lambda b: need((got := b.data("load.json")["last_28d"]["status"]["low"]) == status, f"load.json: low aerobic is {got}, not {status}")
+
+
+def mix_shown_not_judged(b: Built):
+    lb = b.data("load.json")
+    return (need(lb["last_28d"]["share_pct"], "the load mix is gone") + need(lb["verdict"] is None and not lb["advice"] and not lb["last_28d"]["status"], f"the mix is judged: {lb['verdict']}")
+            + says("load", "Load mix vs. the 10k block target", "target 50–65%", "No verdict for the last 28 days")(b) + says_not("load", "Too little easy running")(b))
 
 
 def says(page, *texts):
@@ -195,6 +239,11 @@ SCENARIOS = [
     Scenario("plan_no_phases", (plan(drop_phases),), (all_weeks, says("plan", "10K block"))),
     Scenario("plan_unused_phase", (plan(unused),), (all_weeks, says_not("plan", "Less of everything"))),
     Scenario("plan_many_phases", (plan(many),), (all_weeks, says("plan", "Phase number 7")), warns="p7"),
+    Scenario("plan_phase_comes_back", (plan(comes_back),), (all_weeks, says("plan", "Base (1 of 2)", "Base (2 of 2)", "10K block (2 of 2)"))),
+    Scenario("load_just_outside", (easy_target(3),), (easy_is("ok"), says("load", "Balanced for"))),
+    Scenario("load_well_outside", (easy_target(10),), (easy_is("short"), says("load", "Too little easy running"))),
+    Scenario("load_taper", (this_week_is("taper"),), (mix_shown_not_judged, says("load", "This is a taper week"), says("index", "taper week: not judged"))),
+    Scenario("load_recovery", (this_week_is("recovery"),), (mix_shown_not_judged, says("load", "This is a recovery week"))),
     Scenario("plan_legs_no_rx", (plan(legs),), (all_weeks, says("plan", "A (PM): heavy"), says_not("plan", "RIR table →"))),
     Scenario("plan_legs_renamed", (plan(rename), plan(legs)), (all_weeks, says("plan", "A (PM): heavy")), warns="Race prep"),
 ]

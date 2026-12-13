@@ -125,8 +125,9 @@ A set of 15 to failure is all-out but not heavy. The programme's main lifts are 
     return html, series
 
 
-def block_went(phase, rng, ws, this_monday, end):
+def block_went(block, rng, this_monday, end):
     """'How it went' card for a block that has started (plan.html → How the blocks went), from the data up to `end`."""
+    ws = block.weeks
     s0 = date.fromisoformat(ws[0]["start"])
     s1 = min(date.fromisoformat(ws[-1]["start"]) + timedelta(days=7), end + timedelta(days=1))  # exclusive
     done_w = [w for w in ws if w["start"] <= this_monday]
@@ -143,7 +144,7 @@ def block_went(phase, rng, ws, this_monday, end):
     for e in load_events():
         if s0 <= e[0] < s1:
             split = [a + b for a, b in zip(split, e[3])]
-    mix = mix_bars(phase.targets, [100 * x / sum(split) for x in split]) if sum(split) else ""
+    mix = mix_bars(block.phase.targets, [100 * x / sum(split) for x in split]) if sum(split) else ""
     hist = v150_weekly()
     v = [(w["start"], hist[w["start"]]) for w in done_w if hist.get(w["start"])]
     v150 = (f' · pace at {REF_HR} bpm {v150_txt(v[0][0], v[0][1])} → {v150_txt(v[-1][0], v[-1][1])}' if len(v) > 1 else "")
@@ -154,10 +155,10 @@ def block_went(phase, rng, ws, this_monday, end):
     rv = (f' · reviews: ' + ", ".join(f'<a href="reviews.html#r-{r["date"]}">{date.fromisoformat(r["date"]).strftime("%-d %b")}</a>' for r in sorted(revs, key=lambda r: r["date"]))
           + (f' (mean score {st.mean(scores):.0f})' if scores else "")) if revs else ""
     status = "done" if s1 > date.fromisoformat(ws[-1]["start"]) + timedelta(days=6) else f"week {len(done_w)} of {len(ws)}, so far"
-    return (f'<div class="card" id="went-{phase.slug}"><h3>{escape(phase.name)} · {rng} <span class="small">{status}</span></h3>'
+    return (f'<div class="card" id="went-{block.slug}"><h3>{escape(block.name)} · {rng} <span class="small">{status}</span></h3>'
             f'<p class="desc">{dist_txt(km_d, ".0f", False)} / {dist_txt(km_p, "g")} · {len(runs)} / {plan_runs} runs'
             + (f' · quality {q_d} / {q_p}' if q_p else "")
-            + (f' · easy runs {n_easy} of {len(easy)}' if easy else "") + f'{v150}{rv} · <a href="#blk-{phase.slug}">plan ↑</a></p>{mix}</div>')
+            + (f' · easy runs {n_easy} of {len(easy)}' if easy else "") + f'{v150}{rv} · <a href="#blk-{block.slug}">plan ↑</a></p>{mix}</div>')
 
 
 COACHING_MD = Path(__file__).resolve().parents[2] / "docs" / "coaching.md"
@@ -255,20 +256,20 @@ def plan_page():
         return sum(wk_actual.get(date.fromisoformat(w["start"]), (0,))[0] for w in done), sum(w["km"] for w in done)
 
     phase_html = went_html = ""
-    for p in PHASES.used():
-        ws, label = [w for w in weeks if w["phase"] == p.key], p.name
+    for block in PHASES.blocks():
+        p, ws, label = block.phase, block.weeks, block.name
         rng = f'{date.fromisoformat(ws[0]["start"]).strftime("%-d %b")} – {(date.fromisoformat(ws[-1]["start"]) + timedelta(days=6)).strftime("%-d %b %Y")}'
         lt = p.targets
         started = ws[0]["start"] <= this_monday
         info = (f'{escape(p.desc) + ". " if p.desc else ""}{len(ws)} week{"s" if len(ws) > 1 else ""}, {dist_txt(min(w["km"] for w in ws), "g", False)}–{dist_txt(max(w["km"] for w in ws), "g", False)} {DIST_U}/week, long run up to {dist_txt(max((w["long_km"] for w in ws if w["tag"] != "race"), default=0), "g")}. '
                 f'Load target: low aerobic {lt["low"][0]}–{lt["low"][1]}%, high {lt["high"][0]}–{lt["high"][1]}%, anaerobic {lt["anaerobic"][0]}–{lt["anaerobic"][1]}%{" (the base phase\'s: the plan sets none here)" if p.assumed else ""}.'
-                + (f' <a href="#went-{p.slug}">How it went →</a>' if started else ""))
+                + (f' <a href="#went-{block.slug}">How it went →</a>' if started else ""))
         if started:
-            went_html += block_went(p, rng, ws, this_monday, end)
+            went_html += block_went(block, rng, this_monday, end)
         past, open_ = [w for w in ws if w["start"] < last_monday], [w for w in ws if w["start"] >= last_monday]
         if not open_:
             done, planned = km_so_far(ws)
-            phase_html += (f'<details class="card blk" id="blk-{p.slug}" data-toc="{escape(label)}"><summary><b>{escape(label)} · {rng}</b> <span class="small">{len(ws)} week{"s" if len(ws) > 1 else ""} · {done:.0f} / {dist_txt(planned, "g")}</span></summary>'
+            phase_html += (f'<details class="card blk" id="blk-{block.slug}" data-toc="{escape(label)}"><summary><b>{escape(label)} · {rng}</b> <span class="small">{len(ws)} week{"s" if len(ws) > 1 else ""} · {done:.0f} / {dist_txt(planned, "g")}</span></summary>'
                            f'<p class="desc">{info}</p>{plan_table(ws)}</details>')
             continue
         fold = ""
@@ -277,16 +278,17 @@ def plan_page():
             n = f'{len(past)} earlier week{"s" if len(past) > 1 else ""}'
             fold = f'<details class="earlier"><summary>{n} ({date.fromisoformat(past[0]["start"]).strftime("%-d %b")}' + \
                    (f' – {date.fromisoformat(past[-1]["start"]).strftime("%-d %b")}' if len(past) > 1 else "") + f') · {done:.0f} / {dist_txt(planned, "g")}</summary>{plan_table(past)}</details>'
-        phase_html += f'<div class="card" id="blk-{p.slug}" data-toc="{escape(label)}"><h3>{escape(label)} · {rng}</h3><p class="desc">{info}</p>{fold}{plan_table(open_)}</div>'
+        phase_html += f'<div class="card" id="blk-{block.slug}" data-toc="{escape(label)}"><h3>{escape(label)} · {rng}</h3><p class="desc">{info}</p>{fold}{plan_table(open_)}</div>'
 
     # where you are: phase, week in phase, block km so far, what comes next
     cur = next((w for w in weeks if w["start"] == this_monday), None)
     where = ""
     if cur:
-        ph = [w for w in weeks if w["phase"] == cur["phase"]]
+        block = PHASES.block_of(cur)
+        ph = block.weeks
         d, p = km_so_far(ph)
         nxt = next((w for w in weeks if w["start"] > ph[-1]["start"]), None)
-        where = (f'<p class="where"><b>{PHASES.get(cur["phase"]).name} · week {ph.index(cur) + 1} of {len(ph)}</b> · block so far {d:.0f} / {dist_txt(p, "g")}'
+        where = (f'<p class="where"><b>{block.name} · week {ph.index(cur) + 1} of {len(ph)}</b> · block so far {d:.0f} / {dist_txt(p, "g")}'
                  + (next_phase(nxt) if nxt else "")
                  + "</p>")
     if (n_sp := len(planned_spikes())):  # docs/metrics.md → Spikes

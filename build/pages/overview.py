@@ -310,8 +310,8 @@ def overview():
     # header: phase, week in phase, countdowns
     head = ""
     if cur:
-        ph = [w for w in PLAN["weeks"] if w["phase"] == cur["phase"]]
-        head = f'{PHASES.get(cur["phase"]).name} · week {ph.index(cur) + 1} of {len(ph)}'
+        block = PHASES.block_of(cur)
+        head = f'{block.name} · week {block.weeks.index(cur) + 1} of {len(block.weeks)}'
     races = "".join(f'<span class="goal"><b>{escape(g["race"])}</b> · {(date.fromisoformat(g["date"]) - today).days} days · target {escape(g.get("target", "–"))}</span>'
                     for g in RACES_DOC["goals"] if date.fromisoformat(g["date"]) >= today)
     for cp in CHECKPOINTS:
@@ -341,12 +341,12 @@ def overview():
     # load balance
     l28 = lb["last_28d"]
     tg = lb["targets"]
-    if lb["verdict"] is None:  # nothing with heart rate in the last 28 days, or ever
+    if l28["share_pct"] is None:  # nothing with heart rate in the last 28 days, or ever
         tl.append(("Load mix", "", "–", "no activity with heart rate in the last 28 days" if LB_PANES else NO_HR_SHORT))
     else:
         tl.append(("Load mix", mix_cls(l28["status"], l28["low_sample"]), f'<span class="mix">{mix_txt(l28["share_pct"], l28["status"])}</span>',
                    f'low / high aerobic / anaerobic, 28 days · target {" / ".join(f"{tg[k][0]}–{tg[k][1]}" for k, _, _ in BUCKETS)}'
-                   + (" · few activities" if l28["low_sample"] else "")))
+                   + (f" · {lb['week_kind']} week: not judged" if lb["week_kind"] else " · few activities" if l28["low_sample"] else "")))
     # readiness: the same rule as the calendar dots (readiness_day: HRV, resting HR, and a short night makes it amber)
     hd = [d for d in HEALTH["days"] if d.get("hrv")]
     if hd:
@@ -366,12 +366,12 @@ def overview():
 
     # load mix: the 28-day bars from load.html, plus a tick for the last 7 days
     keys = [b[0] for b in BUCKETS]
-    panes = LB_PANES or [("28", "Last 28 days", mix_bars(lb["targets"], [l28["share_pct"][x] for x in keys]) if lb["verdict"] else "")]
+    panes = LB_PANES or [("28", "Last 28 days", mix_bars(lb["targets"], [l28["share_pct"][x] for x in keys]) if l28["share_pct"] else "")]
     mix = (f'<div class="card"><h3>Load mix</h3><p class="desc">Share of load ({RUNS_PLUS}) in each bucket vs the {PHASES.get(lb["phase"]).name.lower()} target (dashed box). '
            f'The last 7 days show where the mix is heading.</p>'
            + f'<div id="w-lb"></div>{win_panes("lb", panes, "28")}'
            + f'<p class="small"><b>Last 28 days: {escape(lb["verdict"] or lb["reason"])}</b>' + (" Few activities: read as a direction." if l28["low_sample"] and lb["verdict"] else "")
-           + ' <a href="load.html#load-balance">Details on Load →</a></p></div>') if LB_PANES or lb["verdict"] else ""
+           + ' <a href="load.html#load-balance">Details on Load →</a></p></div>') if LB_PANES or l28["share_pct"] else ""
 
     weeks_html = "".join(week_block(label, w, today) for label, w in (("This week", cur), ("Next week", nxt)) if w)
     # the calendar and the two weeks as tabs, while both are being compared

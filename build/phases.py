@@ -11,17 +11,24 @@ Pure: it takes the plan as a dict and reads no files.
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
+from itertools import groupby
 
-# The standard phases: name, description, and share of 28-day load per bucket (TRIMP-weighted: 80% of the time easy ≈ 65% of the load)
+# The standard phases: name, description, and share of 28-day load per bucket (TRIMP-weighted: 80% of the time easy ≈ 65% of the load).
+# The shape (mostly easy, a smaller share hard) rests on research; the exact numbers are this project's rule of thumb
+# (docs/coaching.md → Load balance).
 STANDARD = {
     "base": ("Base", "Easy running, building volume", {"low": [60, 75], "high": [20, 35], "anaerobic": [0, 8]}),
     "10k": ("10K block", "10K-specific work", {"low": [50, 65], "high": [25, 35], "anaerobic": [8, 15]}),
     "half": ("Half block", "Threshold and half-marathon pace", {"low": [55, 70], "high": [25, 40], "anaerobic": [0, 10]}),
     "marathon": ("Marathon block", "Marathon-specific work", {"low": [60, 75], "high": [20, 35], "anaerobic": [0, 8]}),
 }
+# Weeks labelled so (plan.json → weeks[].label) get no verdict on their load mix: they last 7 days and the mix 28, so it
+# mostly shows the training before them. What matters in them (volume down, easy runs easy) has its own checks.
+UNJUDGED_WEEKS = ("taper", "recovery")
 THRESHOLD_FOCUS = ("10k", "half")  # built around threshold work: too little high aerobic load counts against the week
+MARGIN = {"low": 5, "high": 5, "anaerobic": 3}  # points outside a target that still count as inside: the targets aren't that precise
 COLOURS = [f"var(--s{i})" for i in range(1, 7)]
 
 
@@ -34,6 +41,7 @@ class Phase:
     targets: dict  # {low / high / anaerobic: [from %, to %]}
     assumed: bool  # the targets are the base phase's, for want of any
     leg_rx: tuple | None  # leg day A: (heavy sets, reps, RIR = reps in reserve); None = the plan prescribes none
+    week: str = ""  # "taper" or "recovery": such a week of this phase, whose mix isn't judged (UNJUDGED_WEEKS)
 
     @property
     def threshold_focus(self) -> bool:
@@ -44,10 +52,39 @@ class Phase:
         """Which of a team sport's swap texts applies (plan.json → swaps): "base" or "other"."""
         return "base" if self.like == "base" else "other"
 
+    def status(self, bucket: str, share: float) -> str:
+        """A bucket's share of load (%) against its target, MARGIN allowed: "short", "over" or "ok"."""
+        (lo, hi), m = self.targets[bucket], MARGIN[bucket]
+        return "short" if share < lo - m else "over" if share > hi + m else "ok"
+
     @property
     def slug(self) -> str:
         """The key as an HTML id."""
         return re.sub(r"[^\w-]+", "-", self.key)
+
+
+@dataclass(frozen=True)
+class Block:
+    """Weeks in a row in the same phase. A phase the plan comes back to (base → 10k → base) has a block each time."""
+    phase: Phase
+    weeks: list
+    n: int  # which of the phase's blocks this is, from 1
+    of: int
+
+    @property
+    def name(self) -> str:
+        return self.phase.name + (f" ({self.n} of {self.of})" if self.of > 1 else "")
+
+    @property
+    def slug(self) -> str:
+        return self.phase.slug + (f"-{self.n}" if self.n > 1 else "")
+
+
+def week_kind(weeks: list, i: int) -> str:
+    """"taper" or "recovery" when week i is labelled so, "taper" for the race week that ends one, else ""."""
+    if weeks[i].get("label") in UNJUDGED_WEEKS:
+        return weeks[i]["label"]
+    return "taper" if weeks[i].get("tag") == "race" and i > 0 and week_kind(weeks, i - 1) == "taper" else ""
 
 
 class Phases:
@@ -72,15 +109,27 @@ class Phases:
         """The phases the plan's weeks are in, in plan order, whether or not plan.json → phases describes them."""
         return [self.get(k) for k in dict.fromkeys(w["phase"] for w in self._plan.get("weeks", []))]
 
+    def blocks(self) -> list[Block]:
+        """The plan's blocks, in order."""
+        runs = [(k, list(ws)) for k, ws in groupby(self._plan.get("weeks", []), key=lambda w: w["phase"])]
+        keys = [k for k, _ in runs]
+        return [Block(self.get(k), ws, keys[:i + 1].count(k), keys.count(k)) for i, (k, ws) in enumerate(runs)]
+
+    def block_of(self, week: dict) -> Block:
+        return next(b for b in self.blocks() if any(w is week for w in b.weeks))
+
     def on(self, d: date) -> Phase:
-        """The phase on a day: its week's, else the first (before the plan) or the last; without a plan, base."""
+        """The phase on a day, saying whether it's a taper or recovery week of it; before the plan the first phase, after it
+        the last; without a plan, base."""
         weeks = self._plan.get("weeks", [])
         if not weeks:
             return self.get("base")
         if d < date.fromisoformat(weeks[0]["start"]):
             return self.get(weeks[0]["phase"])
-        week = next((w for w in weeks if timedelta(0) <= d - date.fromisoformat(w["start"]) < timedelta(days=7)), weeks[-1])
-        return self.get(week["phase"])
+        i = next((i for i, w in enumerate(weeks) if timedelta(0) <= d - date.fromisoformat(w["start"]) < timedelta(days=7)), None)
+        if i is None:
+            return self.get(weeks[-1]["phase"])
+        return replace(self.get(weeks[i]["phase"]), week=week_kind(weeks, i))
 
     def warnings(self) -> list[str]:
         """What the plan leaves open, for whoever writes it: the pages build without it, with the fallbacks above."""

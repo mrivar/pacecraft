@@ -7,6 +7,7 @@ from datetime import date, datetime, timedelta
 from html import escape
 
 from config import MODULES, LT1, RECENT_FROM, LTHR, ZONES_COMPARE, ZONES_COMPARE_LABEL, ZONES_COMPARE_NOTE, ZONES_NOTE
+from phases import MARGIN
 from .weeks import SPIKE_DAYS, SPIKE_OVER, planned_spikes, run_spikes, spike_pct
 from .common import DATA, HAS_HR, TEAM, team_txt, RECENT, RECENT_D, RECENT_TXT, HEALTH, OTHER, PACE_U, PERIODS, PHASES, PLAN, RUNS, RUNS_AND, RUNS_PLUS, RUN_TYPES, UPDATED, ZONE_COLOURS, ZONE_NAMES, box, by_period, card, day, details, ms, no_hr_box, pace, page, period_of, table, tiles, when_txt, win_panes, win_toggle, zone_rows
 
@@ -151,7 +152,9 @@ MIX_ARROW = {"short": "↓", "over": "↑"}
 
 
 def mix_cls(status, low_sample=False):
-    """Dot colour of a load mix: green when every bucket is inside the phase band, amber with one off (or few activities), red with more."""
+    """Dot colour of a load mix: green when every bucket is inside the phase band (phases.py → MARGIN allowed), amber with one off (or few activities), red with more; none when it isn't judged."""
+    if not status:
+        return ""
     off = sum(1 for x in status.values() if x != "ok")
     return "warn" if low_sample else "good" if not off else "warn" if off == 1 else "bad"
 
@@ -165,7 +168,7 @@ def mix_txt(shares, status, pct=True):
 def mix_cell(shares, status, low_sample=False):
     """Load mix for a table cell, with its dot; hover names what is off."""
     off = mix_off(status)
-    tip = (off or "all three inside the phase's band") + (" · few activities" if low_sample else "")
+    tip = (off or ("all three inside the phase's band" if status else "not judged: a taper or recovery week")) + (" · few activities" if low_sample else "")
     return (f'<span class="st {mix_cls(status, low_sample)}" title="{escape(tip)}">{mix_txt(shares, status, pct=False)}</span>'
             + (' <span class="small">few</span>' if low_sample else ""))
 
@@ -198,6 +201,12 @@ def spikes_doc(today):
 NO_MIX = "No activity with heart rate in the last 28 days, so there is no load mix to judge."
 
 
+def not_judged(week):
+    """Why a taper or recovery week gets no verdict (phases.py → UNJUDGED_WEEKS)."""
+    return (f"This is a {week} week, so the mix isn't judged: the last 28 days are mostly the training before it. "
+            + ("What counts now is that the volume drops and a little fast work stays." if week == "taper" else "What counts now is that the easy runs are easy."))
+
+
 def write_load(doc):
     (DATA / "load.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1))
 
@@ -206,7 +215,7 @@ def no_load_doc():
     """load.json when nothing has a load: the same keys, with nulls where a number would be a guess. The spikes need no HR."""
     today = max(date.today(), date.fromisoformat(UPDATED))
     phase = PHASES.on(today)
-    return {"generated": datetime.now().strftime("%Y-%m-%dT%H:%M"), "as_of": today.isoformat(), "phase": phase.key, "targets": phase.targets,
+    return {"generated": datetime.now().strftime("%Y-%m-%dT%H:%M"), "as_of": today.isoformat(), "phase": phase.key, "week_kind": phase.week, "targets": phase.targets, "margin": MARGIN,
             "scale_coros_per_trimp": None, "last_28d": {"load": None, "activities": 0, "low_sample": True, "share_pct": None, "status": {}},
             "prev_28d_load": None, "last_7d": {"load": None, "share_pct": None}, "verdict": None, "reason": NO_MIX, "advice": [],
             "weeks": [], "spikes": spikes_doc(today)}
@@ -221,13 +230,14 @@ def load_balance():
     targets = phase.targets
     s28, s7, prev28 = window_split(ev, today, 28), window_split(ev, today, 7), window_split(ev, today - timedelta(days=28), 28)
     measured = sum(s28) > 0  # no load in the window (a break, or runs without HR): there's no mix to judge
+    judged = measured and not phase.week
+    reason = NO_MIX if not measured else not_judged(phase.week) if phase.week else None
     t28 = sum(s28) or 1
     pct = [100 * x / t28 for x in s28]
 
     status = {}
-    for (key, name, _), v in zip(BUCKETS, pct) if measured else ():
-        lo, hi = targets[key]
-        status[key] = "short" if v < lo else "over" if v > hi else "ok"
+    for (key, name, _), v in zip(BUCKETS, pct) if judged else ():
+        status[key] = phase.status(key, v)
     advice = {
         ("low", "short"): "Too little easy running: keep easy and long runs under {lt1} bpm (walk the hills if needed) before adding any quality.",
         ("high", "over"): "Most load sits between LT1 and threshold (\"grey zone\"). Slow the easy runs down; that is where the missing low-aerobic load comes from.",
@@ -240,7 +250,7 @@ def load_balance():
     issues = [(key, st_) for key, st_ in status.items() if st_ != "ok"]
     msgs = [advice[i].format(lt1=LT1) for i in issues if i in advice]
     phase_name, base_low = phase.name, PHASES.get("base").targets["low"][0]
-    if not measured:
+    if not judged:
         verdict = None
     elif not issues:
         verdict = f"Balanced for the {phase_name.lower()} phase."
@@ -249,7 +259,7 @@ def load_balance():
         verdict = "; ".join(f"{names[key]} {st_} ({pct[[b[0] for b in BUCKETS].index(key)]:.0f}% vs {targets[key][0]}–{targets[key][1]}%)" for key, st_ in issues)
         verdict = verdict[0].upper() + verdict[1:] + "."
     low_sample = n28 < 6
-    if low_sample and measured:
+    if low_sample and judged:
         msgs.insert(0, f"Only {n28} activit{'y' if n28 == 1 else 'ies'} in the last 28 days, so one session moves the mix a lot. Read this as a direction, not a measurement, until there are 6+.")
 
     # weekly buckets, last 26 weeks + the current one
@@ -325,19 +335,19 @@ def load_balance():
               (rk, f"Since {RECENT_TXT}", bullets(*window(since_days), f"Since {RECENT_TXT}"))]
     LB_PANES[:] = lb_win
 
-    doc = {"generated": datetime.now().strftime("%Y-%m-%dT%H:%M"), "as_of": today.isoformat(), "phase": phase.key,
-           "targets": targets, "scale_coros_per_trimp": round(k, 2),
+    doc = {"generated": datetime.now().strftime("%Y-%m-%dT%H:%M"), "as_of": today.isoformat(), "phase": phase.key, "week_kind": phase.week,
+           "targets": targets, "margin": MARGIN, "scale_coros_per_trimp": round(k, 2),
            "last_28d": {"load": round(t28 * k) if sum(s28) else 0, "activities": n28, "low_sample": low_sample, "share_pct": {b[0]: round(v, 1) for b, v in zip(BUCKETS, pct)} if measured else None,
                         "status": status},
            "prev_28d_load": round(sum(prev28) * k), "last_7d": {"load": round(sum(s7) * k), "share_pct": {b[0]: round(100 * x / (sum(s7) or 1), 1) for b, x in zip(BUCKETS, s7)}},
-           "verdict": verdict, **({} if measured else {"reason": NO_MIX}), "advice": msgs,
+           "verdict": verdict, **({"reason": reason} if reason else {}), "advice": msgs,
            "weeks": [{"week": w.isoformat(), "load": round(sum(wk[w]) * k), "split": [round(x * k) for x in wk[w]]} for w in weeks[-8:]],
            "spikes": spikes_doc(today)}
     write_load(doc)
 
     pct_txt = [f"{v:.0f}%" if measured else "–" for v in pct]
     verdict_box = (box("tip" if not issues else "warn", "Verdict (last 28 days): " + verdict, "".join(f"<p>{escape(m)}</p>" for m in msgs) or "<p>Keep the current mix.</p>")
-                   if measured else box("note", "No verdict for the last 28 days", f"<p>{NO_MIX}</p>"))
+                   if judged else box("note", "No verdict for the last 28 days", f"<p>{reason}</p>"))
     html = f"""
 <h2 id="load-balance">Load balance</h2>
 <p class="sub">{"COROS rates each activity (aerobic / anaerobic training effect) but never adds them up. " if watch else ""}This does what Garmin's <i>training load focus</i> does, with your own thresholds:
@@ -350,7 +360,7 @@ every 5 s of heart rate adds load (<a href="#sources">Banister TRIMP</a>{", resc
     ("Anaerobic", pct_txt[2], f"target {targets['anaerobic'][0]}–{targets['anaerobic'][1]}%"),
 ])}
 <div class="card"><h3>Load mix vs. the {escape(phase_name.lower())} target</h3>
-<p class="desc">Bar = share of load in each bucket; the last 7 days show where the mix is heading (few activities, so read them as a direction). Dashed box = target for the current plan phase ({escape(phase_name)}; {"the plan sets no load targets for it, so these are the base phase's" if phase.assumed else "bands in <code>data/plan.json → load_targets</code>"}); over the longer windows it's a reference, not something those months were planned against. Shares are of <i>load</i>, which weighs hard minutes about twice as much as easy ones: 80% of time easy ≈ 65% of load.</p>
+<p class="desc">Bar = share of load in each bucket; the last 7 days show where the mix is heading (few activities, so read them as a direction). Dashed box = target for the current plan phase ({escape(phase_name)}; { "the plan sets no load targets for it, so these are the base phase's" if phase.assumed else "bands in <code>data/plan.json → load_targets</code>"}); over the longer windows it's a reference, not something those months were planned against. The targets are a guide, not a research standard: most load easy and less hard is well supported, the exact percentages are a rule of thumb, so up to {MARGIN["low"]} points outside ({MARGIN["anaerobic"]} for anaerobic) still counts as inside. Shares are of <i>load</i>, which weighs hard minutes about twice as much as easy ones: 80% of time easy ≈ 65% of load.</p>
 <div id="w-lb"></div>{win_panes("lb", lb_win, "28")}</div>
 {verdict_box}
 {card("c-lwk", "Weekly load by bucket", f"Last 26 weeks, {RUNS_PLUS}, in {'COROS load' if watch else 'TRIMP'} units.")}
