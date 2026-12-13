@@ -8,7 +8,7 @@ from html import escape
 
 from config import CALENDAR_SPORTS, CAL_FROM, CFG, EASY_SHARE, LT1, MODULES, SEASON_START, SHORT_NIGHT_H
 from config import REF_HR
-from .common import CHECKPOINTS, HAS_HR, activity_url, RECENT, RECENT_TXT, DATA, DAYS, DAY_NAMES, DIST_U, TEAM, team_txt, HEALTH, OTHER, OTHER_SPORTS, PACE_U, PHASES, PLAN, RACES_DOC, REVIEWS, RUNS, RUNS_PLUS, STRENGTH, UPDATED, V150_AIM, V150_BY, box, card, day, dist_txt, fdate, ms, pace, page, period_of, period_start, rolling_median, v150_cls, v150_hlines, v150_now, v150_point, v150_points, v150_trailing, v150_weekly, weekly_km, win_panes, win_toggle
+from .common import CHECKPOINTS, NO_HR_SHORT, activity_url, RECENT, RECENT_TXT, DATA, DAYS, DAY_NAMES, DIST_U, TEAM, team_txt, HEALTH, OTHER, OTHER_SPORTS, PACE_U, PHASES, PLAN, RACES_DOC, REVIEWS, RUNS, RUNS_PLUS, STRENGTH, UPDATED, V150_AIM, V150_BY, box, card, day, dist_txt, fdate, ms, pace, page, period_of, period_start, rolling_median, v150_cls, v150_hlines, v150_now, v150_point, v150_points, v150_trailing, v150_weekly, weekly_km, win_panes, win_toggle
 from .load import BUCKETS, LB_PANES, mix_bars, mix_cls, mix_txt
 from .races import race_plan_box
 from .strength import focus_label
@@ -43,7 +43,7 @@ def week_block(label, w, today, grid=True):
             continue
         lab = TEAM[sp]["label"].lower()
         sw = PLAN.get("swaps", {}).get(sp, {}).get("week", {})  # plan.json → swaps → <sport>: how a week takes it
-        swap = sw.get("base" if w["phase"] == "base" else "other", f"{lab} instead of one run")
+        swap = sw.get(PHASES.get(w["phase"]).swap_key, f"{lab} instead of one run")
         tpl = next((t["id"] for t in (PLAN.get("templates") or {}).get("weeks", []) if t.get("key") == sp and t.get("id")), None)
         fb += f' · {lab} this week? ' + (f'Swap as in the <a href="plan.html#{tpl}">{lab} template</a>: {swap}' if tpl else f"Swap: {swap}")
     done = sum((r.get("distance") or 0) for r in RUNS if s0 <= day(r) < s0 + timedelta(days=7)) / 1000
@@ -52,7 +52,7 @@ def week_block(label, w, today, grid=True):
                        if g.get("plan") and s0 <= date.fromisoformat(g["date"]) < s0 + timedelta(days=7))
     now = s0 <= today < s0 + timedelta(days=7)
     return (f'<div class="wkblock{" now" if now and grid else ""}"><h4>{label} · {s0.strftime("%-d %b")}'
-            f' <span class="small">{PHASES[w["phase"]][0]} · {km}{" · easier week" if w["deload"] else ""}{" · " + WEEK_LABELS[w["label"]] + " week" if w.get("label") else ""}{fb}</span></h4>'
+            f' <span class="small">{PHASES.get(w["phase"]).name} · {km}{" · easier week" if w["deload"] else ""}{" · " + WEEK_LABELS[w["label"]] + " week" if w.get("label") else ""}{fb}</span></h4>'
             + (week_grid(w, today) if grid else "") + (f'<div class="small wknote">{week_note(w)}</div>' if w["note"] else "")
             + (f'<p class="small">{sp}</p>' if (sp := spike_week_txt(s0)) else "") + races_in + "</div>")
 
@@ -114,8 +114,9 @@ def day_items(dd, planned, today, ready=None):
     km_ = lambda r: (r.get("distance") or 0) / 1000
     # run time for the details: whole minutes of moving time, as the plan writes sessions (45'); races: elapsed h:mm:ss (closer to the official time)
     dur_ = lambda r, k="moving_time": "" if not r.get(k) else (lambda t: f"{t // 3600}:{t % 3600 // 60:02d}:{t % 60:02d}" if t >= 3600 else f"{t // 60}:{t % 60:02d}")(int(r[k])) + " · " if k == "elapsed_time" else f"{round(r[k] / 60)}' · "
+    hr_ = lambda r: f'{r["hr_med"]} bpm' if r.get("hr_med") else "no HR"
     spike = lambda r: f" · {spike_txt(*run_spikes()[r['id']])}" if r["id"] in run_spikes() else ""  # Frandsen et al. 2025
-    run_line = lambda lab, r: f'{lab} · {r.get("name") or "Run"} · {dist_txt(km_(r), ".1f")} · {dur_(r)}{r.get("hr_med") or "–"} bpm{spike(r)}'
+    run_line = lambda lab, r: f'{lab} · {r.get("name") or "Run"} · {dist_txt(km_(r), ".1f")} · {dur_(r)}{hr_(r)}{spike(r)}'
     sv = activity_url  # imported files: no page
     gym_url = lambda x: sv((x.get("hr") or {}).get("strava_id"))
     leg_line = lambda lab, x: f'{focus_label(x) if x.get("parts") else lab} · {x["title"]} · {x["leg_sets"]} leg sets, {x["minutes"]}\''
@@ -169,7 +170,7 @@ def day_items(dd, planned, today, ready=None):
             out.append(("legs", ab, st_, tt, line, url))
     for r in runs[ri:]:
         if (rc := RACE_RUNS.get(r["id"])):  # a past race: "Race 10K", with the official time
-            line = f'Race · {r.get("name") or "Race"}' + (f' · official {rc["official_time"]}' if rc.get("official_time") and rc["official_time"] not in (r.get("name") or "") else "") + f' · {dist_txt(km_(r), ".1f")} · {dur_(r, "elapsed_time")}{r.get("hr_med") or "–"} bpm'
+            line = f'Race · {r.get("name") or "Race"}' + (f' · official {rc["official_time"]}' if rc.get("official_time") and rc["official_time"] not in (r.get("name") or "") else "") + f' · {dist_txt(km_(r), ".1f")} · {dur_(r, "elapsed_time")}{hr_(r)}'
             out.append(("race", f'Race {rc["label_km"]:g}K', "extra", line, line, sv(r["id"])))
         else:
             out.append(hot(r, ("run", f'Run {km_(r):.1f}', "extra", run_line("Run", r), run_line("Run", r), sv(r["id"]))))
@@ -244,7 +245,7 @@ def month_calendar(months, today):
             if w:
                 done = sum((r.get("distance") or 0) for r in RUNS if wk <= day(r) < wk + timedelta(days=7)) / 1000
                 km = f"{dist_txt(done, ".0f", False)}<small> / {dist_txt(w['km'], "g")}</small>" if wk <= today else f"<small>{dist_txt(w['km'], "g")}</small>"
-                tags = " · ".join(t for t in (PHASES[w["phase"]][0], "easier" if w["deload"] else "", WEEK_LABELS.get(w.get("label") or "", "")) if t)
+                tags = " · ".join(t for t in (PHASES.get(w["phase"]).name, "easier" if w["deload"] else "", WEEK_LABELS.get(w.get("label") or "", "")) if t)
                 grid += f'<button type="button" class="cal-w{" now" if now else ""}" data-k="w{wk.isoformat()}"><span class="km">{km}</span><span class="tg">{escape(tags)}</span></button>'
                 details += f'<div class="cal-x" data-k="w{wk.isoformat()}" hidden>{week_block("Week", w, today, grid=False)}</div>'
             else:
@@ -310,7 +311,7 @@ def overview():
     head = ""
     if cur:
         ph = [w for w in PLAN["weeks"] if w["phase"] == cur["phase"]]
-        head = f'{PHASES[cur["phase"]][0]} · week {ph.index(cur) + 1} of {len(ph)}'
+        head = f'{PHASES.get(cur["phase"]).name} · week {ph.index(cur) + 1} of {len(ph)}'
     races = "".join(f'<span class="goal"><b>{escape(g["race"])}</b> · {(date.fromisoformat(g["date"]) - today).days} days · target {escape(g.get("target", "–"))}</span>'
                     for g in RACES_DOC["goals"] if date.fromisoformat(g["date"]) >= today)
     for cp in CHECKPOINTS:
@@ -340,8 +341,8 @@ def overview():
     # load balance
     l28 = lb["last_28d"]
     tg = lb["targets"]
-    if not HAS_HR:  # a new athlete before the history arrives: no load to show yet (common.py → HAS_HR)
-        tl.append(("Load mix", "", "—", 'needs heart rate: arrives with your history (<a href="guide.html">setup</a>)'))
+    if lb["verdict"] is None:  # nothing with heart rate in the last 28 days, or ever
+        tl.append(("Load mix", "", "–", "no activity with heart rate in the last 28 days" if LB_PANES else NO_HR_SHORT))
     else:
         tl.append(("Load mix", mix_cls(l28["status"], l28["low_sample"]), f'<span class="mix">{mix_txt(l28["share_pct"], l28["status"])}</span>',
                    f'low / high aerobic / anaerobic, 28 days · target {" / ".join(f"{tg[k][0]}–{tg[k][1]}" for k, _, _ in BUCKETS)}'
@@ -365,12 +366,12 @@ def overview():
 
     # load mix: the 28-day bars from load.html, plus a tick for the last 7 days
     keys = [b[0] for b in BUCKETS]
-    panes = LB_PANES or [("28", "Last 28 days", mix_bars(lb["targets"], [l28["share_pct"][x] for x in keys]))]
-    mix = (f'<div class="card"><h3>Load mix</h3><p class="desc">Share of load ({RUNS_PLUS}) in each bucket vs the {PHASES[lb["phase"]][0].lower()} target (dashed box). '
+    panes = LB_PANES or [("28", "Last 28 days", mix_bars(lb["targets"], [l28["share_pct"][x] for x in keys]) if lb["verdict"] else "")]
+    mix = (f'<div class="card"><h3>Load mix</h3><p class="desc">Share of load ({RUNS_PLUS}) in each bucket vs the {PHASES.get(lb["phase"]).name.lower()} target (dashed box). '
            f'The last 7 days show where the mix is heading.</p>'
            + f'<div id="w-lb"></div>{win_panes("lb", panes, "28")}'
-           + f'<p class="small"><b>Last 28 days: {escape(lb["verdict"])}</b>' + (" Few activities: read as a direction." if l28["low_sample"] else "")
-           + ' <a href="load.html#load-balance">Details on Load →</a></p></div>')
+           + f'<p class="small"><b>Last 28 days: {escape(lb["verdict"] or lb["reason"])}</b>' + (" Few activities: read as a direction." if l28["low_sample"] and lb["verdict"] else "")
+           + ' <a href="load.html#load-balance">Details on Load →</a></p></div>') if LB_PANES or lb["verdict"] else ""
 
     weeks_html = "".join(week_block(label, w, today) for label, w in (("This week", cur), ("Next week", nxt)) if w)
     # the calendar and the two weeks as tabs, while both are being compared
@@ -442,16 +443,16 @@ def overview():
 {mix}
 <div class="grid two">
 {card("c-km", f"Weekly {DIST_U}, last 12 weeks", "Line = what you ran" + (f"; dots = the plan (from {date.fromisoformat(PLAN['weeks'][0]['start']).strftime('%-d %b')})" if PLAN["weeks"] else "") + ".")}
-{card("c-v150", f"Pace at {REF_HR} bpm", "Each dot is an easy or long run; the line is the median of the previous 60 days, updated at each run" + (f" (<b>now {pace(v_roll[-1]['y'])}</b>)" if v_roll else "") + ". Faint: the rolling median from <a href=\"fitness.html\">Fitness</a>. Faster is up.")}
+{"" if not v_pts else card("c-v150", f"Pace at {REF_HR} bpm", "Each dot is an easy or long run; the line is the median of the previous 60 days, updated at each run" + (f" (<b>now {pace(v_roll[-1]['y'])}</b>)" if v_roll else "") + ". Faint: the rolling median from <a href=\"fitness.html\">Fitness</a>. Faster is up.")}
 </div>
 <h2>Pages</h2>
 {links}
 """
     data = {"kmA": km_act, "kmP": km_plan, "v": v_pts, "vr": v_roll, "vc": v_cen, "vWin": v_win}
-    script = win_toggle("lb", panes, "28") + win_toggle("ovw", wk_tabs, "cal") + CAL_JS + r"""
+    script = (win_toggle("lb", panes, "28") if mix else "") + win_toggle("ovw", wk_tabs, "cal") + CAL_JS + r"""
 lineChart($('#c-km'),{height:220,x:{type:'time'},y:{fmt:'km',min:0},series:[{name:'Ran',color:'var(--s1)',points:DATA.kmA,dots:true,r:3},
   {name:'Planned',color:'var(--s2)',points:DATA.kmP,line:false,dots:true,r:4}]});
-(function(){const root=$('#c-v150'),from=c=>a=>a.filter(p=>p.x>=c),c0=DATA.vWin.find(o=>o.on).value;
+if($('#c-v150'))(function(){const root=$('#c-v150'),from=c=>a=>a.filter(p=>p.x>=c),c0=DATA.vWin.find(o=>o.on).value;
   const o={height:220,x:{type:'time',min:c0},y:{fmt:'pace',invert:true},hlines:$AIM,
     series:[{name:'Run',color:'var(--s1)',all:DATA.v,line:false,dots:true,r:3.5,dotOpacity:.6},{name:'60-day median',color:'var(--s2)',all:DATA.vr,gap:60*86400000,noTip:true},
       {name:'Rolling median (hindsight)',color:'var(--s2)',all:DATA.vc,opacity:.3,back:true,noTip:true}]};

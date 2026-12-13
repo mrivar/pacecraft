@@ -5,7 +5,7 @@ from functools import cache
 from html import escape
 
 
-from .common import DAYS, TEAM, LEG_RX, OTHER, PLAN, RACES_DOC, RUNS, STRENGTH, UPDATED, day, dist_txt
+from .common import DAYS, LEG_ROUTINES, TEAM, OTHER, PHASES, PLAN, RACES_DOC, RUNS, STRENGTH, UPDATED, day, dist_txt
 
 
 def week_days(w):
@@ -15,10 +15,12 @@ def week_days(w):
     a_day = w.get("legs_day", "tue")
     merged = w["legs"] != "none" and w.get("legs_b") == a_day
     if w["legs"] != "none":
-        sets, reps, rir = LEG_RX[w["phase"]]
-        rx = f"light · 2 × {reps} @ 3+ RIR" if w["legs"] == "light" else f"heavy · {sets} × {reps} @ {rir} RIR"
-        days[a_day].append({"t": "legs", "txt": ("A + B (PM): " if merged else "A (PM): ") + rx
-                            + (", half the jumps" if merged else ""), "km": 0, "rx": True})
+        rx, label = PHASES.get(w["phase"]).leg_rx, w["legs"]
+        if rx:  # without one (plan.json → leg_rx), just heavy or light
+            sets, reps, rir = rx  # a light A is 2 sets of the same reps at the last heavy weights, 3+ RIR
+            label += f" · 2 × {reps} @ 3+ RIR" if w["legs"] == "light" else f" · {sets} × {reps} @ {rir} RIR"
+        days[a_day].append({"t": "legs", "txt": ("A + B (PM): " if merged else "A (PM): ") + label
+                            + (", half the jumps" if merged else ""), "km": 0, "rx": bool(rx and LEG_ROUTINES)})
     if w.get("legs_b") and not merged:
         days[w["legs_b"]].append({"t": "legs", "txt": "B: short, 15–20'" + (", light" if w["deload"] else ""), "km": 0})
     return days
@@ -114,7 +116,7 @@ def day_done(dd, planned, today):
     without enough leg sessions in Hevy (any day of the week counts; the week's planned leg sessions are matched in order)."""
     done = [r for r in RUNS if day(r) == dd]
     team = [a for a in OTHER if date.fromisoformat(a["start_local"][:10]) == dd and a["sport"] in TEAM]
-    out = "".join(f'<span class="done"><i>{dist_txt((r.get("distance") or 0) / 1000, ".1f")}</i> · <i>{r.get("hr_med") or "–"} bpm</i></span>' for r in done)
+    out = "".join(f'<span class="done"><i>{dist_txt((r.get("distance") or 0) / 1000, ".1f")}</i> · <i>{f'{r["hr_med"]} bpm' if r.get("hr_med") else "no HR"}</i></span>' for r in done)
     for a in team:
         t = TEAM[a["sport"]]
         played = f" · {a['played'] / 60:.0f}' played" if a.get("played") else ""

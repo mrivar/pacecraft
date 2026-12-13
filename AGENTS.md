@@ -78,6 +78,8 @@ build/
   snapshots.py       the snapshot kinds: file names (and older names still read) and schemas
   strength_log.py    the gym log: every strength connector's snapshots merged (overrides, deletions, the same session from two apps)
   exercises.py       an exercise's muscles, equipment and set type from its name, for apps that don't say
+  phases.py          the plan's phases: names, load targets and leg prescription of any phase, with their fallbacks
+  check_pages.py     every page on a demo athlete with data missing (no heart rate…) or an unusual plan (own phase names…)
   check_strength.py  the strength connectors end to end on sample exports (strength_samples.py writes them)
   routes.py          the ways in for each watch and phone, and the other apps (gym included: --gym) (sources/routes.json)
   validate.py        inputs against schemas/
@@ -139,7 +141,12 @@ request too.
 
 Before a change, `python3 build/check_same.py --save <folder>`; after it, rebuild and
 `python3 build/check_same.py --against <folder>`: every difference must be one you meant. A change to the strength
-connectors: `python3 build/check_strength.py` too. Then look at the pages.
+connectors: `python3 build/check_strength.py` too; to a page, metrics.py or phases.py: `python3 build/check_pages.py`.
+
+**Show every new feature or fix on a demo athlete**, not only on the real data: add a `Scenario` to
+`build/check_pages.py` for the case it's about (a fix: one that fails before it), run them all, then
+`python3 build/check_pages.py --show <scenario>` builds that athlete in `demo/scenarios/` and opens its pages, for the
+user to see how it looks. Then look at the pages yourself too (light, dark, ~390 px wide).
 Also build with the athlete's plugins off (`SPORTS_CONFIG`) and in imperial units when the change touches text or
 numbers.
 

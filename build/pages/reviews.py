@@ -10,8 +10,9 @@ from html import escape
 
 from config import EASY_SHARE, LT1, LTHR
 from config import REF_HR
+from phases import THRESHOLD_FOCUS
 from .common import CLIMB_GRADE, CLIMB_SEG, DATA, DAYS, DIST_U, TEAM, team_txt, OBS, OBS_BODY_TAGS, OTHER, PHASES, PLAN, REVIEWS, RUNS, UPDATED, V150_AIM, V150_BY, V150_DAYS, V150_MIN, V150_ROUGH, V150_TYPES, V150_WARN, box, day, dist_txt, fdate, pace, page, parts_txt, points, rich, score_badge, score_cls, table, v150_cls, v150_delta, v150_review, v150_txt, v150_weekly, weekly_km
-from .load import BUCKETS, BUCKET_I, BUCKET_NAME, lb_bullet, mix_cell, phase_on
+from .load import BUCKETS, BUCKET_I, BUCKET_NAME, lb_bullet, mix_cell
 from .fitness import rep_hrr_cell
 from .races import QUAL_FAST_ZERO, QUAL_HR_ZERO, QUAL_SLOW_ZERO, QUAL_TOL, race_execution, race_rating, rating_badge
 from .weeks import RACE_RUNS, RUN_SESSIONS, plan_week, week_days
@@ -155,7 +156,7 @@ def review_body(r, answer, compact=False):
         out += mid
     lb = r.get("load_balance")
     if lb:
-        targets = PLAN["load_targets"][phase_on(date.fromisoformat(r["date"]))]
+        targets = PHASES.on(date.fromisoformat(r["date"])).targets
         full += ('<h4>Load balance, last 28 days</h4><div class="bullets">'
                  + "".join(lb_bullet(targets, key, nm, c, lb[key]) for key, nm, c in BUCKETS)
                  + '<div class="axis"><span></span><div><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div><span></span></div></div>'
@@ -181,9 +182,9 @@ def review_body(r, answer, compact=False):
 SCORE_PARTS = [("easy", "easy", 40), ("mix", "intensity", 25), ("sessions", "plan", 35)]
 EASY_ZERO = 0.6                                # easy: share of time ≤ LT1 that scores 0 (EASY_SHARE scores full)
 MIX_ZERO = 25                                  # intensity: percentage points outside the phase band that score 0
-# intensity: (bucket, the side of its phase band that costs points, phases where it's checked; empty = all).
-# High aerobic short only counts in phases built around threshold work; in base and marathon an all-easy week is the point.
-MIX_CHECKS = [("low", "short", ()), ("high", "short", ("10k", "half")), ("anaerobic", "over", ())]
+# intensity: (bucket, the side of its phase band that costs points, only in phases built around threshold work?).
+# High aerobic short only counts in those (phases.py → THRESHOLD_FOCUS); in base and marathon an all-easy week is the point.
+MIX_CHECKS = [("low", "short", False), ("high", "short", True), ("anaerobic", "over", False)]
 PLAN_FULL, PLAN_ZERO = (0.9, 1.15), (0.5, 1.6)  # plan: share of a session's prescription for full marks / for 0
 TIME_CAP, TIME_ZERO = 1.2, 2.0                 # plan: week's running time vs planned where the part starts shrinking / reaches 0
 STRIDE_S = 80                                  # plan: one stride (20") + its walk-back, added to a "+ N strides" prescription
@@ -322,12 +323,11 @@ def week_score(s0: date, upto: date):
             split = [a + b for a, b in zip(split, r["load_split"])]
     sub = []  # intensity sub-scores; the quality sessions' execution joins them once runs are matched to sessions (below)
     if sum(split) and upto >= s0 + timedelta(days=6):
-        phase = phase_on(s0)
-        targets = PLAN["load_targets"][phase]
-        for key, side, phases in MIX_CHECKS:
-            if phases and phase not in phases:
+        phase = PHASES.on(s0)
+        for key, side, focus_only in MIX_CHECKS:
+            if focus_only and not phase.threshold_focus:
                 continue
-            v, (lo, hi) = 100 * split[BUCKET_I[key]] / sum(split), targets[key]
+            v, (lo, hi) = 100 * split[BUCKET_I[key]] / sum(split), phase.targets[key]
             d = lo - v if side == "short" and v < lo else v - hi if side == "over" and v > hi else 0
             sub.append(max(0, 1 - d / MIX_ZERO))
             if d:
@@ -417,6 +417,7 @@ def review_score(weeks, upto: date):
 
 
 W = {k: wt for k, _, wt in SCORE_PARTS}
+FOCUS_PHASES = [p for p in PHASES.used() if p.threshold_focus] or [PHASES.get(k) for k in THRESHOLD_FOCUS]
 SCORE_TIP = "how the score is calculated: easy · intensity · plan"
 SCORE_LEGEND = (f'<div id="score-legend" data-toc="Score"><b>Score</b><p>0–100 per week, computed from the data: how well the week followed the plan. '
                 'HRV, resting HR and sleep are left out on purpose: they show how the body reacted, not what was done. '
@@ -425,7 +426,7 @@ SCORE_LEGEND = (f'<div id="score-legend" data-toc="Score"><b>Score</b><p>0–100
                 f'{EASY_ZERO:.0%} = none, weighted by run length.</li>'
                 f'<li><b>Intensity ({W["mix"]})</b>: the week\'s running load against the phase\'s target band, once the week is complete '
                 f'(mid-week the mix depends on which sessions came first). Too little low aerobic or too much anaerobic always costs points; '
-                f'too little high aerobic only in the {" and ".join(PHASES[p][0] for p in MIX_CHECKS[1][2])}, which are built around threshold work. '
+                f'too little high aerobic only in the {" and ".join(p.name for p in FOCUS_PHASES)}, {"which are" if len(FOCUS_PHASES) > 1 else "which is"} built around threshold work. '
                 f'{MIX_ZERO} points outside the band = 0. ' + (f"{team_txt(sep=' and ').capitalize()} {'doesn' if len(TEAM) == 1 else 'don'}'t count here. " if TEAM else "") +
                 f'In a week with a quality session, how its reps were run counts as a third check, next to those two: each rep at the prescribed pace '
                 f'(a single pace = ± {QUAL_TOL} s/km) = full, 0 at {QUAL_FAST_ZERO} s/km faster or {QUAL_SLOW_ZERO} s/km slower; time above the session\'s '
@@ -601,7 +602,7 @@ def reviews_page():
                      score_badge(review_score(draft["weeks"], date.fromisoformat(UPDATED)), draft=True),
                      f'{dist_txt(sum(v["actual_km"] for v in draft["volume"]), "g", False)} / {dist_txt(sum(v["planned_km"] for v in draft["volume"]), "g", False)}',
                      f'{sum(v["actual_runs"] for v in draft["volume"])} / {sum(v["planned_runs"] for v in draft["volume"])}',
-                     mix_cell(lb["share_pct"], lb["status"], lb["low_sample"]), v150_cell(draft["weeks"]), "–", "–"])
+                     mix_cell(lb["share_pct"], lb["status"], lb["low_sample"]) if lb["share_pct"] else "–", v150_cell(draft["weeks"]), "–", "–"])
     for r in REVIEWS:
         km_p = sum(v["planned_km"] for v in r["volume"]); km_a = sum(v["actual_km"] for v in r["volume"])
         run_p = sum(v["planned_runs"] for v in r["volume"]); run_a = sum(v["actual_runs"] for v in r["volume"])

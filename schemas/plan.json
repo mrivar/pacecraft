@@ -222,6 +222,15 @@
      },
      "desc": {
       "type": "string"
+     },
+     "like": {
+      "enum": [
+       "base",
+       "10k",
+       "half",
+       "marathon"
+      ],
+      "description": "the standard phase this one behaves like: its load targets, leg prescription and weekly-score rules apply unless the plan sets its own"
      }
     }
    }

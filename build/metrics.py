@@ -7,7 +7,7 @@ and the stream cache written by extract.py. Stdlib only:
 Definitions (also documented in the README):
 - grid: streams are resampled to a 5 s grid; speed = distance change over a 30 s
   centred window; a point is "moving" if speed > 1.2 m/s and no recording gap > 20 s.
-- zones / zones_strava: seconds of moving time per HR zone (ZONES / STRAVA_ZONES below).
+- zones / zones_strava: seconds of moving time per HR zone (ZONES / STRAVA_ZONES below). Missing, like load, on a run without HR.
 - steady pairs: points after the first 8 min whose 120 s trailing window is all
   moving with speed CV < 6 % (and |grade| < 3 % when altitude exists). Each pair is
   (mean speed of trailing 60 s, HR). Sampled every 15 s.
@@ -922,7 +922,8 @@ def analyse(run, stream):
     g, d, hr, alt, v, moving = grid(stream)
     out = {}
 
-    for key, table in (("zones", ZONES), ("zones_strava", STRAVA_ZONES)):
+    has_hr = any(h is not None for h in hr)  # without it zones and load are left out: 0 would read as "no effort"
+    for key, table in (("zones", ZONES), ("zones_strava", STRAVA_ZONES)) if has_hr else ():
         zones = [0] * 5
         for h, m in zip(hr, moving):
             if m and h is not None:
@@ -976,9 +977,10 @@ def analyse(run, stream):
                              round(alt[i], 1) if alt and alt[i] is not None else None]
                             for i in range(0, len(g), 3) if d[i] is not None]
 
-    split = trimp_split(hr, gaps(stream["t"], len(g)), v)
-    out["load"] = round(sum(split), 1)
-    out["load_split"] = [round(x, 1) for x in split]
+    if has_hr:
+        split = trimp_split(hr, gaps(stream["t"], len(g)), v)
+        out["load"] = round(sum(split), 1)
+        out["load_split"] = [round(x, 1) for x in split]
 
     out["best"] = best_efforts(stream)
     if (run.get("distance") or 0) >= 4000:
@@ -1361,7 +1363,7 @@ def main():
                                                       f"{REF_HR - REF_BAND}–{REF_HR + REF_BAND} bpm band shifted to {REF_HR} bpm (sec/km). Only read by v150_compare.py (pooled model).",
                                                       "runs": v150_pairs}, separators=(",", ":")))
     n_stream = sum(1 for r in runs if r["stream"])
-    slope_txt = f"{slope:.1f} bpm per m/s" if slope else "none (no HR streams yet)"
+    slope_txt = f"{slope:.1f} bpm per m/s" if slope else "none (too few runs with heart rate)"
     print(f"{len(runs)} runs, {n_stream} with streams, pooled slope {slope_txt}; "
           f"{sum(1 for r in runs if 'coros' in r)} matched to COROS TE, {len(others)} other activities; "
           f"{len(strength)} gym sessions, {sum(1 for x in strength if x['leg'])} leg sessions, {sum(1 for x in strength if x['hr'])} with watch HR; "

@@ -5,10 +5,11 @@
 PYTHON ?= python3
 PAGE ?= index
 PORT ?= 8040
+SCENARIO ?= no_hr
 REF ?= /tmp/pacecraft-ref
 
 .DEFAULT_GOAL := help
-.PHONY: help refresh rebuild build validate plan serve open guide check-save check format-config scan demo
+.PHONY: help refresh rebuild build validate plan serve open guide check-save check check-pages show-scenario format-config scan demo
 
 help:  ## this list
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -43,6 +44,12 @@ check-save:  ## keep the current outputs as a reference, before changing the eng
 
 check:  ## compare the outputs with that reference, after rebuilding
 	$(PYTHON) build/check_same.py --against $(REF)
+
+check-pages:  ## every page with data missing or an unusual plan (a minute or two)
+	$(PYTHON) build/check_pages.py
+
+show-scenario:  ## keep and open one of those demo athletes: make show-scenario SCENARIO=no_hr
+	$(PYTHON) build/check_pages.py --show $(SCENARIO)
 
 format-config:  ## rewrite config.json in the Settings dialog's layout, changing no value
 	$(PYTHON) build/settings.py --format

@@ -8,13 +8,16 @@ from html import escape
 
 from config import MODULES, LT1, RECENT_FROM, LTHR, ZONES_COMPARE, ZONES_COMPARE_LABEL, ZONES_COMPARE_NOTE, ZONES_NOTE
 from .weeks import SPIKE_DAYS, SPIKE_OVER, planned_spikes, run_spikes, spike_pct
-from .common import DATA, TEAM, team_txt, RECENT, RECENT_D, RECENT_TXT, HEALTH, OTHER, PACE_U, PERIODS, PHASES, PLAN, RUNS, RUNS_AND, RUNS_PLUS, RUN_TYPES, UPDATED, ZONE_COLOURS, ZONE_NAMES, box, by_period, card, day, details, ms, pace, page, period_of, table, tiles, when_txt, win_panes, win_toggle, zone_rows
+from .common import DATA, HAS_HR, TEAM, team_txt, RECENT, RECENT_D, RECENT_TXT, HEALTH, OTHER, PACE_U, PERIODS, PHASES, PLAN, RUNS, RUNS_AND, RUNS_PLUS, RUN_TYPES, UPDATED, ZONE_COLOURS, ZONE_NAMES, box, by_period, card, day, details, ms, no_hr_box, pace, page, period_of, table, tiles, when_txt, win_panes, win_toggle, zone_rows
 
 
 # ══ load.html: intensity section ═════════════════════════════════════════════
 
 def intensity():
-    """Time per HR zone (monthly, by type of run) and the zone definitions: (html, data, script) for load.html."""
+    """Time per HR zone (monthly, by type of run) and the zone definitions: (html, data, script) for load.html; empty
+    without a run with HR (only team sports have it)."""
+    if not HAS_HR:
+        return "", {}, ""
     end = date.fromisoformat(UPDATED)
     months = []
     y, m = end.year - 2, end.month + 1
@@ -68,6 +71,9 @@ def intensity():
     since_rec = [r for r in RUNS if r["start_local"] >= RECENT and r.get("zones")]
     rk = str(RECENT_D.year)  # the window's key in the page
     def type_pane(runs, span):
+        if not runs:
+            none = f'<p class="small">{span}: no runs with heart rate.</p>'
+            return none, none
         nonrace = [r for r in runs if r["type"] != "race"]
         sh, hours = share(nonrace)
         easy_ = [r for r in runs if r["type"] in ("easy", "steady", "long") and r.get("hr_med")]
@@ -79,11 +85,12 @@ def intensity():
     type_win = [("12m", "Last 12 months", panes["12m"][0]), (rk, f"Since {RECENT_TXT}", panes[rk][0])]
     easy_win = [("12m", "Last 12 months", panes["12m"][1]), (rk, f"Since {RECENT_TXT}", panes[rk][1])]
 
+    year_txt = (f"""Last 12 months, non-race running ({h12:.0f} h): <b>{sh_new[0]:.0f}%</b> below your aerobic threshold (Z1 &lt; {LT1 + 1} bpm) with the proposed zones,
+{sh_old[0] + sh_old[1]:.0f}% in {ZONES_COMPARE_LABEL} Z1–Z2.""" if nonrace12 else "No runs with heart rate in the last 12 months.")
     html = f"""
 <h2>Intensity: time per heart-rate zone</h2>
 <p class="sub">The load mix above weighs each minute by how hard it is; this counts plain minutes, the way the ~80% easy guideline does.
-Last 12 months, non-race running ({h12:.0f} h): <b>{sh_new[0]:.0f}%</b> below your aerobic threshold (Z1 &lt; {LT1 + 1} bpm) with the proposed zones,
-{sh_old[0] + sh_old[1]:.0f}% in {ZONES_COMPARE_LABEL} Z1–Z2.</p>
+{year_txt}</p>
 {card("c-zones", "Share of monthly running time per HR zone", "Non-race runs, last 24 months. Hover a column for hours per zone.")}
 <div class="card"><h3>By type of run</h3><p class="desc">Type from the run name plus a few hand overrides; easy vs steady from heart rate (definitions on <a href="history.html">History</a>). Since {RECENT_TXT} shows whether the last year is new or the usual pattern{"; earlier HR data is too noisy" if RECENT_FROM else ""}.</p>
 <div id="w-types"></div>{win_panes("types", type_win)}</div>
@@ -124,18 +131,6 @@ def load_scale(ev):
     """COROS load units per TRIMP point (median over matched activities), so numbers read like the watch."""
     ratios = [e[4]["load"] / sum(e[3]) for e in ev if e[4] and e[4].get("load") and sum(e[3]) > 0]
     return st.median(ratios) if len(ratios) >= 5 else 1.0
-
-
-def phase_on(d: date):
-    weeks = PLAN["weeks"]
-    if not weeks:  # no plan: judge the mix against the base phase
-        return "base"
-    if d < date.fromisoformat(weeks[0]["start"]):
-        return weeks[0]["phase"]
-    for w in weeks:
-        if date.fromisoformat(w["start"]) <= d < date.fromisoformat(w["start"]) + timedelta(days=7):
-            return w["phase"]
-    return weeks[-1]["phase"]
 
 
 def lb_bullet(targets, key, name, color, v):
@@ -200,19 +195,37 @@ def spikes_doc(today):
     return {"rule": f"> {SPIKE_OVER:.0%} longer than the longest run of the previous {SPIKE_DAYS} days", "recent": recent, "planned": planned}
 
 
+NO_MIX = "No activity with heart rate in the last 28 days, so there is no load mix to judge."
+
+
+def write_load(doc):
+    (DATA / "load.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1))
+
+
+def no_load_doc():
+    """load.json when nothing has a load: the same keys, with nulls where a number would be a guess. The spikes need no HR."""
+    today = max(date.today(), date.fromisoformat(UPDATED))
+    phase = PHASES.on(today)
+    return {"generated": datetime.now().strftime("%Y-%m-%dT%H:%M"), "as_of": today.isoformat(), "phase": phase.key, "targets": phase.targets,
+            "scale_coros_per_trimp": None, "last_28d": {"load": None, "activities": 0, "low_sample": True, "share_pct": None, "status": {}},
+            "prev_28d_load": None, "last_7d": {"load": None, "share_pct": None}, "verdict": None, "reason": NO_MIX, "advice": [],
+            "weeks": [], "spikes": spikes_doc(today)}
+
+
 def load_balance():
     """Garmin-style 'training load focus' with personal thresholds and plan-phase targets."""
     ev = load_events()
     k = load_scale(ev)
     today = max(date.today(), date.fromisoformat(UPDATED))
-    phase = phase_on(today)
-    targets = PLAN["load_targets"][phase]
+    phase = PHASES.on(today)
+    targets = phase.targets
     s28, s7, prev28 = window_split(ev, today, 28), window_split(ev, today, 7), window_split(ev, today - timedelta(days=28), 28)
+    measured = sum(s28) > 0  # no load in the window (a break, or runs without HR): there's no mix to judge
     t28 = sum(s28) or 1
     pct = [100 * x / t28 for x in s28]
 
     status = {}
-    for (key, name, _), v in zip(BUCKETS, pct):
+    for (key, name, _), v in zip(BUCKETS, pct) if measured else ():
         lo, hi = targets[key]
         status[key] = "short" if v < lo else "over" if v > hi else "ok"
     advice = {
@@ -226,15 +239,17 @@ def load_balance():
     n28 = sum(1 for e in ev if today - timedelta(days=28) < e[0] <= today)
     issues = [(key, st_) for key, st_ in status.items() if st_ != "ok"]
     msgs = [advice[i].format(lt1=LT1) for i in issues if i in advice]
-    phase_name = PHASES[phase][0]
-    if not issues:
+    phase_name, base_low = phase.name, PHASES.get("base").targets["low"][0]
+    if not measured:
+        verdict = None
+    elif not issues:
         verdict = f"Balanced for the {phase_name.lower()} phase."
     else:
         names = {"low": "low aerobic", "high": "high aerobic", "anaerobic": "anaerobic"}
         verdict = "; ".join(f"{names[key]} {st_} ({pct[[b[0] for b in BUCKETS].index(key)]:.0f}% vs {targets[key][0]}–{targets[key][1]}%)" for key, st_ in issues)
         verdict = verdict[0].upper() + verdict[1:] + "."
     low_sample = n28 < 6
-    if low_sample:
+    if low_sample and measured:
         msgs.insert(0, f"Only {n28} activit{'y' if n28 == 1 else 'ies'} in the last 28 days, so one session moves the mix a lot. Read this as a direction, not a measurement, until there are 6+.")
 
     # weekly buckets, last 26 weeks + the current one
@@ -295,7 +310,7 @@ def load_balance():
     def bullets(split, n, label):
         t = sum(split)
         if not t:
-            return f'<p class="small">No activities with heart rate in the {label.lower()}.</p>'
+            return f'<p class="small">{label}: no activities with heart rate.</p>'
         out = mix_bars(targets, [100 * x / t for x in split])
         note = " · few activities, read as a direction" if n < 6 else ""
         return out + f'<p class="small">{label}: {n} activit{"y" if n == 1 else "ies"}, load {round(t * k):,}{note}.</p>'
@@ -310,16 +325,19 @@ def load_balance():
               (rk, f"Since {RECENT_TXT}", bullets(*window(since_days), f"Since {RECENT_TXT}"))]
     LB_PANES[:] = lb_win
 
-    doc = {"generated": datetime.now().strftime("%Y-%m-%dT%H:%M"), "as_of": today.isoformat(), "phase": phase,
+    doc = {"generated": datetime.now().strftime("%Y-%m-%dT%H:%M"), "as_of": today.isoformat(), "phase": phase.key,
            "targets": targets, "scale_coros_per_trimp": round(k, 2),
-           "last_28d": {"load": round(t28 * k) if sum(s28) else 0, "activities": n28, "low_sample": low_sample, "share_pct": {b[0]: round(v, 1) for b, v in zip(BUCKETS, pct)},
+           "last_28d": {"load": round(t28 * k) if sum(s28) else 0, "activities": n28, "low_sample": low_sample, "share_pct": {b[0]: round(v, 1) for b, v in zip(BUCKETS, pct)} if measured else None,
                         "status": status},
            "prev_28d_load": round(sum(prev28) * k), "last_7d": {"load": round(sum(s7) * k), "share_pct": {b[0]: round(100 * x / (sum(s7) or 1), 1) for b, x in zip(BUCKETS, s7)}},
-           "verdict": verdict, "advice": msgs,
+           "verdict": verdict, **({} if measured else {"reason": NO_MIX}), "advice": msgs,
            "weeks": [{"week": w.isoformat(), "load": round(sum(wk[w]) * k), "split": [round(x * k) for x in wk[w]]} for w in weeks[-8:]],
            "spikes": spikes_doc(today)}
-    (DATA / "load.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1))
+    write_load(doc)
 
+    pct_txt = [f"{v:.0f}%" if measured else "–" for v in pct]
+    verdict_box = (box("tip" if not issues else "warn", "Verdict (last 28 days): " + verdict, "".join(f"<p>{escape(m)}</p>" for m in msgs) or "<p>Keep the current mix.</p>")
+                   if measured else box("note", "No verdict for the last 28 days", f"<p>{NO_MIX}</p>"))
     html = f"""
 <h2 id="load-balance">Load balance</h2>
 <p class="sub">{"COROS rates each activity (aerobic / anaerobic training effect) but never adds them up. " if watch else ""}This does what Garmin's <i>training load focus</i> does, with your own thresholds:
@@ -327,23 +345,23 @@ every 5 s of heart rate adds load (<a href="#sources">Banister TRIMP</a>{", resc
 <b>Anaerobic</b>: faster than threshold pace, or HR ≥ {LTHR} at threshold pace (HR above {LTHR} on a slow, hot run is drift, not anaerobic work). {RUNS_AND} count.</p>
 {tiles([
     ("28-day load", f"{round(t28 * k) if sum(s28) else 0}", f"{n28} activities · previous 28 days {round(sum(prev28) * k)}"),
-    ("Low aerobic", f"{pct[0]:.0f}%", f"target {targets['low'][0]}–{targets['low'][1]}%"),
-    ("High aerobic", f"{pct[1]:.0f}%", f"target {targets['high'][0]}–{targets['high'][1]}%"),
-    ("Anaerobic", f"{pct[2]:.0f}%", f"target {targets['anaerobic'][0]}–{targets['anaerobic'][1]}%"),
+    ("Low aerobic", pct_txt[0], f"target {targets['low'][0]}–{targets['low'][1]}%"),
+    ("High aerobic", pct_txt[1], f"target {targets['high'][0]}–{targets['high'][1]}%"),
+    ("Anaerobic", pct_txt[2], f"target {targets['anaerobic'][0]}–{targets['anaerobic'][1]}%"),
 ])}
 <div class="card"><h3>Load mix vs. the {escape(phase_name.lower())} target</h3>
-<p class="desc">Bar = share of load in each bucket; the last 7 days show where the mix is heading (few activities, so read them as a direction). Dashed box = target for the current plan phase ({escape(phase_name)}; bands in <code>data/plan.json → load_targets</code>); over the longer windows it's a reference, not something those months were planned against. Shares are of <i>load</i>, which weighs hard minutes about twice as much as easy ones: 80% of time easy ≈ 65% of load.</p>
+<p class="desc">Bar = share of load in each bucket; the last 7 days show where the mix is heading (few activities, so read them as a direction). Dashed box = target for the current plan phase ({escape(phase_name)}; {"the plan sets no load targets for it, so these are the base phase's" if phase.assumed else "bands in <code>data/plan.json → load_targets</code>"}); over the longer windows it's a reference, not something those months were planned against. Shares are of <i>load</i>, which weighs hard minutes about twice as much as easy ones: 80% of time easy ≈ 65% of load.</p>
 <div id="w-lb"></div>{win_panes("lb", lb_win, "28")}</div>
-{box("tip" if not issues else "warn", "Verdict (last 28 days): " + verdict, "".join(f"<p>{escape(m)}</p>" for m in msgs) or "<p>Keep the current mix.</p>")}
+{verdict_box}
 {card("c-lwk", "Weekly load by bucket", f"Last 26 weeks, {RUNS_PLUS}, in {'COROS load' if watch else 'TRIMP'} units.")}
 <!--coros-load-->
-{card("c-lmo", f"Monthly mix since {RECENT_TXT}", f"Share of each month's load. Dashed line = the base-phase floor for low aerobic ({PLAN['load_targets']['base']['low'][0]}%). " + by_period(lambda m: f"Low aerobic has been {min(low_by[m]):.0f}–{max(low_by[m]):.0f}% of each {m}'s load since {RECENT_TXT}." if low_by[m] else "No heart-rate load yet.", "span"))}
+{card("c-lmo", f"Monthly mix since {RECENT_TXT}", f"Share of each month's load. Dashed line = the base-phase floor for low aerobic ({base_low}%). " + by_period(lambda m: f"Low aerobic has been {min(low_by[m]):.0f}–{max(low_by[m]):.0f}% of each {m}'s load since {RECENT_TXT}." if low_by[m] else "No heart-rate load yet.", "span"))}
 <div class="card"><h3>Activities, last 8 weeks</h3><p class="desc">{"Our load and bucket split next to what the watch reports." if watch else "Load and bucket split per activity."}</p>
 {table(act_cols, rows, num_cols=(2, 4))}
 {details(f"Older activities since {RECENT_TXT} ({len(older)})", table(act_cols, older, num_cols=(2, 4)))}</div>
 {cmp_html}
 """
-    data = {"lwk": weekly, "lmo": monthly, "lcmp": cmp_pts, "lfloor": PLAN["load_targets"]["base"]["low"][0]}
+    data = {"lwk": weekly, "lmo": monthly, "lcmp": cmp_pts, "lfloor": base_low}
     script = win_toggle("lb", lb_win, "28") + r"""
 barChart($('#c-lwk'),{height:230,cats:DATA.lwk.cats,series:DATA.lwk.series,y:{fmt:'int'}});
 barChart($('#c-lmo'),{height:230,cats:DATA.lmo.cats,series:DATA.lmo.series,y:{fmt:'int'},pct:true,hlines:[{y:DATA.lfloor}]});
@@ -391,7 +409,11 @@ for(const [sp,T] of Object.entries(DATA.team||{})){const box=$('#c-team-'+sp);if
 
 
 def load_page():
-    lb_html, lb_data, lb_script = load_balance()
+    if load_events():
+        lb_html, lb_data, lb_script = load_balance()
+    else:
+        write_load(no_load_doc())
+        lb_html, lb_data, lb_script = no_hr_box() + "<!--coros-load-->", {}, ""
     in_html, in_data, in_script = intensity()
     team_tabs, team_data, team_script = team_matches()
     load = [d for d in HEALTH["days"] if d.get("load_short") is not None]

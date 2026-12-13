@@ -62,7 +62,8 @@ Then ask: "Shall I write it like this, or change something?" Change it as often 
 ## 4. Write it
 
 Once they say yes: write `data/plan.json` (`weeks` with `start`, `phase`, `km`, `long_km`, `days`; `phases`,
-`load_targets` if they differ from the defaults, `paces`, `rules`, `intro`, `templates`, `leg_routines` or the
+with `like: base / 10k / half / marathon` on every phase with another name (build, peak, taper…), so it gets that
+phase's load targets and score rules, `load_targets` if they differ from those, `paces`, `rules`, `intro`, `templates`, `leg_routines` or the
 strength plan when the strength module is on; formats in `docs/data.md` and `schemas/plan.json`), the goal races in
 `data/races.json`, and the decisions with their reasons in the athlete file → Decisions. Then
 `python3 build/validate.py data/plan.json data/races.json` and rebuild (`cd build && python3 build.py`). Look at

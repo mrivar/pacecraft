@@ -9,15 +9,14 @@ from pathlib import Path
 
 from config import EASY_SHARE, LT1
 from config import REF_HR
-from .common import GYM_APP, RUNS_PLUS, DAYS, DAY_NAMES, DIST_U, TEAM, team_txt, HEALTH, LB_PER_KG, LEG_ROUTINES, LEG_RX, OTHER, PHASES, PLAN, RACES_DOC, REVIEWS, RUNS, SERIES, STRENGTH, UPDATED, box, card, day, dist_txt, fdate, ms, page, score_badge, slot, table, v150_txt, v150_weekly, weekly_km, wt_txt
+from phases import COLOURS
+from .common import GYM_APP, RUNS_PLUS, DAYS, DAY_NAMES, DIST_U, TEAM, team_txt, HEALTH, LB_PER_KG, LEG_ROUTINES, OTHER, PHASES, PLAN, RACES_DOC, REVIEWS, RUNS, STRENGTH, UPDATED, box, card, day, dist_txt, fdate, ms, page, score_badge, slot, table, v150_txt, v150_weekly, weekly_km, wt_txt
 from .load import load_events, mix_bars
 from .strength import routine_html
 from .weeks import SPIKE_DAYS, SPIKE_OVER, RUN_SESSIONS, day_done, planned_spikes, spike_pct, spike_txt, week_days
 from .reviews import review_score
 
 
-# leg day A per phase: (heavy sets, reps, RIR = reps in reserve); a light A is 2 sets of the same reps at the last heavy weights, 3+ RIR
-# (set by the weight rather than the feel: 4 RIR is hard to tell, agreed 2026-11-01)
 class _Labels(dict):
     def __missing__(self, key):  # a session type not configured (e.g. a team sport no longer in sports.load): its name
         return key.capitalize()
@@ -66,6 +65,12 @@ def team_open(w, sport, dd, today):
 HEAVY_REPS = 8  # leg-day sets of up to this many reps count as "heavy" in the leg-days table (the programme's main lifts are 4–6)
 
 
+def leg_rx_rows():
+    """The "A by phase" table, in the order of plan.json → leg_rx. Light is set by the weight rather than the feel: 4 RIR is hard to tell."""
+    rows = [(p.name, *p.leg_rx) for p in map(PHASES.get, PLAN.get("leg_rx", {}))]
+    return [[escape(name), f"{sets} × {reps} @ {rir} RIR", f"2 × {reps} @ 3+ RIR, heavy-day weights"] for name, sets, reps, rir in rows]
+
+
 def leg_programme():
     """The leg strength programme (How it works tab) and what Hevy says you did: (html, chart series).
     Only with leg routines in the plan (plan.json → leg_routines)."""
@@ -108,7 +113,7 @@ def leg_programme():
 <div class="card"><h3>Through the season</h3>
 {table(["Phase", "A · heavy", "B · short", "Notes"], lt.get("phases", []))}</div>
 <div class="card" id="leg-rx"><h3>A by phase: sets × reps @ RIR</h3><p class="desc">What the plan's leg-day labels mean. RIR = reps in reserve, the clean reps you could still do when you stop the set (3 RIR ≈ RPE 7). Light = 2 sets with the weights of the last heavy session, stopping with 3 or more clean reps left: no need to tell 3 from 4, just stay clearly away from 2.</p>
-{table(["Phase", "Heavy", "Light"], [[PHASES[k][0], f"{s} × {r} @ {rir} RIR", f"2 × {r} @ 3+ RIR, heavy-day weights"] for k, (s, r, rir) in LEG_RX.items()])}</div>
+{table(["Phase", "Heavy", "Light"], leg_rx_rows())}</div>
 <div class="card"><h3>Heavy vs light A</h3><p class="desc">Each week's A is marked heavy or light on the plan. Light keeps the strength while the legs freshen up; it never builds it.</p>
 {table(["", "Heavy", "Light"], lt.get("light", []))}</div>
 <div class="grid two">
@@ -120,7 +125,7 @@ A set of 15 to failure is all-out but not heavy. The programme's main lifts are 
     return html, series
 
 
-def block_went(key, label, rng, ws, this_monday, end):
+def block_went(phase, rng, ws, this_monday, end):
     """'How it went' card for a block that has started (plan.html → How the blocks went), from the data up to `end`."""
     s0 = date.fromisoformat(ws[0]["start"])
     s1 = min(date.fromisoformat(ws[-1]["start"]) + timedelta(days=7), end + timedelta(days=1))  # exclusive
@@ -138,7 +143,7 @@ def block_went(key, label, rng, ws, this_monday, end):
     for e in load_events():
         if s0 <= e[0] < s1:
             split = [a + b for a, b in zip(split, e[3])]
-    mix = mix_bars(PLAN["load_targets"][key], [100 * x / sum(split) for x in split]) if sum(split) else ""
+    mix = mix_bars(phase.targets, [100 * x / sum(split) for x in split]) if sum(split) else ""
     hist = v150_weekly()
     v = [(w["start"], hist[w["start"]]) for w in done_w if hist.get(w["start"])]
     v150 = (f' · pace at {REF_HR} bpm {v150_txt(v[0][0], v[0][1])} → {v150_txt(v[-1][0], v[-1][1])}' if len(v) > 1 else "")
@@ -149,10 +154,10 @@ def block_went(key, label, rng, ws, this_monday, end):
     rv = (f' · reviews: ' + ", ".join(f'<a href="reviews.html#r-{r["date"]}">{date.fromisoformat(r["date"]).strftime("%-d %b")}</a>' for r in sorted(revs, key=lambda r: r["date"]))
           + (f' (mean score {st.mean(scores):.0f})' if scores else "")) if revs else ""
     status = "done" if s1 > date.fromisoformat(ws[-1]["start"]) + timedelta(days=6) else f"week {len(done_w)} of {len(ws)}, so far"
-    return (f'<div class="card" id="went-{key}"><h3>{escape(label)} · {rng} <span class="small">{status}</span></h3>'
+    return (f'<div class="card" id="went-{phase.slug}"><h3>{escape(phase.name)} · {rng} <span class="small">{status}</span></h3>'
             f'<p class="desc">{dist_txt(km_d, ".0f", False)} / {dist_txt(km_p, "g")} · {len(runs)} / {plan_runs} runs'
             + (f' · quality {q_d} / {q_p}' if q_p else "")
-            + (f' · easy runs {n_easy} of {len(easy)}' if easy else "") + f'{v150}{rv} · <a href="#blk-{key}">plan ↑</a></p>{mix}</div>')
+            + (f' · easy runs {n_easy} of {len(easy)}' if easy else "") + f'{v150}{rv} · <a href="#blk-{phase.slug}">plan ↑</a></p>{mix}</div>')
 
 
 COACHING_MD = Path(__file__).resolve().parents[2] / "docs" / "coaching.md"
@@ -165,6 +170,13 @@ def coaching_sources():
     sec = md.split("\n## Sources\n", 1)[1].split("\n## ", 1)[0] if "\n## Sources\n" in md else ""
     rich_md = lambda t: re.sub(r"\*([^*]+)\*", r"<i>\1</i>", re.sub(r"\*\*([^*]+)\*\*", r"\1", escape(t)))
     return "\n".join(f"<li>{rich_md(line[2:])}</li>" for line in sec.splitlines() if line.startswith("- "))
+
+
+def next_phase(w):
+    """' · next: 10K block from 9 Nov (one quality session a week)': the phase that starts with week w."""
+    p = PHASES.get(w["phase"])
+    return (f' · next: <b>{p.name}</b> from {date.fromisoformat(w["start"]).strftime("%-d %b")}'
+            + (f" ({p.desc[0].lower() + p.desc[1:]})" if p.desc else ""))
 
 
 def plan_page():
@@ -181,10 +193,10 @@ def plan_page():
     for w in weeks:
         s0 = date.fromisoformat(w["start"])
         cats.append({"key": w["start"], "label": s0.strftime("%-d %b") if s0.day <= 7 else "",
-                     "title": f"Week of {s0.strftime('%-d %b %Y')} · {PHASES[w['phase']][0]}"})
+                     "title": f"Week of {s0.strftime('%-d %b %Y')} · {PHASES.get(w['phase']).name}"})
         actual.append(round(wk_actual[s0][0], 1) if s0 in wk_actual and s0 <= end else 0)
-    phase_series = [{"name": label, "color": SERIES[i], "values": [w["km"] if w["phase"] == key else 0 for w in weeks]}
-                    for i, (key, (label, _)) in enumerate(PHASES.items())]
+    phase_series = [{"name": p.name, "color": COLOURS[i % len(COLOURS)], "values": [w["km"] if w["phase"] == p.key else 0 for w in weeks]}
+                    for i, p in enumerate(PHASES.used())]
     long_pts = [{"x": ms(w["start"]), "y": w["long_km"], "title": f"Week of {w['start']}", "label": "planned longest run"} for w in weeks]
     long_done = []  # longest run actually run in each week so far (0 for a week without runs)
     for w in weeks:
@@ -216,7 +228,7 @@ def plan_page():
             for sp in TEAM:
                 if team_open(w, sp, dd, end):
                     sw = PLAN.get("swaps", {}).get(sp, {}).get("pill", {})  # plan.json → swaps → <sport>: how a week takes it
-                    swap = sw.get("base" if w["phase"] == "base" else "other", f"{TEAM[sp]['label'].lower()} instead of this run")
+                    swap = sw.get(PHASES.get(w["phase"]).swap_key, f"{TEAM[sp]['label'].lower()} instead of this run")
                     cell += f'<span class="pill" title="{swap}">or {TEAM[sp]["label"].lower()}</span>'
             cells.append(cell)
         pills = (' <span class="pill">easier</span>' if w["deload"] else "") + (' <span class="pill">race</span>' if w["tag"] == "race" else "") + \
@@ -243,29 +255,29 @@ def plan_page():
         return sum(wk_actual.get(date.fromisoformat(w["start"]), (0,))[0] for w in done), sum(w["km"] for w in done)
 
     phase_html = went_html = ""
-    for key, (label, desc) in PHASES.items():
-        ws = [w for w in weeks if w["phase"] == key]
+    for p in PHASES.used():
+        ws, label = [w for w in weeks if w["phase"] == p.key], p.name
         rng = f'{date.fromisoformat(ws[0]["start"]).strftime("%-d %b")} – {(date.fromisoformat(ws[-1]["start"]) + timedelta(days=6)).strftime("%-d %b %Y")}'
-        lt = PLAN["load_targets"][key]
+        lt = p.targets
         started = ws[0]["start"] <= this_monday
-        info = (f'{escape(desc)}. {len(ws)} weeks, {dist_txt(min(w["km"] for w in ws), "g", False)}–{dist_txt(max(w["km"] for w in ws), "g", False)} {DIST_U}/week, long run up to {dist_txt(max((w["long_km"] for w in ws if w["tag"] != "race"), default=0), "g")}. '
-                f'Load target: low aerobic {lt["low"][0]}–{lt["low"][1]}%, high {lt["high"][0]}–{lt["high"][1]}%, anaerobic {lt["anaerobic"][0]}–{lt["anaerobic"][1]}%.'
-                + (f' <a href="#went-{key}">How it went →</a>' if started else ""))
+        info = (f'{escape(p.desc) + ". " if p.desc else ""}{len(ws)} week{"s" if len(ws) > 1 else ""}, {dist_txt(min(w["km"] for w in ws), "g", False)}–{dist_txt(max(w["km"] for w in ws), "g", False)} {DIST_U}/week, long run up to {dist_txt(max((w["long_km"] for w in ws if w["tag"] != "race"), default=0), "g")}. '
+                f'Load target: low aerobic {lt["low"][0]}–{lt["low"][1]}%, high {lt["high"][0]}–{lt["high"][1]}%, anaerobic {lt["anaerobic"][0]}–{lt["anaerobic"][1]}%{" (the base phase\'s: the plan sets none here)" if p.assumed else ""}.'
+                + (f' <a href="#went-{p.slug}">How it went →</a>' if started else ""))
         if started:
-            went_html += block_went(key, label, rng, ws, this_monday, end)
+            went_html += block_went(p, rng, ws, this_monday, end)
         past, open_ = [w for w in ws if w["start"] < last_monday], [w for w in ws if w["start"] >= last_monday]
         if not open_:
-            d, p = km_so_far(ws)
-            phase_html += (f'<details class="card blk" id="blk-{key}" data-toc="{escape(label)}"><summary><b>{escape(label)} · {rng}</b> <span class="small">{len(ws)} weeks · {d:.0f} / {dist_txt(p, "g")}</span></summary>'
+            done, planned = km_so_far(ws)
+            phase_html += (f'<details class="card blk" id="blk-{p.slug}" data-toc="{escape(label)}"><summary><b>{escape(label)} · {rng}</b> <span class="small">{len(ws)} week{"s" if len(ws) > 1 else ""} · {done:.0f} / {dist_txt(planned, "g")}</span></summary>'
                            f'<p class="desc">{info}</p>{plan_table(ws)}</details>')
             continue
         fold = ""
         if past:
-            d, p = km_so_far(past)
+            done, planned = km_so_far(past)
             n = f'{len(past)} earlier week{"s" if len(past) > 1 else ""}'
             fold = f'<details class="earlier"><summary>{n} ({date.fromisoformat(past[0]["start"]).strftime("%-d %b")}' + \
-                   (f' – {date.fromisoformat(past[-1]["start"]).strftime("%-d %b")}' if len(past) > 1 else "") + f') · {d:.0f} / {dist_txt(p, "g")}</summary>{plan_table(past)}</details>'
-        phase_html += f'<div class="card" id="blk-{key}" data-toc="{escape(label)}"><h3>{escape(label)} · {rng}</h3><p class="desc">{info}</p>{fold}{plan_table(open_)}</div>'
+                   (f' – {date.fromisoformat(past[-1]["start"]).strftime("%-d %b")}' if len(past) > 1 else "") + f') · {done:.0f} / {dist_txt(planned, "g")}</summary>{plan_table(past)}</details>'
+        phase_html += f'<div class="card" id="blk-{p.slug}" data-toc="{escape(label)}"><h3>{escape(label)} · {rng}</h3><p class="desc">{info}</p>{fold}{plan_table(open_)}</div>'
 
     # where you are: phase, week in phase, block km so far, what comes next
     cur = next((w for w in weeks if w["start"] == this_monday), None)
@@ -274,8 +286,8 @@ def plan_page():
         ph = [w for w in weeks if w["phase"] == cur["phase"]]
         d, p = km_so_far(ph)
         nxt = next((w for w in weeks if w["start"] > ph[-1]["start"]), None)
-        where = (f'<p class="where"><b>{PHASES[cur["phase"]][0]} · week {ph.index(cur) + 1} of {len(ph)}</b> · block so far {d:.0f} / {dist_txt(p, "g")}'
-                 + (f' · next: <b>{PHASES[nxt["phase"]][0]}</b> from {date.fromisoformat(nxt["start"]).strftime("%-d %b")} ({PHASES[nxt["phase"]][1][0].lower() + PHASES[nxt["phase"]][1][1:]})' if nxt else "")
+        where = (f'<p class="where"><b>{PHASES.get(cur["phase"]).name} · week {ph.index(cur) + 1} of {len(ph)}</b> · block so far {d:.0f} / {dist_txt(p, "g")}'
+                 + (next_phase(nxt) if nxt else "")
                  + "</p>")
     if (n_sp := len(planned_spikes())):  # docs/metrics.md → Spikes
         where += (f'<p class="small"><span class="pill tag-body">+% vs 30 d</span> marks {n_sp} planned run{"s" if n_sp > 1 else ""} more than '

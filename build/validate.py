@@ -7,7 +7,7 @@ An agent writes the snapshots (data/snapshots/*.json) from MCP calls and edits p
 this catches a missing key or a wrong type before it turns into a broken page. Files with no schema (generated ones,
 a plugin's own snapshots) are skipped. Stdlib only: a validator for the subset of JSON Schema the schemas use (type,
 required, properties, additionalProperties, propertyNames, items, prefixItems, min/maxItems, enum, pattern, minimum,
-maximum, anyOf). Exit code 1 when anything fails. Works on SPORTS_ROOT (or this engine's project folder).
+maximum, anyOf). Exit code 1 when anything fails; a ⚠ is a hint (a plan phase without load targets) and fails nothing. Works on SPORTS_ROOT (or this engine's project folder).
 """
 
 import json
@@ -18,9 +18,13 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 from config import ROOT, SPORTS  # noqa: E402
 import snapshots  # noqa: E402
+from phases import Phases  # noqa: E402
 
 SCHEMAS = Path(__file__).resolve().parent.parent / "schemas"
 TYPES = {"object": dict, "array": list, "string": str, "boolean": bool, "null": type(None)}
+
+# valid, but leaving something open the pages then fill with a default: said, never a failure
+WARNINGS = {"plan": lambda doc: Phases(doc).warnings()}
 
 
 def is_type(x, t):
@@ -99,7 +103,7 @@ def main():
         [ROOT / "config.json"] + sorted((ROOT / "data").glob("*.json")) + sorted((ROOT / "data" / "snapshots").glob("*.json"))
         + sorted((ROOT / "data" / "progressions").glob("*.json")))
     n_ok = n_skip = 0
-    failed = []
+    failed, notes = [], []
     for f in files:
         name = schema_for(f)
         if not name:
@@ -115,12 +119,15 @@ def main():
             failed.append((f, errs))
         else:
             n_ok += 1
+            notes += [(f, w) for w in WARNINGS.get(name, lambda _: [])(doc)]
     for f, errs in failed:
         print(f"✗ {f.relative_to(ROOT) if f.is_relative_to(ROOT) else f}")
         for e in errs[:10]:
             print(f"    {e}")
         if len(errs) > 10:
             print(f"    … {len(errs) - 10} more")
+    for f, w in notes:
+        print(f"⚠ {f.name}: {w}")
     print(f"{n_ok} valid, {len(failed)} invalid, {n_skip} without a schema")
     sys.exit(1 if failed else 0)
 

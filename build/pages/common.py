@@ -12,6 +12,7 @@ from datetime import date, datetime, timedelta
 from html import escape
 
 from config import ATHLETE_FILE, CFG, EFF_U, REF_HR, DRIFT_FROM, MODULES, RECENT_FROM, ROOT, TRIMP_A, TRIMP_B, DIST_U, EASY_SHARE, ELEV_U, FT_PER_M, IMPERIAL, KM_PER_UNIT, LB_PER_KG, LT1, LTHR, PACE_U, SEASON_START, SHOE_LIMIT_KM, SHOE_WARN_KM, WEIGHT_U, ZONES, ZONES_COMPARE
+from phases import Phases
 import template
 
 
@@ -52,11 +53,8 @@ def since_txt(d) -> str:
 
 RECENT_TXT = since_txt(RECENT_D)  # "Since {RECENT_TXT}"
 RACES_DOC = load_data("races.json", {"races": [], "goals": []})
-# Share of 28-day load per bucket by plan phase (TRIMP-weighted: 80% of the time easy ≈ 65% of the load); plan.json can override
-LOAD_TARGETS = {"base": {"low": [60, 75], "high": [20, 35], "anaerobic": [0, 8]}, "10k": {"low": [50, 65], "high": [25, 35], "anaerobic": [8, 15]},
-                "half": {"low": [55, 70], "high": [25, 40], "anaerobic": [0, 10]}, "marathon": {"low": [60, 75], "high": [20, 35], "anaerobic": [0, 8]}}
-PLAN = {"weeks": [], "load_targets": LOAD_TARGETS, **load_data("plan.json", {})}  # no plan yet: the analysis pages still work
-PLAN["load_targets"] = {**LOAD_TARGETS, **PLAN["load_targets"]}  # phases the plan sets no bands for keep the defaults
+PLAN = {"weeks": [], **load_data("plan.json", {})}  # no plan yet: the analysis pages still work
+PHASES = Phases(PLAN)  # what applies in each phase: names, load targets, leg days (phases.py)
 for _w in PLAN["weeks"]:  # optional week fields (schemas/plan.json) get their defaults here, once
     for _k, _v in (("deload", False), ("legs", "none"), ("legs_b", None), ("note", ""), ("tag", "")):
         _w.setdefault(_k, _v)
@@ -85,19 +83,6 @@ BREAKS_FROM = date.fromisoformat(_breaks.get("from", "2000-01-01"))  # the break
 _shoes = load_data("shoes.json", {"shoes": {}})["shoes"]
 SHOE_STYLE = {k: (v["colour"][0], v["colour"][1], v.get("stripes")) for k, v in _shoes.items()}  # (light, dark, stripes)
 SHOE_RING = {k: tuple(v["ring"]) for k, v in _shoes.items() if v.get("ring")}  # (light ring, dark ring)
-_PHASES = {"base": ("Base", "Easy running, building volume"), "10k": ("10K block", "10K-specific work"),
-           "half": ("Half block", "Threshold and half-marathon pace"), "marathon": ("Marathon block", "Marathon-specific work")}
-
-
-class _Phases(dict):
-    """The plan's phases; a phase the plan doesn't define (e.g. one named in a rule) falls back to the default name."""
-    def __missing__(self, key):
-        return _PHASES.get(key, (key.capitalize(), ""))
-
-
-PHASES = _Phases({k: (v["name"], v["desc"]) for k, v in PLAN["phases"].items()} if PLAN.get("phases") else _PHASES)
-# leg day A per phase: (heavy sets, reps, RIR = reps in reserve); a light A is 2 sets of the same reps at the last heavy weights, 3+ RIR
-LEG_RX = {k: (v["sets"], v["reps"], v["rir"]) for k, v in PLAN.get("leg_rx", {}).items()}
 LEG_ROUTINES = PLAN.get("leg_routines", [])  # same shape as the routines in strength_plans.json, plus intro / after (HTML)
 # pace at the reference HR to aim for (plan.json → aims.v150 {pace_s, warn_s, by}): good at or under pace_s, amber to warn_s
 _aim = PLAN.get("aims", {}).get("v150") or {}
@@ -531,19 +516,25 @@ def page(filename, title, description, body, data, script, *args, sources=True, 
                          script + "".join(extra["script"]), *args, **kwargs)
 
 
-# No heart-rate streams yet: a new athlete whose history is still on its way (runs come from the Strava MCP's summaries
-# only until the archive or the watch's files arrive). Pages that are all about HR show a short "waiting" page instead.
-HAS_HR = any(r.get("stream") for r in RUNS)
+# Heart rate can be missing from every run (no strap or watch that records it, or the history is still on its way), or
+# from some. So each page asks for what it needs: load_events() for load, v150_points() for pace at the reference HR,
+# the HR/speed slope for residuals. A page that has nothing at all to show puts no_hr_box() in its place.
+HAS_STREAMS = any(r.get("stream") for r in RUNS)
+HAS_HR = any(r.get("hr_med") for r in RUNS)
+NO_HR_SHORT = ("your runs have no heart rate" if HAS_STREAMS else
+               'needs heart rate: arrives with your history (<a href="guide.html">setup</a>)')
 
 
-def waiting_page(filename, title, what):
-    """The page for `filename` while there are no HR streams: what it will show, and what brings it."""
-    body = (f'<h1>{title}</h1><p class="lede">{what}</p>'
-            + box("note", "Waiting for your heart-rate data",
-                  "<p>This page needs the heart rate of your runs. It fills in at the next refresh after your history arrives: "
-                  "the Strava archive in <code>strava-export/</code>, or your watch's files in <code>activity-files/</code> "
-                  "(see <a href=\"guide.html\">the setup page</a>).</p>"))
-    return template.page(filename, title, what, body, {}, "", UPDATED)
+def no_hr_box():
+    """Why a page has no heart rate to work with, and what brings it."""
+    if HAS_STREAMS:
+        return box("note", "Your runs have no heart rate",
+                   "<p>This page is worked out from heart rate, and your runs have no heart rate in them. It fills in once you record some "
+                   "with a chest strap or a watch that measures it. Distance, pace, races and the plan work without it.</p>")
+    return box("note", "Waiting for your heart-rate data",
+               "<p>This page needs the heart rate of your runs. It fills in at the next refresh after your history arrives: "
+               "the Strava archive in <code>strava-export/</code>, or your watch's files in <code>activity-files/</code> "
+               "(see <a href=\"guide.html\">the setup page</a>).</p>")
 
 
 def win_panes(group, panes, default=None):
@@ -737,7 +728,7 @@ def v150_weekly():
     doc = json.loads(f.read_text()) if f.exists() else {}
     pts = v150_points()
     upd = date.fromisoformat(UPDATED)
-    if not pts:  # no HR streams yet (a new athlete still waiting for the archive): nothing to follow
+    if not pts:  # no runs with enough heart rate (yet): nothing to follow
         return doc
     w = date.fromisoformat(min(r["start_local"][:10] for _, _, r in pts))
     w -= timedelta(days=w.weekday())
@@ -782,8 +773,9 @@ def v150_delta(d):
 
 
 def v150_now(hist):
-    """The newest week's value (the week in progress, recomputed at every build)."""
-    return hist[max(hist)] if hist else None
+    """The newest week's value (the week in progress, recomputed at every build); None without a run that gives one, when
+    the history kept in the file would be all there is."""
+    return hist[max(hist)] if hist and v150_points() else None
 
 
 # ══ plan.html ════════════════════════════════════════════════════════════════

@@ -87,7 +87,9 @@ file, not here.
   drift on a slow or hot run and stays high aerobic). Sports without usable speed (team sports) use the HR rules only.
   With the watch's own loads (COROS training effect snapshots) the totals are shown in watch units (× the median
   watch / TRIMP ratio over matched activities, at least 5), else in TRIMP. Targets are **shares of 28-day load** per
-  plan phase (`plan.json → load_targets`, defaults in build/pages/common.py → `LOAD_TARGETS`); load weighs hard minutes
+  plan phase (`plan.json → load_targets`; without them, those of the standard phase it's `like`, else the base phase's,
+  and the page says so: build/phases.py). A run without HR has no load (missing, not 0) and isn't counted; with none in
+  the last 28 days there's no verdict. Load weighs hard minutes
   ~2× easy ones, so 80% of *time* easy ≈ 65% of *load*. The watch's own anaerobic training effect also rises on long
   hard runs, and the pace rule misses hill repeats, so the bucket split agrees with the watch less than the total.
   Data from phone / optical HR and noisy GPS gives odd mixes, so the long views start at `config.json → recent_from`.
@@ -192,7 +194,7 @@ Readiness (HRV, resting HR, sleep) is left out on purpose: it's how the body rea
 - **Easy discipline 40:** easy and long runs, each 80%+ of the time ≤ LT1 = full, 60% = 0 (`EASY_ZERO`), weighted by time.
 - **Intensity 25:** the week's *running* load against the phase band, scored once the week is complete: low aerobic
   below the band and anaerobic above it always cost points, high aerobic below it only in the phases built around
-  threshold work (`MIX_CHECKS`); `MIX_ZERO` points outside = 0; load sports don't count here. In a week with a
+  threshold work (10K and half, or `like` them: `MIX_CHECKS`, build/phases.py → `THRESHOLD_FOCUS`); `MIX_ZERO` points outside = 0; load sports don't count here. In a week with a
   quality session, how its reps were run is a third check (`quality_execution()`): the main set is the first `N×M'` /
   `N×X km` in the session text; the reps are the watch's laps of that length (`lap_reps()`: within 3%, `LAP_TOL`),
   else the N fastest stretches of that length in the run's `rep_trace` (`trace_reps()`); each rep is full marks inside

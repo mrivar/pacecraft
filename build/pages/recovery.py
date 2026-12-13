@@ -48,9 +48,10 @@ def recovery():
     ref_y = int(start[:4]) - 1
     fit_runs = [r for r in RUNS if r.get("steady_n", 0) >= 12 and r["type"] != "race" and r["start_local"] >= f"{ref_y}-01-01"]
     fit_runs = fit_runs or [r for r in RUNS if r.get("steady_n", 0) >= 12 and r["type"] != "race"]
-    mv = st.mean(r["steady_v"] for r in fit_runs)
-    mh = st.mean(r["steady_hr"] for r in fit_runs)
     slope = RUNS_DOC["hr_speed_slope"]
+    has_usual = bool(fit_runs and slope)  # else there's no "usual" to compare with: HRV, resting HR and sleep stand alone
+    if has_usual:
+        mv, mh = st.mean(r["steady_v"] for r in fit_runs), st.mean(r["steady_hr"] for r in fit_runs)
     rows, pts = [], []
     for r in RUNS:
         dstr = r["start_local"][:10]
@@ -63,7 +64,7 @@ def recovery():
         status = None
         if d.get("hrv") and d.get("hrv_lo"):
             status = "bad" if d["hrv"] < d["hrv_lo"] else "good" if d["hrv"] > d["hrv_hi"] else "warn"
-        resid = round(r["steady_hr"] - (mh + slope * (r["steady_v"] - mv)), 1) if r.get("steady_n", 0) >= 8 else None
+        resid = round(r["steady_hr"] - (mh + slope * (r["steady_v"] - mv)), 1) if has_usual and r.get("steady_n", 0) >= 8 else None
         label = {"bad": "below normal", "good": "above normal", "warn": "normal"}.get(status, "–")
         rows.append([dstr, escape(r["name"]), f'<span class="st {status or ""}">{d.get("hrv", "–")} ms · {label}</span>',
                      f"{rhr_delta:+.0f}" if rhr_delta is not None else "–", f"{d['sleep_min'] / 60:.1f}" if d.get("sleep_min") else "–",
@@ -73,6 +74,15 @@ def recovery():
             pts.append({"x": hrv_delta, "y": resid, "title": r["name"], "sub": run_sub(r), "label": "HR residual (bpm)",
                         "extra": [{"value": f"{d['hrv']} ms", "label": f"HRV (baseline {d['hrv_base']})"}]})
     rows.reverse()
+    cols = ["Date", "Run", "HRV that morning", "RHR vs 14 d", "Sleep (h)", "Pace", "Median HR", "HR residual"]
+    if has_usual:
+        residual_txt = (", the night's sleep, and an <b>HR residual</b>: how much higher (+) or lower (−) your HR was on steady segments\n"
+                        f"than your {ref_y}–{(ref_y + 1) % 100:02d} average for that speed. Positive = the run cost more than usual.")
+        ready_card = card("c-ready", "HR residual vs HRV that morning", f"x: HRV minus baseline (ms). y: HR residual (bpm). {len(pts)} runs so far, too few for conclusions; the pattern to look for is a cloud sloping down to the right.")
+    else:
+        cols, rows = cols[:-1], [x[:-1] for x in rows]
+        residual_txt = " and the night's sleep. How much a run cost compared with your usual needs more runs with heart rate."
+        ready_card = ""
 
     last = days[-1]
     last_hrv = next((d for d in reversed(days) if d.get("hrv")), {"hrv": "–", "date": "no HRV yet"})
@@ -115,10 +125,9 @@ This page is meant to grow: the relationship between readiness and run quality o
   card("c-sleep", "Sleep per night", f"Hours asleep, dated by wake-up day ({escape(HEALTH_SRC)} gives no sleep stages).")}
 {slot("recovery.html", "after-sleep")}
 <h2>Readiness vs. how runs went</h2>
-<p class="sub">For each run since {start}: that morning's HRV and resting HR, the night's sleep, and an <b>HR residual</b>: how much higher (+) or lower (−) your HR was on steady segments
-than your {ref_y}–{(ref_y + 1) % 100:02d} average for that speed. Positive = the run cost more than usual.</p>
-{card("c-ready", "HR residual vs HRV that morning", f"x: HRV minus baseline (ms). y: HR residual (bpm). {len(pts)} runs so far, too few for conclusions; the pattern to look for is a cloud sloping down to the right.")}
-<div class="card">{table(["Date", "Run", "HRV that morning", "RHR vs 14 d", "Sleep (h)", "Pace", "Median HR", "HR residual"], rows, num_cols=(3, 4, 5, 6, 7))}</div>
+<p class="sub">For each run since {start}: that morning's HRV and resting HR{residual_txt}</p>
+{ready_card}
+<div class="card">{table(cols, rows, num_cols=range(3, len(cols)))}</div>
 <p class="small">The observations log (illness, pain, HRV dips, tests) is on <a href="reviews.html#observations">Reviews</a>, in its own section after the training reviews.</p>
 """
     script = r"""
@@ -127,7 +136,7 @@ lineChart($('#c-hrv'),{height:260,x:{type:'time'},y:{fmt:'ms',title:'ms'},ranges
 lineChart($('#c-rhr'),{height:240,x:{type:'time'},y:{fmt:'bpm',title:'bpm'},
   series:[{name:'Resting HR',color:'var(--s2)',points:DATA.rhr,width:1.5,opacity:.55},{name:'7-day average',color:'var(--s2)',points:DATA.rhr7}],crosshair:true});
 barChart($('#c-sleep'),{height:240,cats:DATA.sleep.cats,series:DATA.sleep.series,y:{fmt:'h'},tipFmt:'hm'});
-lineChart($('#c-ready'),{height:260,x:{fmt:'int'},y:{fmt:'int',title:'bpm vs usual'},series:[{name:'Run',color:'var(--s1)',points:DATA.ready,line:false,dots:true,r:5}],
+if($('#c-ready'))lineChart($('#c-ready'),{height:260,x:{fmt:'int'},y:{fmt:'int',title:'bpm vs usual'},series:[{name:'Run',color:'var(--s1)',points:DATA.ready,line:false,dots:true,r:5}],
   hlines:[{y:0,text:''}]});
 """
     return page("recovery.html", "Recovery", f"{HEALTH_SRC} HRV, resting HR and sleep, and how they relate to how runs went.", body, data, script, UPDATED)

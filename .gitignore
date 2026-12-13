@@ -25,6 +25,8 @@
 /demo/strength-files/
 /demo/*.html
 /demo/assets/
+# demo athletes with data missing or an unusual plan (build/check_pages.py --show)
+/demo/scenarios/
 
 __pycache__/
 .env
