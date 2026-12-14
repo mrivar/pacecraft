@@ -9,7 +9,7 @@ from html import escape
 from config import CALENDAR_SPORTS, CAL_FROM, CFG, EASY_SHARE, LT1, MODULES, SEASON_START, SHORT_NIGHT_H
 from config import REF_HR
 from .common import CHECKPOINTS, NO_HR_SHORT, activity_url, RECENT, RECENT_TXT, DATA, DAYS, DAY_NAMES, DIST_U, HAS_HR, TEAM, team_txt, HEALTH, OTHER, OTHER_SPORTS, PACE_U, PHASES, PLAN, RACES_DOC, REVIEWS, RUNS, RUNS_PLUS, STRENGTH, TODAY, UPDATED, V150_AIM, V150_BY, box, card, day, dist_txt, fdate, ms, pace, page, period_of, period_start, rolling_median, v150_cls, v150_hlines, v150_now, v150_point, v150_points, v150_trailing, v150_weekly, weekly_km, win_panes, win_toggle
-from .load import BUCKETS, LB_PANES, mix_bars, mix_cls, mix_txt
+from .load import BUCKETS, LB_PANES, NEAR_TXT, OFF, mix_bars, mix_cls, mix_txt
 from .no_runs import ARCHIVE_WAITING, GYM_ONLY, next_run, no_runs_box, pace_waits_for, waiting_tile
 from .races import race_plan_box
 from .strength import focus_label
@@ -387,8 +387,10 @@ def overview():
     if l28["share_pct"] is None:  # nothing with heart rate in the last 28 days, or ever
         wait("Load mix", "no activity with heart rate in the last 28 days" if LB_PANES else "needs a run with heart rate")
     else:
+        got = set() if l28["low_sample"] else set(l28["status"].values())
+        close = "close to " if got & set(NEAR_TXT) and not got & set(OFF) else ""  # like the verdict: only when nothing is flagged
         tile("Load mix", "" if l28["low_sample"] else mix_cls(l28["status"]), f'<span class="mix">{mix_txt(l28["share_pct"], {} if l28["low_sample"] else l28["status"])}</span>',
-             f'low / high aerobic / anaerobic, 28 days · target {" / ".join(f"{tg[k][0]}–{tg[k][1]}" for k, _, _ in BUCKETS)}'
+             f'low / high aerobic / anaerobic, 28 days · {close}target {" / ".join(f"{tg[k][0]}–{tg[k][1]}" for k, _, _ in BUCKETS)}'
              + (f" · {lb['week_kind']} week: not judged" if lb["week_kind"] else " · few activities" if l28["low_sample"] else ""))
     # readiness: the same rule as the calendar dots (readiness_day: HRV, resting HR, and a short night makes it amber)
     hd = [d for d in HEALTH["days"] if d.get("hrv")]
@@ -412,7 +414,7 @@ def overview():
 
     # load mix: the 28-day bars from load.html, plus a tick for the last 7 days
     keys = [b[0] for b in BUCKETS]
-    panes = LB_PANES or [("28", "Last 28 days", mix_bars(lb["targets"], [l28["share_pct"][x] for x in keys]) if l28["share_pct"] else "")]
+    panes = LB_PANES or [("28", "Last 28 days", mix_bars(lb["targets"], [l28["share_pct"][x] for x in keys], None if l28["low_sample"] else l28["status"]) if l28["share_pct"] else "")]
     mix = (f'<div class="card"><h3>Load mix</h3><p class="desc">Share of load ({RUNS_PLUS}) in each bucket vs the {PHASES.get(lb["phase"]).name.lower()} target (dashed box). '
            f'The last 7 days show where the mix is heading.</p>'
            + f'<div id="w-lb"></div>{win_panes("lb", panes, "28")}'

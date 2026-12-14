@@ -158,7 +158,7 @@ def review_body(r, answer, compact=False):
     if lb:
         targets = PHASES.on(date.fromisoformat(r["date"])).targets
         full += ('<h4>Load balance, last 28 days</h4><div class="bullets">'
-                 + "".join(lb_bullet(targets, key, nm, c, lb[key]) for key, nm, c in BUCKETS)
+                 + "".join(lb_bullet(targets, key, nm, c, lb[key], "" if lb.get("low_sample") else (lb.get("status") or {}).get(key, "")) for key, nm, c in BUCKETS)
                  + '<div class="axis"><span></span><div><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div><span></span></div></div>'
                  + ('<p class="small">Fewer than 6 activities: read as a direction, the rules were not applied on it.</p>' if lb.get("low_sample") else ""))
     if r.get("readiness"):
@@ -330,8 +330,9 @@ def week_score(s0: date, upto: date):
             v, (lo, hi) = 100 * split[BUCKET_I[key]] / sum(split), phase.targets[key]
             d = lo - v if side == "short" and v < lo else v - hi if side == "over" and v > hi else 0
             sub.append(max(0, 1 - d / MIX_ZERO))
-            if d:
-                notes.append(f"running {BUCKET_NAME[key].lower()} {v:.0f}% (target {lo}–{hi}%)")
+            if d and phase.status(key, v) != "ok":  # a miss that rounds to the target isn't worth a note
+                slightly = "" if phase.status(key, v) in ("short", "over") else f", slightly {'under' if side == 'short' else 'over'}"
+                notes.append(f"running {BUCKET_NAME[key].lower()} {v:.0f}%{slightly} (target {lo}–{hi}%)")
         if sub:
             parts["mix"] = sum(sub) / len(sub)
 
@@ -441,8 +442,8 @@ SCORE_LEGEND = (f'<div id="score-legend" data-toc="Score"><b>Score</b><p>0–100
                 '<li><b>Cost points</b> under each score lists exactly what lost points.</li></ul></div>')
 SUMMARY_LEGEND = (f'<div id="summary-legend" data-toc="Summary table"><b>Summary table</b><ul>'
                   f'<li><b>Load mix</b>: share of 28-day load that was low aerobic (HR ≤ {LT1}), high aerobic ({LT1}–{LTHR}) and anaerobic, '
-                  'as the overview showed it on the review\'s date. A share clearly outside the phase\'s target band (by more than a few points) is bold, with ↑ over or ↓ short. '
-                  'Green when all three are inside, amber with one off (or few activities), red with two or more, no colour in a taper or recovery week (not judged).</li>'
+                  'as the overview showed it on the review\'s date. A share outside the phase\'s target band has an arrow, ↑ over or ↓ short, and is bold when it\'s off by more than the margin (the load mix bars say low or high then, and close within it). '
+                  'Green when all three are inside or within the margin, amber with one off (or few activities), red with two or more, no colour in a taper or recovery week (not judged).</li>'
                   f'<li><b>Pace @{REF_HR}</b>: pace at {REF_HR} bpm as the overview showed it at the end of the reviewed weeks (median of the last {V150_DAYS} days\' easy and long runs, at least {V150_MIN}; ≈ = only {V150_ROUGH}, rough), '
                   'and the change since the week before; minus = faster.' + (f' Dot as on the overview: green at or under the {V150_BY} aim ({pace(V150_AIM)}), amber to {pace(V150_WARN)}, red slower.' if V150_AIM else '') + '</li></ul></div>')
 READING_LEGEND = f'<h2>Reading this page</h2><div class="small reading">{SUMMARY_LEGEND}{SCORE_LEGEND}{RUNS_LEGEND}</div>'

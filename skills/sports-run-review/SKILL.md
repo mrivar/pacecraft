@@ -51,7 +51,7 @@ review. Several at once (race + block): in that order, one review entry.
 For each plan week since the last review, compare the plan with `data/runs.json` (and load sports / gym): volume;
 **easy discipline** (easy and long runs under the easy rule, `runs.json → easy_share`: name them with pace, median HR
 and % ≤ LT1; praise the ones that stayed easy); **load balance** (`data/load.json`: the 28-day verdict, shares vs the
-phase targets, the 7-day mix; with `low_sample` mention it but don't adjust on it alone; `verdict` null = not judged, `reason` says why:
+phase targets, the 7-day mix; with `low_sample` mention it but don't adjust on it alone; a status `near_short` / `near_over` is close enough: mention it, change nothing; `verdict` null = not judged, `reason` says why:
 in a taper or recovery week go by volume, the fast work kept and easy runs being easy; without heart rate leave
 `load_balance` out of the review and go by pace, feel and volume); **quality** (reps at the
 target pace, HR in range); **long run** drift (≥ 55'); **spikes** (`data/load.json → spikes`: a run more than 10%

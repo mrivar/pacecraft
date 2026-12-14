@@ -67,7 +67,7 @@ The coach's advice rests on research, as much as research allows, and says how m
 - **Load balance** per phase: shares of 28-day load in low aerobic / high aerobic / anaerobic (`plan.json →
   load_targets`, docs/metrics.md → Load). *Rule of thumb*: the shape comes from the intensity research above,
   the exact percentages are this project's own (studies count time, this counts load). So a few points outside a target
-  mean nothing (`build/phases.py → MARGIN`), and a target can be changed for an athlete with a reason. In taper and
+  are worth saying but not acting on (`near_short` / `near_over`, `build/phases.py → MARGIN`), and a target can be changed for an athlete with a reason. In taper and
   recovery weeks the mix isn't judged: 28 days mostly show the training before. Look at the volume and, in a taper, at
   whether a little fast work stayed; in recovery, at whether the easy runs were easy.
 

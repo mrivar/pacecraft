@@ -7,7 +7,7 @@ from datetime import date, datetime, timedelta
 from html import escape
 
 from config import MODULES, LT1, RECENT_FROM, LTHR, ZONES_COMPARE, ZONES_COMPARE_LABEL, ZONES_COMPARE_NOTE, ZONES_NOTE
-from phases import MARGIN
+from phases import MARGIN, fine_range
 from .weeks import SPIKE_DAYS, SPIKE_OVER, planned_spikes, run_spikes, spike_pct
 from .no_runs import no_runs_box
 from .common import DATA, HAS_HR, TEAM, team_txt, RECENT, RECENT_D, RECENT_TXT, HEALTH, OTHER, PACE_U, PERIODS, PHASES, PLAN, RUNS, RUNS_AND, RUNS_PLUS, RUN_TYPES, UPDATED, ZONE_COLOURS, ZONE_NAMES, box, by_period, card, day, details, ms, no_hr_box, pace, page, period_of, table, tiles, when_txt, win_panes, win_toggle, zone_rows
@@ -135,35 +135,45 @@ def load_scale(ev):
     return st.median(ratios) if len(ratios) >= 5 else 1.0
 
 
-def lb_bullet(targets, key, name, color, v):
-    """One load-balance bar: actual share v (%) against the phase's target band."""
-    lo, hi = targets[key]
-    return (f'<div class="bullet"><span class="nm">{name}</span><div class="tr" title="{name}: {v:.0f}% of load (target {lo}–{hi}%)">'
-            f'<div class="band" style="left:{lo}%;width:{hi - lo}%"></div><div class="bar" style="width:{max(v, 0.6):.1f}%;background:{color}"></div></div>'
-            f'<span class="v">{v:.0f}%</span></div>')
+def lb_bullet(targets, key, name, color, v, status=""):
+    """One load-balance bar: actual share v (%) against the phase's target band. With its status (phases.py → Phase.status;
+    none when it isn't judged) a word by the number, and the margin on the side the bar ends in when that's why it's close."""
+    (lo, hi), (f_lo, f_hi) = targets[key], fine_range(key, targets[key])
+    side, a, b = {"near_short": ("lo", f_lo, lo), "near_over": ("hi", hi, f_hi)}.get(status, ("", 0, 0))
+    strip = f'<div class="fine {side}" style="left:{a}%;width:{b - a}%"></div>' if side else ""
+    word = f' <small class="{"off" if status in OFF else "near"}">{BAR_WORD[status]}</small>' if status in BAR_WORD else ""
+    return (f'<div class="bullet"><span class="nm">{name}</span><div class="tr" title="{name}: {v:.0f}% of load (target {lo}–{hi}%, fine from {f_lo} to {f_hi}%)">'
+            f'{strip}<div class="band" style="left:{lo}%;width:{hi - lo}%"></div><div class="bar" style="width:{max(v, 0.6):.1f}%;background:{color}"></div></div>'
+            f'<span class="v">{v:.0f}%{word}</span></div>')
 
 
-def mix_bars(targets, shares):
-    """The load-mix bars (low / high aerobic / anaerobic share vs target band), on load.html and the overview. shares: % per bucket in BUCKETS order."""
-    return ('<div class="bullets">' + "".join(lb_bullet(targets, key, nm, c, v) for (key, nm, c), v in zip(BUCKETS, shares))
+def mix_bars(targets, shares, status=None):
+    """The load-mix bars (low / high aerobic / anaerobic share vs target band), on load.html and the overview. shares: % per bucket in BUCKETS order; status: each bucket's, only for the mix that gets the verdict."""
+    return ('<div class="bullets">' + "".join(lb_bullet(targets, key, nm, c, v, (status or {}).get(key, "")) for (key, nm, c), v in zip(BUCKETS, shares))
             + '<div class="axis"><span></span><div><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div><span></span></div></div>')
 
 
-MIX_ARROW = {"short": "↓", "over": "↑"}
+BAR_WORD = {"near_short": "close", "near_over": "close", "short": "low", "over": "high"}
+MIX_ARROW = {"short": "↓", "over": "↑", "near_short": "↓", "near_over": "↑"}
+NEAR_TXT = {"near_short": "a little low", "near_over": "a little high"}
+OFF = ("short", "over")  # the statuses that are flagged; near_… is close enough to the target (phases.py → Phase.status)
 
 
 def mix_cls(status, low_sample=False):
-    """Dot colour of a load mix: green when every bucket is inside the phase band (phases.py → MARGIN allowed), amber with one off (or few activities), red with more; none when it isn't judged."""
+    """Dot colour of a load mix: green when every bucket is inside the phase band or close to it, amber with one off (or few activities), red with more; none when it isn't judged."""
     if not status:
         return ""
-    off = sum(1 for x in status.values() if x != "ok")
+    off = sum(1 for x in status.values() if x in OFF)
     return "warn" if low_sample else "good" if not off else "warn" if off == 1 else "bad"
 
 
 def mix_txt(shares, status, pct=True):
-    """'69↑ / 20↓ / 11%': low / high aerobic / anaerobic share, the buckets outside the phase band in bold with the direction."""
-    return " / ".join((f"<b>{shares[k]:.0f}{MIX_ARROW[status[k]]}</b>" if status.get(k, "ok") != "ok" else f"{shares[k]:.0f}")
-                      for k, _, _ in BUCKETS) + ("%" if pct else "")
+    """'69↑ / 20↓ / 11%': low / high aerobic / anaerobic share, an arrow on the buckets outside the phase band, bold when by more than the margin."""
+    def one(k):
+        s = status.get(k, "ok")
+        txt = f"{shares[k]:.0f}{MIX_ARROW.get(s, '')}"
+        return f"<b>{txt}</b>" if s in OFF else txt
+    return " / ".join(one(k) for k, _, _ in BUCKETS) + ("%" if pct else "")
 
 
 def mix_cell(shares, status, low_sample=False):
@@ -175,8 +185,8 @@ def mix_cell(shares, status, low_sample=False):
 
 
 def mix_off(status):
-    """'low aerobic over, high aerobic short' or '' when balanced."""
-    return ", ".join(f"{BUCKET_NAME[k].lower()} {s}" for k, s in status.items() if s != "ok")
+    """'low aerobic over, high aerobic a little low' or '' when balanced."""
+    return ", ".join(f"{BUCKET_NAME[k].lower()} {NEAR_TXT.get(s, s)}" for k, s in status.items() if s != "ok")
 
 
 def window_split(ev, end: date, days: int):
@@ -248,11 +258,14 @@ def load_balance():
         ("low", "over"): "Almost everything is easy: fine in base, but this phase wants a bit more quality.",
     }
     n28 = sum(1 for e in ev if today - timedelta(days=28) < e[0] <= today)
-    issues = [(key, st_) for key, st_ in status.items() if st_ != "ok"]
+    issues = [(key, st_) for key, st_ in status.items() if st_ in OFF]
+    near = [(key, st_) for key, st_ in status.items() if st_ in NEAR_TXT]
     msgs = [advice[i].format(lt1=LT1) for i in issues if i in advice]
     phase_name, base_low = phase.name, PHASES.get("base").targets["low"][0]
     if not judged:
         verdict = None
+    elif near and not issues:
+        verdict = "Close to target, " + ", ".join(f"{BUCKET_NAME[key].lower()} {NEAR_TXT[st_]} ({pct[BUCKET_I[key]]:.0f}% vs {targets[key][0]}–{targets[key][1]}%)" for key, st_ in near) + "."
     elif not issues:
         verdict = f"Balanced for the {phase_name.lower()} phase."
     else:
@@ -318,11 +331,11 @@ def load_balance():
     cmp_html = details("How well does this match the watch?", card("c-lcmp", "Our load vs COROS training load", f"x: COROS training load · y: our load (rescaled). Dashed line = same value. {len(cmp_pts)} activities since {cmp_from}. Correlation r = {corr:.2f} (scale: 1 TRIMP point ≈ {k:.2f} COROS units). The bucket split agrees less (anaerobic r ≈ 0.57): COROS's anaerobic TE also rises on long hard runs like a half marathon, and our pace rule misses hill repeats, where pace is slow but effort is high." if corr else "")) if watch else ""
 
     # bullets: actual share vs target band
-    def bullets(split, n, label):
+    def bullets(split, n, label, status=None):
         t = sum(split)
         if not t:
             return f'<p class="small">{label}: no activities with heart rate.</p>'
-        out = mix_bars(targets, [100 * x / t for x in split])
+        out = mix_bars(targets, [100 * x / t for x in split], status)
         note = " · few activities, read as a direction" if n < 6 else ""
         return out + f'<p class="small">{label}: {n} activit{"y" if n == 1 else "ies"}, load {round(t * k):,}{note}.</p>'
 
@@ -331,7 +344,7 @@ def load_balance():
         return window_split(ev, today, days), sum(1 for e in ev if today - timedelta(days=days) < e[0] <= today)
     since_days, rk = (today - RECENT_D).days + 1, str(RECENT_D.year)
     lb_win = [("7", "Last 7 days", bullets(*window(7), "Last 7 days")),
-              ("28", "Last 28 days", bullets(s28, n28, "Last 28 days")),
+              ("28", "Last 28 days", bullets(s28, n28, "Last 28 days", None if low_sample else status)),
               ("84", "Last 12 weeks", bullets(*window(84), "Last 12 weeks")),
               (rk, f"Since {RECENT_TXT}", bullets(*window(since_days), f"Since {RECENT_TXT}"))]
     LB_PANES[:] = lb_win
@@ -347,7 +360,7 @@ def load_balance():
     write_load(doc)
 
     pct_txt = [f"{v:.0f}%" if measured else "–" for v in pct]
-    verdict_box = (box("tip" if not issues else "warn", "Verdict (last 28 days): " + verdict, "".join(f"<p>{escape(m)}</p>" for m in msgs) or "<p>Keep the current mix.</p>")
+    verdict_box = (box("tip" if not issues else "warn", "Verdict (last 28 days): " + verdict, "".join(f"<p>{escape(m)}</p>" for m in msgs) or ("<p>Close enough: nothing to change.</p>" if near else "<p>Keep the current mix.</p>"))
                    if judged else box("note", "No verdict for the last 28 days", f"<p>{reason}</p>"))
     html = f"""
 <h2 id="load-balance">Load balance</h2>
@@ -361,7 +374,7 @@ every 5 s of heart rate adds load (<a href="#sources">Banister TRIMP</a>{", resc
     ("Anaerobic", pct_txt[2], f"target {targets['anaerobic'][0]}–{targets['anaerobic'][1]}%"),
 ])}
 <div class="card"><h3>Load mix vs. the {escape(phase_name.lower())} target</h3>
-<p class="desc">Bar = share of load in each bucket; the last 7 days show where the mix is heading (few activities, so read them as a direction). Dashed box = target for the current plan phase ({escape(phase_name)}; { "the plan sets no load targets for it, so these are the base phase's" if phase.assumed else "bands in <code>data/plan.json → load_targets</code>"}); over the longer windows it's a reference, not something those months were planned against. The targets are a guide, not a research standard: most load easy and less hard is well supported, the exact percentages are a rule of thumb, so up to {MARGIN["low"]} points outside ({MARGIN["anaerobic"]} for anaerobic) still counts as inside. Shares are of <i>load</i>, which weighs hard minutes about twice as much as easy ones: 80% of time easy ≈ 65% of load.</p>
+<p class="desc">Bar = share of load in each bucket; the last 7 days show where the mix is heading (few activities, so read them as a direction). Dashed box = target for the current plan phase ({escape(phase_name)}; { "the plan sets no load targets for it, so these are the base phase's" if phase.assumed else "bands in <code>data/plan.json → load_targets</code>"}); over the longer windows it's a reference, not something those months were planned against. The targets are a guide, not a research standard: most load easy and less hard is well supported, the exact percentages are a rule of thumb. Up to {MARGIN["low"]} points outside ({MARGIN["anaerobic"]} for anaerobic) is <b>close</b>: nothing to change, and the grey strip shows how far that goes. Further out is <b>low</b> or <b>high</b>. Only the 28-day mix is judged. Shares are of <i>load</i>, which weighs hard minutes about twice as much as easy ones: 80% of time easy ≈ 65% of load.</p>
 <div id="w-lb"></div>{win_panes("lb", lb_win, "28")}</div>
 {verdict_box}
 {card("c-lwk", "Weekly load by bucket", f"Last 26 weeks, {RUNS_PLUS}, in {'COROS load' if watch else 'TRIMP'} units.")}

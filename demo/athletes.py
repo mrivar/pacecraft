@@ -199,10 +199,11 @@ def this_week_is(label):
 def easy_target(above: float):
     """This week's phase asks for `above` points more easy load than the demo athlete has."""
     def change(root: Path):
-        share = json.loads((root / "data" / "load.json").read_text())["last_28d"]["share_pct"]["low"]
+        share = {k: round(v) for k, v in json.loads((root / "data" / "load.json").read_text())["last_28d"]["share_pct"].items()}
+        low, high, ana = share["low"] + above, share["high"], share["anaerobic"]
 
         def fn(p):
-            p["load_targets"] = {"10k": {"low": [round(share + above, 1), 100], "high": [0, 100], "anaerobic": [0, 100]}}
+            p["load_targets"] = {"10k": {"low": [low, low + 15], "high": [max(high - 8, 0), high + 4], "anaerobic": [max(ana - 6, 0), ana + 2]}}
             for w in p["weeks"]:
                 w["phase"] = "10k"
         edit_json(root / "data" / "plan.json", fn)

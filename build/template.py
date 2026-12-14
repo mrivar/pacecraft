@@ -217,15 +217,18 @@ tr.now td{background:var(--soft)} tr.now td:first-child{box-shadow:inset 3px 0 v
 .plan{table-layout:fixed;min-width:860px} .plan td{font-size:12.5px} .plan th:first-child{width:9%} .plan th:nth-child(3){width:19%}
 @media (max-width:760px){.wk{grid-template-columns:1fr 1fr}.wk .d{min-height:0}}
 .bullets{display:grid;gap:12px;margin:6px 0 8px}
-.bullet{display:grid;grid-template-columns:120px 1fr 54px;gap:10px;align-items:center;font-size:13px}
-.bullet .nm{color:var(--ink-2)} .bullet .v{text-align:right;font-weight:650;font-variant-numeric:tabular-nums}
+.bullet{display:grid;grid-template-columns:120px 1fr 78px;gap:10px;align-items:center;font-size:13px}
+.bullet .nm{color:var(--ink-2)} .bullet .v{white-space:nowrap;font-weight:650;font-variant-numeric:tabular-nums}
 .bullet .tr{position:relative;height:22px;background:var(--soft);border-radius:6px}
 .bullet .band{position:absolute;top:0;bottom:0;border:1.5px dashed var(--ink-2);border-radius:5px}
+.bullet .fine{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--ink-2) 16%,transparent)}
+.bullet .fine.lo{border-radius:5px 0 0 5px} .bullet .fine.hi{border-radius:0 5px 5px 0}
 .bullet .bar{position:absolute;left:0;top:6px;height:10px;border-radius:0 4px 4px 0}
 .bullet .tk{position:absolute;top:24px;font-size:11px;color:var(--ink-3);transform:translateX(-50%)}
-.bullets .axis{display:grid;grid-template-columns:120px 1fr 54px;gap:10px;font-size:11px;color:var(--ink-3)}
+.bullet .v small{font-size:12px;font-weight:500;color:var(--ink-2);margin-left:2px} .bullet .v small.off{font-weight:650;color:color-mix(in srgb,var(--s2) 78%,var(--ink))}
+.bullets .axis{display:grid;grid-template-columns:120px 1fr 78px;gap:10px;font-size:11px;color:var(--ink-3)}
 .bullets .axis div{display:flex;justify-content:space-between}
-@media (max-width:560px){.bullet,.bullets .axis{grid-template-columns:92px 1fr 44px}}
+@media (max-width:560px){.bullet,.bullets .axis{grid-template-columns:92px 1fr 72px}}
 .bstrip{display:grid;gap:8px;margin:10px 0 4px}
 .bs-row{display:grid;grid-template-columns:76px 1fr;gap:10px;align-items:center;font-size:13px}
 .bs-row .nm{color:var(--ink-2)}
@@ -281,7 +284,7 @@ tr.now td{background:var(--soft)} tr.now td:first-child{box-shadow:inset 3px 0 v
 .racecards{grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin:10px 0 6px} .racecards .foot{font-size:12.5px;color:var(--ink-2);margin-top:4px} .racecards .foot b{color:var(--ink)}
 .planwrap{display:grid;gap:4px 24px;align-items:start} @media (min-width:900px){.planwrap{grid-template-columns:minmax(0,1fr) minmax(0,400px)}} .planwrap .tablewrap{margin:4px 0}
 .tile .value.sm{font-size:17px}
-.tile .value .mix{white-space:nowrap;font-size:.85em}
+.tile .value .mix{white-space:nowrap;font-size:.85em;font-weight:500} .tile .value .mix b{font-weight:750}
 .review h4{font-size:14px;margin:14px 0 4px} .review .grid{align-items:start} .three{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
 ul.follow{list-style:none;padding-left:0} ul.follow li{margin:6px 0}
 .card.review details summary{color:var(--ink-2);font-size:13.5px}

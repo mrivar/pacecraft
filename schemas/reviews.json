@@ -94,6 +94,8 @@
         "additionalProperties": {
          "enum": [
           "ok",
+          "near_short",
+          "near_over",
           "short",
           "over"
          ]

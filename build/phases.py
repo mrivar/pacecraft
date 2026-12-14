@@ -28,8 +28,15 @@ STANDARD = {
 # mostly shows the training before them. What matters in them (volume down, easy runs easy) has its own checks.
 UNJUDGED_WEEKS = ("taper", "recovery")
 THRESHOLD_FOCUS = ("10k", "half")  # built around threshold work: too little high aerobic load counts against the week
-MARGIN = {"low": 5, "high": 5, "anaerobic": 3}  # points outside a target that still count as inside: the targets aren't that precise
+# Points outside a target that are still fine: said ("close to target") but not flagged. The targets aren't that precise, and
+# neither is the mix: an LT1 set 3 bpm off moves the low / high aerobic shares by about this much.
+MARGIN = {"low": 5, "high": 5, "anaerobic": 3}
 COLOURS = [f"var(--s{i})" for i in range(1, 7)]
+
+
+def fine_range(bucket: str, target) -> tuple:
+    """A bucket's target with MARGIN on each side, within 0–100%."""
+    return max(target[0] - MARGIN[bucket], 0), min(target[1] + MARGIN[bucket], 100)
 
 
 @dataclass(frozen=True)
@@ -53,9 +60,13 @@ class Phase:
         return "base" if self.like == "base" else "other"
 
     def status(self, bucket: str, share: float) -> str:
-        """A bucket's share of load (%) against its target, MARGIN allowed: "short", "over" or "ok"."""
-        (lo, hi), m = self.targets[bucket], MARGIN[bucket]
-        return "short" if share < lo - m else "over" if share > hi + m else "ok"
+        """A bucket's share of load (%) against its target: "ok" inside it, "near_short" / "near_over" outside by MARGIN or
+        less, "short" / "over" beyond. Whole points, as the pages show them."""
+        (lo, hi), (fine_lo, fine_hi), v = self.targets[bucket], fine_range(bucket, self.targets[bucket]), round(share)
+        if lo <= v <= hi:
+            return "ok"
+        side = "short" if v < lo else "over"
+        return f"near_{side}" if fine_lo <= v <= fine_hi else side
 
     @property
     def slug(self) -> str:

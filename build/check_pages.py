@@ -180,8 +180,8 @@ GROUPS = [
     ]),
     ("Everything in place", "A year of data and a plan under way.", [
         Scenario("demo", "The full demo", "", options="", checks=(all_weeks, says_not("load", ASSUMED))),
-        Scenario("load_just_outside", "Easy running just under target", "Inside the margin: no warning.", (easy_target(3),), (easy_is("ok"), says("load", "Balanced for"))),
-        Scenario("load_well_outside", "Easy running well under target", "The load advice shows.", (easy_target(10),), (easy_is("short"), says("load", "Too little easy running"))),
+        Scenario("load_just_outside", "Easy running just under target", "Within the margin: said, but no warning.", (easy_target(3),), (easy_is("near_short"), says("load", "Close to target, low aerobic a little low", "nothing to change"), says("index", "28 days · close to target"), says_not("load", "Balanced for", "Too little easy running"))),
+        Scenario("load_well_outside", "Easy running well under target", "The load advice shows.", (easy_target(10),), (easy_is("short"), says("load", "Too little easy running"), says_not("index", "close to target"))),
         Scenario("load_taper", "Taper week", "The load mix isn't judged.", options="plan=taper", checks=(mix_shown_not_judged, says("load", "This is a taper week"), says("index", "taper week: not judged"))),
         Scenario("load_recovery", "Recovery week", "The load mix isn't judged.", options="plan=recovery", checks=(mix_shown_not_judged, says("load", "This is a recovery week"))),
     ]),
