@@ -80,6 +80,7 @@ build/
   exercises.py       an exercise's muscles, equipment and set type from its name, for apps that don't say
   phases.py          the plan's phases: names, load targets and leg prescription of any phase, with their fallbacks
   check_pages.py     every page on a demo athlete with data missing (no heart rate…) or an unusual plan (own phase names…)
+                     (demo/athletes.py: what can be changed on the demo athlete, the options of --with, the base athlete kept for the day)
   check_strength.py  the strength connectors end to end on sample exports (strength_samples.py writes them)
   routes.py          the ways in for each watch and phone, and the other apps (gym included: --gym) (sources/routes.json)
   validate.py        inputs against schemas/
@@ -147,6 +148,11 @@ connectors: `python3 build/check_strength.py` too; to a page, metrics.py or phas
 `build/check_pages.py` for the case it's about (a fix: one that fails before it), run them all, then
 `python3 build/check_pages.py --show <scenario>` builds that athlete in `demo/scenarios/` and opens its pages, for the
 user to see how it looks. Then look at the pages yourself too (light, dark, ~390 px wide).
+To try a combination without writing a scenario: `python3 build/check_pages.py --with runs=1 hr=none` (`--options` lists
+them; `--show <scenario> --with …` starts from a scenario), or pick it on a page: `make demo-studio`
+(`demo/studio.py`), where a reload shows an edit to the engine. A new option goes in `demo/athletes.py → OPTIONS`.
+Scenarios sit in `GROUPS`, from the least the athlete has to the most, with a title for people; give one its `options=`
+when the options can say it, so the studio can load them.
 Also build with the athlete's plugins off (`SPORTS_CONFIG`) and in imperial units when the change touches text or
 numbers.
 

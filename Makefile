@@ -9,7 +9,7 @@ SCENARIO ?= no_hr
 REF ?= /tmp/pacecraft-ref
 
 .DEFAULT_GOAL := help
-.PHONY: help refresh rebuild build validate plan serve open guide check-save check check-pages show-scenario format-config scan demo
+.PHONY: help refresh rebuild build validate plan serve open guide check-save check check-pages show-scenario show-demo demo-studio format-config scan demo
 
 help:  ## this list
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -50,6 +50,12 @@ check-pages:  ## every page with data missing or an unusual plan (a minute or tw
 
 show-scenario:  ## keep and open one of those demo athletes: make show-scenario SCENARIO=no_hr
 	$(PYTHON) build/check_pages.py --show $(SCENARIO)
+
+show-demo:  ## make and open a demo athlete of your own: make show-demo WITH="runs=1 hr=none" (no WITH: the options)
+	$(PYTHON) build/check_pages.py $(if $(WITH),--with $(WITH),--options)
+
+demo-studio:  ## pick a demo athlete on a page and see its pages (http://127.0.0.1:8050)
+	$(PYTHON) demo/studio.py
 
 format-config:  ## rewrite config.json in the Settings dialog's layout, changing no value
 	$(PYTHON) build/settings.py --format
