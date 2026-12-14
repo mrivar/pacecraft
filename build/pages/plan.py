@@ -10,7 +10,7 @@ from pathlib import Path
 from config import EASY_SHARE, LT1
 from config import REF_HR
 from phases import COLOURS
-from .common import GYM_APP, RUNS_PLUS, DAYS, DAY_NAMES, DIST_U, TEAM, team_txt, HEALTH, LB_PER_KG, LEG_ROUTINES, OTHER, PHASES, PLAN, RACES_DOC, REVIEWS, RUNS, STRENGTH, UPDATED, box, card, day, dist_txt, fdate, ms, page, score_badge, slot, table, v150_txt, v150_weekly, weekly_km, wt_txt
+from .common import GYM_APP, RUNS_PLUS, DAYS, DAY_NAMES, DIST_U, TEAM, team_txt, HEALTH, LB_PER_KG, LEG_ROUTINES, OTHER, PHASES, PLAN, RACES_DOC, REVIEWS, RUNS, STRENGTH, TODAY, UPDATED, box, card, day, dist_txt, fdate, ms, page, score_badge, slot, table, v150_txt, v150_weekly, weekly_km, wt_txt
 from .load import load_events, mix_bars
 from .strength import routine_html
 from .weeks import SPIKE_DAYS, SPIKE_OVER, RUN_SESSIONS, day_done, planned_spikes, spike_pct, spike_txt, week_days
@@ -209,6 +209,7 @@ def plan_page():
 
     row_html = {}
     this_monday = (end - timedelta(days=end.weekday())).isoformat()
+    now_monday = (TODAY - timedelta(days=TODAY.weekday())).isoformat()  # the real week, however old the last data is
     last_monday = (date.fromisoformat(this_monday) - timedelta(days=7)).isoformat()
     reviewed = {wk: r for r in reversed(REVIEWS) for wk in r["weeks"]}  # newest review wins
     for w in weeks:
@@ -235,7 +236,7 @@ def plan_page():
         pills = (' <span class="pill">easier</span>' if w["deload"] else "") + (' <span class="pill">race</span>' if w["tag"] == "race" else "") + \
                 (' <span class="pill">decision</span>' if w["tag"] == "decision" else "") + \
                 (f' <span class="pill">{escape(WEEK_LABELS[w["label"]])}</span>' if w.get("label") else "")
-        now = ' class="now"' if w["start"] == this_monday else ""
+        now = ' class="now"' if w["start"] == now_monday else ""
         done_km = f"{dist_txt(wk_actual[s0][0], '.0f', False)} / " if s0 <= end and s0 in wk_actual else ("0 / " if s0 <= end else "")
         rv = reviewed.get(w["start"])
         score = (f' <a class="nolink" href="reviews.html#r-{rv["date"]}" title="the {fdate(rv["date"])} review">{score_badge(review_score([w["start"]], end))}</a>'
@@ -281,7 +282,7 @@ def plan_page():
         phase_html += f'<div class="card" id="blk-{block.slug}" data-toc="{escape(label)}"><h3>{escape(label)} · {rng}</h3><p class="desc">{info}</p>{fold}{plan_table(open_)}</div>'
 
     # where you are: phase, week in phase, block km so far, what comes next
-    cur = next((w for w in weeks if w["start"] == this_monday), None)
+    cur = next((w for w in weeks if w["start"] == now_monday), None)
     where = ""
     if cur:
         block = PHASES.block_of(cur)

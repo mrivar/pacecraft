@@ -9,6 +9,7 @@ from html import escape
 from config import MODULES, LT1, RECENT_FROM, LTHR, ZONES_COMPARE, ZONES_COMPARE_LABEL, ZONES_COMPARE_NOTE, ZONES_NOTE
 from phases import MARGIN
 from .weeks import SPIKE_DAYS, SPIKE_OVER, planned_spikes, run_spikes, spike_pct
+from .no_runs import no_runs_box
 from .common import DATA, HAS_HR, TEAM, team_txt, RECENT, RECENT_D, RECENT_TXT, HEALTH, OTHER, PACE_U, PERIODS, PHASES, PLAN, RUNS, RUNS_AND, RUNS_PLUS, RUN_TYPES, UPDATED, ZONE_COLOURS, ZONE_NAMES, box, by_period, card, day, details, ms, no_hr_box, pace, page, period_of, table, tiles, when_txt, win_panes, win_toggle, zone_rows
 
 
@@ -423,7 +424,7 @@ def load_page():
         lb_html, lb_data, lb_script = load_balance()
     else:
         write_load(no_load_doc())
-        lb_html, lb_data, lb_script = no_hr_box() + "<!--coros-load-->", {}, ""
+        lb_html, lb_data, lb_script = (no_hr_box() if RUNS else no_runs_box()) + "<!--coros-load-->", {}, ""
     in_html, in_data, in_script = intensity()
     team_tabs, team_data, team_script = team_matches()
     load = [d for d in HEALTH["days"] if d.get("load_short") is not None]

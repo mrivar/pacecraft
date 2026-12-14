@@ -634,7 +634,9 @@ HEALTH = merge_health()
 HEALTH_SRC = HEALTH.get("source") or "COROS"  # how the pages name the daily health source
 
 
-UPDATED = max(max(r["start_local"][:10] for r in RUNS), HEALTH["fetched"] or "")
+# the last day with data: a run or a health pull; with neither, today
+UPDATED = max([r["start_local"][:10] for r in RUNS] + [HEALTH["fetched"] or ""], default="") or date.today().isoformat()
+TODAY = max(date.today(), date.fromisoformat(UPDATED))  # the real day: which week it is, countdowns
 
 
 # ══ shared ═══════════════════════════════════════════════════════════════════

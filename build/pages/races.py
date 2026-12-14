@@ -9,7 +9,8 @@ from html import escape
 
 
 from config import EFF_U, FT_PER_M, GRADE_K, GRADE_U, IMPERIAL, KM_PER_UNIT, REF_HR, VAM_U
-from .common import RECENT, CLIMB_GRADE, CLIMB_SEG, DAYS, DIST_U, D_KM, ELEV_U, HEALTH, PACE_U, PERIODS, PLAN, RACES_DOC, RUNS, RUNS_DOC, UPDATED, best_efforts, race_exponent, box, by_period, card, day, dist_txt, dur, elev_txt, km_in_window, ms, pace, page, parse_time, parts_txt, period_keys, period_of, race_distance, rich, score_badge, slot, table, tiles, when_txt
+from .no_runs import no_runs_box
+from .common import RECENT, CLIMB_GRADE, CLIMB_SEG, DAYS, DIST_U, D_KM, ELEV_U, HEALTH, PACE_U, PERIODS, PLAN, RACES_DOC, RUNS, RUNS_DOC, TODAY, UPDATED, best_efforts, race_exponent, box, by_period, card, day, dist_txt, dur, elev_txt, km_in_window, ms, pace, page, parse_time, parts_txt, period_keys, period_of, race_distance, rich, score_badge, slot, table, tiles, when_txt
 
 
 # ══ races.html ═══════════════════════════════════════════════════════════════
@@ -176,15 +177,19 @@ def races_page():
                  {"value": e["effort"], "label": "kind"}, {"value": f"{e['hr']:.0f}", "label": "avg HR"}]})
 
     # Next races: one row of short cards (link down to the plan), then each race's full plan at full width
-    nxt = [g for g in RACES_DOC["goals"] if date.fromisoformat(g["date"]) >= end]
+    nxt = [g for g in RACES_DOC["goals"] if date.fromisoformat(g["date"]) >= TODAY]
     cards = "".join(
         f'<a class="tile" href="#race-{g["date"]}"><div class="label">{date.fromisoformat(g["date"]).strftime("%a %-d %b %Y")}'
-        f' · {(date.fromisoformat(g["date"]) - end).days} days</div><div class="value sm">{escape(g["race"])}</div>'
+        f' · {(date.fromisoformat(g["date"]) - TODAY).days} days</div><div class="value sm">{escape(g["race"])}</div>'
         f'<div class="foot"><b>{escape(g.get("target", "–"))}</b>{(" · " + escape(g["summary"])) if g.get("summary") else ""}'
         f'{" · plan ↓" if g.get("plan") else ""}</div></a>' for g in nxt)
     next_plans = f'<div class="grid racecards">{cards}</div>' + "".join(race_plan_box(g) for g in nxt if g.get("plan"))
-    upcoming = "".join(f'<span class="goal"><b>{escape(g["race"])}</b> · {escape(g["date"])} · {(date.fromisoformat(g["date"]) - end).days} days · target {escape(g.get("target", "–"))}</span>'
-                       for g in RACES_DOC["goals"] if date.fromisoformat(g["date"]) >= end)
+    upcoming = "".join(f'<span class="goal"><b>{escape(g["race"])}</b> · {escape(g["date"])} · {(date.fromisoformat(g["date"]) - TODAY).days} days · target {escape(g.get("target", "–"))}</span>'
+                       for g in RACES_DOC["goals"] if date.fromisoformat(g["date"]) >= TODAY)
+    if not RUNS and not RACES_DOC["races"]:  # nothing run yet: the goal races, and the box for the rest
+        return page("races.html", "Races", "Goal races and race plans, how pace holds up with distance, every result and PR, and build-ups before long races.",
+                    '<h1>Races</h1><p class="lede">What\'s next, and once you run: how your pace holds up with distance, every result and PR.</p>'
+                    + (f'<h2 id="next">Next races</h2>{next_plans}' if nxt else "") + no_runs_box(), {}, "", UPDATED, sources=False)
     data = {"endurance": {"races": race_pts, "riegel": riegel, "mine": mine, "coros": coros, "prs": pr_pts},
             "p10": prog[10], "p10pr": pr_line(prog[10]), "p21": prog[21], "p21pr": pr_line(prog[21]), "trail": trail_pts, "hills": hill_pts,
             "climb": [{"year": y, "race": race, "points": p} for (y, race), p in sorted(climb_pts.items())], "climbTrend": climb_trend(climb_pts)}

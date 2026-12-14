@@ -70,6 +70,50 @@ def no_history(root: Path):
     (root / "data" / "v150_weekly.json").unlink(missing_ok=True)
 
 
+def runs_kept(keep):
+    """Only the newest `keep` runs (0: none yet), and no past races, reviews or kept history that would know of others."""
+    def change(root: Path):
+        snaps = sorted((root / "data" / "snapshots").glob("runs_*.json"))
+        newest = {r["id"] for r in sorted((r for f in snaps for r in json.loads(f.read_text())["runs"]), key=lambda r: r["start_local"])[-keep:]} if keep else set()
+        for f in snaps:
+            edit_json(f, lambda d: d.update(runs=[r for r in d["runs"] if r["id"] in newest]))
+        edit_json(root / "data" / "races.json", lambda r: r.update(races=[]))
+        edit_json(root / "data" / "reviews.json", lambda r: r.update(entries=[]))
+        no_history(root)
+    return change
+
+
+def no_health(root: Path):
+    """No watch that gives HRV or sleep: no source for them either, so no recovery page."""
+    edit_json(root / "config.json", lambda c: c["sources"].pop("wellness"))
+    for f in (root / "data" / "snapshots").glob("coros_*.json"):
+        f.unlink()
+
+
+def no_gym(root: Path):
+    for f in (root / "data" / "snapshots").glob("strength_*.json"):
+        f.unlink()
+
+
+def no_plan(root: Path):
+    edit_json(root / "data" / "plan.json", lambda p: p.update(weeks=[]))
+    edit_json(root / "data" / "races.json", lambda r: r.update(goals=[]))
+
+
+def plan_starts_next_week(p):
+    nxt = date.today() - timedelta(days=date.today().weekday()) + timedelta(days=7)
+    for i, w in enumerate(p["weeks"]):
+        w["start"] = (nxt + timedelta(weeks=i)).isoformat()
+
+
+def setup(**state):
+    """Setup under way, with no running history yet."""
+    def change(root: Path):
+        (root / "strava-export" / "activities.csv").unlink()
+        (root / "data" / "setup.json").write_text(json.dumps({"started": date.today().isoformat(), **state}))
+    return change
+
+
 def data_stops(days):
     """Nothing recorded in the last `days` days (runs and health), no plan and no goal races."""
     def change(root: Path):
@@ -80,8 +124,7 @@ def data_stops(days):
             edit_json(f, lambda d: d.update(runs=[r for r in d["runs"] if old(r["start_local"])]))
         for f in snaps.glob("coros_*.json"):
             edit_json(f, lambda d: d.update(fetched=cut.isoformat(), days=[x for x in d["days"] if old(x["date"])]))
-        edit_json(root / "data" / "plan.json", lambda p: p.update(weeks=[]))
-        edit_json(root / "data" / "races.json", lambda r: r.update(goals=[]))
+        no_plan(root)
     return change
 
 
@@ -176,7 +219,7 @@ def need(ok, problem):
 
 def sane(b: Built):
     """On every page of every scenario: no Python values leaking into the text."""
-    return [f"{p}.html says {m.group(0)!r}" for p in PAGES if (m := re.search(r"\b(nan|inf|None) ?(%|/km|bpm|ms\b)|\bnan\b|\bNone ·", b.text(p)))]
+    return [f"{p}.html says {m.group(0)!r}" for p in PAGES if (b.root / f"{p}.html").exists() and (m := re.search(r"\b(nan|inf|None) ?(%|/km|bpm|ms\b)|\bnan\b|\bNone ·", b.text(p)))]
 
 
 def no_load_verdict(b: Built):
@@ -233,6 +276,19 @@ def calendar_to_today(b: Built):
             + need(n == list(range(n[0], n[-1] + 1)), "index.html: the calendar skips months"))
 
 
+TILES = ("This week", "Easy runs really easy", "Pace at 150 bpm", "Load mix", "Readiness", "Sleep")
+
+
+def tiles(waiting=(), shown=TILES):
+    """The overview's tiles are `shown`, in that order, and `waiting` are the ones without a value."""
+    def check(b: Built):
+        grid = (b.root / "index.html").read_text().split('<h2>Pages</h2>')[0]
+        got = [(re.sub(r"<[^>]+>", "", m.group(2)), bool(m.group(1))) for m in re.finditer(r'<div class="tile( wait)?"><div class="label">(.*?)</div>', grid)]
+        return (need([n for n, _ in got] == list(shown), f"index.html shows the tiles {[n for n, _ in got]}")
+                + need([n for n, w in got if w] == list(waiting), f"index.html: waiting tiles {[n for n, w in got if w]}, not {list(waiting)}"))
+    return check
+
+
 def says(page, *texts):
     return lambda b: [f"{page}.html doesn't say {t!r}" for t in texts if t not in b.text(page)]
 
@@ -273,6 +329,16 @@ SCENARIOS = [
     Scenario("load_taper", (this_week_is("taper"),), (mix_shown_not_judged, says("load", "This is a taper week"), says("index", "taper week: not judged"))),
     Scenario("load_recovery", (this_week_is("recovery"),), (mix_shown_not_judged, says("load", "This is a recovery week"))),
     Scenario("calendar_no_recent_data", (data_stops(90),), (calendar_to_today,)),
+    Scenario("no_runs_plan_ahead", (runs_kept(0), plan(plan_starts_next_week)), (all_weeks, tiles(TILES[:4]), says("index", "No runs yet", "Next up:", "first run on", "needs 8 steady runs"), says("fitness", "No runs yet"), says("history", "No runs yet"), says("races", "Winter 10K", "No runs yet"), says_not("races", "Nothing to show yet"))),
+    Scenario("no_runs_plan_started", (runs_kept(0),), (all_weeks, tiles(TILES[1:4]), says("index", "No runs yet", "Next up:"))),
+    Scenario("no_runs_archive_coming", (runs_kept(0), plan(plan_starts_next_week), setup(history={"source": "strava", "requested": date.today().isoformat()})),
+             (tiles(TILES[:4]), says("index", "Your runs are on their way", "arrives with your archive"))),
+    Scenario("no_runs_gym_only", (runs_kept(0), no_plan, setup(history={"source": "none"})),
+             (tiles(shown=TILES[4:]), says_not("index", "No runs yet", "Nothing here yet", "Weekly km"), says("fitness", "fills in once you record some runs"), says("guide", "Not needed while you only train in the gym"))),
+    Scenario("no_runs_nothing", (runs_kept(0), no_plan, no_gym, no_health, setup()), (tiles(TILES), says("index", "Nothing here yet", "Continue setup"))),
+    Scenario("first_run_phone_only", (runs_kept(1), keep_hr(lambda i, n: False), no_health, no_gym), (tiles(TILES[1:]), says("index", "needs a run with heart rate", "needs a watch that measures HRV"), says_not("index", "No runs yet"))),
+    Scenario("first_run_with_watch", (runs_kept(1),), (tiles(TILES[2:3]), says("index", "few activities", "7 more steady runs with heart rate to go"), says_not("index", "No runs yet"))),
+    Scenario("eight_runs", (runs_kept(8),), (tiles(),)),
     Scenario("plan_legs_no_rx", (plan(legs),), (all_weeks, says("plan", "A (PM): heavy"), says_not("plan", "RIR table →"))),
     Scenario("plan_legs_renamed", (plan(rename), plan(legs)), (all_weeks, says("plan", "A (PM): heavy")), warns="Race prep"),
 ]
@@ -303,7 +369,8 @@ def check(demo: Path, s: Scenario, root: Path):
     if code:
         return [f"validate.py: {out.strip()}"]
     fails = need(("⚠" in out) == bool(s.warns) and s.warns in out, f"validate.py should warn about {s.warns!r}, said: {out.strip()}")
-    for script in ("build/metrics.py", "build/build.py"):
+    first = () if (root / "strava-export" / "activities.csv").exists() else ("build/import_files.py",)  # as refresh.py does
+    for script in (*first, "build/metrics.py", "build/build.py"):
         code, out, err = run(root, script)
         if code:
             return fails + [failure(script, err)]

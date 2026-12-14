@@ -17,6 +17,15 @@ remembered per browser; without a choice they follow the system).
 | `races.html` | Goal races with countdowns and race-day plans (once run: *How it went* with the race rating), endurance (race pace by distance vs Riegel and the fitted curve), results and PRs, all races, best efforts, build-ups before long races, trail races (effort-km/h, climb VAM) |
 | `history.html` | Three tabs (only those with content): **Volume** (weekly calendar, distance by type per season / year, monthly km, breaks), **Shoes** (a card per pair against `shoes.limit_km`, km per shoe, shoe × run type; colours from `shoes.json`) and **Analyses** (`config.json → analyses`: the athlete's one-off analysis pages, newest first, each with its date and summary; `history.html#analyses` opens it, and the overview has one tile for it) |
 
+**Before the first run** (`build/pages/no_runs.py`): every page builds without runs. The overview shows its six tiles from
+the first day, always in the same order: one without a value is faded and says what it waits for ("first run on Tue 22 Dec",
+"7 more steady runs with heart rate to go", "arrives with your archive"). Above them, until the first run, a box with the one
+next step: the archive, the next planned run or setup. Pages with nothing to show without runs (Fitness, History, the load
+balance) have that box in their place. **Gym only** (gym sessions, but no runs, planned runs, goal race or archive on its way:
+`guide.py → gym_only`, worked out at every build, no setting) gets neither the box nor waiting tiles on the overview, and
+running history isn't required in setup. "This week" and the countdowns go by the real date; what's done or missed goes by the
+last day with data.
+
 **Header** (`template.py`): two groups (`NAV_GROUPS`), **Train** (Overview · Plan · Strength · Reviews) and
 **Analyse** (Load · Recovery · Fitness · Races · History), pages of modules that are off left out; then the
 *Seasons / Years* switch (pages that use it) and the theme icon. When the links don't fit (phones) the header becomes

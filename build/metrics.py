@@ -1119,17 +1119,26 @@ def other_activities(cache: Path, te) -> list[dict]:
 
 # ── v150 (needs all runs for the pooled slope) ───────────────────────────────
 
+SLOPE_RUNS, SLOPE_STEADY = 8, 20  # the slope needs a calendar year with this many runs, each with this many 15 s steady points
+
+
+def slope_runs(runs) -> int:
+    """How many runs the slope has to work with: the most in any one calendar year (under SLOPE_RUNS: no slope yet)."""
+    years = [r["start_local"][:4] for r in runs if r.get("steady_n", 0) >= SLOPE_STEADY and r["type"] != "race"]
+    return max((years.count(y) for y in set(years)), default=0)
+
+
 def pooled_slope(runs):
     """Slope of HR vs speed (bpm per m/s) across steady non-race runs, demeaned per
     year so fitness changes between years don't leak into it. Within a single run
     speed barely varies and noise flattens the fit (~9 bpm per m/s), hence between-run."""
     by_year = {}
     for r in runs:
-        if r.get("steady_n", 0) >= 20 and r["type"] != "race":
+        if r.get("steady_n", 0) >= SLOPE_STEADY and r["type"] != "race":
             by_year.setdefault(r["start_local"][:4], []).append((r["steady_v"], r["steady_hr"]))
     num = den = 0.0
     for pts in by_year.values():
-        if len(pts) < 8:
+        if len(pts) < SLOPE_RUNS:
             continue
         mv = st.mean(p[0] for p in pts)
         mh = st.mean(p[1] for p in pts)

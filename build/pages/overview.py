@@ -8,8 +8,9 @@ from html import escape
 
 from config import CALENDAR_SPORTS, CAL_FROM, CFG, EASY_SHARE, LT1, MODULES, SEASON_START, SHORT_NIGHT_H
 from config import REF_HR
-from .common import CHECKPOINTS, NO_HR_SHORT, activity_url, RECENT, RECENT_TXT, DATA, DAYS, DAY_NAMES, DIST_U, TEAM, team_txt, HEALTH, OTHER, OTHER_SPORTS, PACE_U, PHASES, PLAN, RACES_DOC, REVIEWS, RUNS, RUNS_PLUS, STRENGTH, UPDATED, V150_AIM, V150_BY, box, card, day, dist_txt, fdate, ms, pace, page, period_of, period_start, rolling_median, v150_cls, v150_hlines, v150_now, v150_point, v150_points, v150_trailing, v150_weekly, weekly_km, win_panes, win_toggle
+from .common import CHECKPOINTS, NO_HR_SHORT, activity_url, RECENT, RECENT_TXT, DATA, DAYS, DAY_NAMES, DIST_U, HAS_HR, TEAM, team_txt, HEALTH, OTHER, OTHER_SPORTS, PACE_U, PHASES, PLAN, RACES_DOC, REVIEWS, RUNS, RUNS_PLUS, STRENGTH, TODAY, UPDATED, V150_AIM, V150_BY, box, card, day, dist_txt, fdate, ms, pace, page, period_of, period_start, rolling_median, v150_cls, v150_hlines, v150_now, v150_point, v150_points, v150_trailing, v150_weekly, weekly_km, win_panes, win_toggle
 from .load import BUCKETS, LB_PANES, mix_bars, mix_cls, mix_txt
+from .no_runs import ARCHIVE_WAITING, GYM_ONLY, next_run, no_runs_box, pace_waits_for, waiting_tile
 from .races import race_plan_box
 from .strength import focus_label
 from .weeks import RACE_RUNS, RUN_SESSIONS, day_done, plan_week, run_spikes, spike_txt, spike_week_txt, week_days
@@ -18,7 +19,8 @@ from .plan import TYPE_LABEL, WEEK_LABELS, _Labels, chip, race_link, team_open, 
 
 
 def week_grid(w, today):
-    """A plan week as day cards, with what was actually done (runs, team sports) under each day."""
+    """A plan week as day cards, with what was actually done (runs, team sports) under each day. A session counts as missed only
+    up to the last day with data."""
     s0 = date.fromisoformat(w["start"])
     days = week_days(w)
     out = '<div class="wk">'
@@ -26,7 +28,7 @@ def week_grid(w, today):
         dd = s0 + timedelta(days=i)
         planned = [x for x in days[d] if x["t"] != "rest"]
         cell = "".join(chip(x) for x in planned) or '<span class="chip rest">Rest or upper body</span>'
-        cell += day_done(dd, planned, today) + race_link(dd)
+        cell += day_done(dd, planned, min(today, date.fromisoformat(UPDATED))) + race_link(dd)
         out += f'<div class="d{" today" if dd == today else ""}"><div class="dn">{name} {dd.day}</div>{cell}</div>'
     return out + "</div>"
 
@@ -250,7 +252,7 @@ def month_calendar(months, today):
                 details += f'<div class="cal-x" data-k="w{wk.isoformat()}" hidden>{week_block("Week", w, today, grid=False)}</div>'
             else:
                 done = sum((r.get("distance") or 0) for r in RUNS if wk <= day(r) < wk + timedelta(days=7)) / 1000
-                km = f'<span class="km">{dist_txt(done, ".0f", False)}<small> {DIST_U}</small></span>' if wk <= today else ""
+                km = f'<span class="km">{dist_txt(done, ".0f", False)}<small> {DIST_U}</small></span>' if wk <= today and RUNS else ""
                 grid += f'<div class="cal-w{" now" if now else ""}">{km}<span class="tg">no plan{" yet" if wk > max(today, date.today()) else ""}</span></div>'
             wk += timedelta(days=7)
         grid += "</div>"
@@ -313,10 +315,17 @@ CAL_JS = r"""
 """
 
 
+def first_day():
+    """Without runs: the first day with anything on the calendar (gym, other sports, the plan), else today."""
+    days = [x["date"] for x in STRENGTH] + [a["start_local"][:10] for a in OTHER] + [w["start"] for w in PLAN["weeks"]]
+    return date.fromisoformat(min(days + [TODAY.isoformat()]))
+
+
 def overview():
-    today = date.fromisoformat(UPDATED)
+    today = date.fromisoformat(UPDATED)  # the last day with data; which week it is and the countdowns go by TODAY
     monday = today - timedelta(days=today.weekday())
-    cur, nxt = plan_week(monday), plan_week(monday + timedelta(days=7))
+    this_monday = TODAY - timedelta(days=TODAY.weekday())
+    cur, nxt = plan_week(this_monday), plan_week(this_monday + timedelta(days=7))
     lb = json.loads((DATA / "load.json").read_text())
 
     # header: phase, week in phase, countdowns
@@ -324,57 +333,82 @@ def overview():
     if cur:
         block = PHASES.block_of(cur)
         head = f'{block.name} · week {block.weeks.index(cur) + 1} of {len(block.weeks)}'
-    races = "".join(f'<span class="goal"><b>{escape(g["race"])}</b> · {(date.fromisoformat(g["date"]) - today).days} days · target {escape(g.get("target", "–"))}</span>'
-                    for g in RACES_DOC["goals"] if date.fromisoformat(g["date"]) >= today)
+    elif PLAN["weeks"] and (s0 := date.fromisoformat(PLAN["weeks"][0]["start"])) > TODAY:
+        head = f'{PHASES.get(PLAN["weeks"][0]["phase"]).name} · starts {s0.strftime("%a %-d %b")}'
+    races = "".join(f'<span class="goal"><b>{escape(g["race"])}</b> · {(date.fromisoformat(g["date"]) - TODAY).days} days · target {escape(g.get("target", "–"))}</span>'
+                    for g in RACES_DOC["goals"] if date.fromisoformat(g["date"]) >= TODAY)
     for cp in CHECKPOINTS:
         d = date.fromisoformat(cp["date"])
-        if d >= today:
-            races += f'<span class="goal"><b>{escape(cp["name"])}</b> · {(d - today).days} days · {d.strftime("%a %-d %b")}</span>'
+        if d >= TODAY:
+            races += f'<span class="goal"><b>{escape(cp["name"])}</b> · {(d - TODAY).days} days · {d.strftime("%a %-d %b")}</span>'
 
+    # the tiles: always the same ones in the same order; one without a value yet says what it's waiting for (not for someone
+    # who only trains in the gym, who gets the ones with data)
     tl = []
+
+    def tile(label, cls, value, foot):
+        tl.append(f'<div class="tile"><div class="label"><span class="st {cls}">{escape(label)}</span></div><div class="value">{value}</div><div class="foot">{foot}</div></div>')
+
+    def wait(label, why, from_runs=True):
+        if not GYM_ONLY:
+            tl.append(waiting_tile(label, "arrives with your archive" if from_runs and ARCHIVE_WAITING else why))
+
     # this week
+    runs = [r for r in RUNS if this_monday <= day(r) <= TODAY]
+    km = sum((r.get("distance") or 0) for r in runs) / 1000
     if cur:
         planned = [(i, x) for i, d in enumerate(DAYS) for x in week_days(cur)[d] if x["t"] in RUN_SESSIONS]
-        due = sum(1 for i, _ in planned if monday + timedelta(days=i) <= today)
-        runs = [r for r in RUNS if monday <= day(r) <= today]
-        km = sum((r.get("distance") or 0) for r in runs) / 1000
-        cls = "good" if len(runs) >= due else "warn" if len(runs) == due - 1 else "bad"
-        tl.append(("This week", cls, f"{dist_txt(km, ".0f", False)} / {dist_txt(cur['km'], "g")}", f"{len(runs)} of {len(planned)} runs · {due} due by today"))
+        due = sum(1 for i, _ in planned if this_monday + timedelta(days=i) <= today)  # up to the last day with data
+        cls = "" if today < this_monday else "good" if len(runs) >= due else "warn" if len(runs) == due - 1 else "bad"
+        tile("This week", cls, f"{dist_txt(km, '.0f', False)} / {dist_txt(cur['km'], 'g')}",
+             f"{len(runs)} of {len(planned)} runs · " + (f"{due} due by today" if today == TODAY else f"data to {today.strftime('%-d %b')}"))
+    elif runs:
+        tile("This week", "", dist_txt(km, ".0f"), f"{len(runs)} run{'' if len(runs) == 1 else 's'} · no plan this week")
+    else:
+        up = next_run()
+        wait("This week", f"{'next' if RUNS else 'first'} run on {up[0].strftime('%a %-d %b')}" if up else "no plan this week" if PLAN["weeks"] or RUNS else "needs a plan", from_runs=False)
     # easy discipline
     e, t = easy_runs(today - timedelta(days=27), today + timedelta(days=1))
     if t:
         cls = "good" if e / t >= .8 else "warn" if e / t >= .6 else "bad"
-        tl.append(("Easy runs really easy", cls, f"{e} of {t}", f"easy and long runs with ≥ {EASY_SHARE:.0%} of the time ≤ {LT1}, last 28 days"))
+        tile("Easy runs really easy", cls, f"{e} of {t}", f"easy and long runs with ≥ {EASY_SHARE:.0%} of the time ≤ {LT1}, last 28 days")
+    else:
+        wait("Easy runs really easy", "no easy run with heart rate in the last 28 days" if HAS_HR else "needs an easy run with heart rate")
     # pace at the reference HR: median of the last 60 days, from the weekly history (as on Fitness and Reviews)
     v = [(x, y) for x, y, _ in v150_points()]
     hist = v150_weekly()
     if (now := v150_now(hist)) is not None:
-        tl.append((f"Pace at {REF_HR} bpm", v150_cls(now), f"{pace(now)}{PACE_U}", f"last 60 days · last run {pace(v[-1][1])}" + (f" · {V150_BY} aim ≈ {pace(V150_AIM)}" if V150_AIM else "")))
-    # load balance
+        tile(f"Pace at {REF_HR} bpm", v150_cls(now), f"{pace(now)}{PACE_U}", f"last 60 days · last run {pace(v[-1][1])}" + (f" · {V150_BY} aim ≈ {pace(V150_AIM)}" if V150_AIM else ""))
+    else:
+        wait(f"Pace at {REF_HR} bpm", pace_waits_for())
+    # load balance; with few activities the numbers show without a verdict colour
     l28 = lb["last_28d"]
     tg = lb["targets"]
     if l28["share_pct"] is None:  # nothing with heart rate in the last 28 days, or ever
-        tl.append(("Load mix", "", "–", "no activity with heart rate in the last 28 days" if LB_PANES else NO_HR_SHORT))
+        wait("Load mix", "no activity with heart rate in the last 28 days" if LB_PANES else "needs a run with heart rate")
     else:
-        tl.append(("Load mix", mix_cls(l28["status"], l28["low_sample"]), f'<span class="mix">{mix_txt(l28["share_pct"], l28["status"])}</span>',
-                   f'low / high aerobic / anaerobic, 28 days · target {" / ".join(f"{tg[k][0]}–{tg[k][1]}" for k, _, _ in BUCKETS)}'
-                   + (f" · {lb['week_kind']} week: not judged" if lb["week_kind"] else " · few activities" if l28["low_sample"] else "")))
+        tile("Load mix", "" if l28["low_sample"] else mix_cls(l28["status"]), f'<span class="mix">{mix_txt(l28["share_pct"], {} if l28["low_sample"] else l28["status"])}</span>',
+             f'low / high aerobic / anaerobic, 28 days · target {" / ".join(f"{tg[k][0]}–{tg[k][1]}" for k, _, _ in BUCKETS)}'
+             + (f" · {lb['week_kind']} week: not judged" if lb["week_kind"] else " · few activities" if l28["low_sample"] else ""))
     # readiness: the same rule as the calendar dots (readiness_day: HRV, resting HR, and a short night makes it amber)
     hd = [d for d in HEALTH["days"] if d.get("hrv")]
+    no_health = "arrives with the next refresh" if "recovery" in MODULES and not HEALTH["days"] else None
     if hd:
         last = hd[-1]
         cls = readiness_day(date.fromisoformat(last["date"]))[0]
         prev = [d["rhr"] for d in HEALTH["days"][-8:-1] if d.get("rhr")]
         avg = st.mean(prev) if prev else (last.get("rhr") or 0)
         short = f' · short night ({last["sleep_min"] / 60:.1f} h)' if last.get("sleep_min") and last["sleep_min"] < SHORT_NIGHT_H * 60 else ""
-        tl.append(("Readiness", cls, f'{last["hrv"]} ms HRV', (f'range {last["hrv_lo"]}–{last["hrv_hi"]} · ' if last.get("hrv_lo") is not None else "") + f'resting HR {last.get("rhr", "–")} (7-day avg {avg:.0f}){short}'))
-        sl = [d["sleep_min"] for d in HEALTH["days"][-7:] if d.get("sleep_min")]
-        if sl:
-            h = st.mean(sl) / 60
-            tl.append(("Sleep", "good" if h >= 7 else "warn" if h >= 6 else "bad", f"{h:.1f} h", "average, last 7 nights"))
-    tiles_html = '<div class="grid tiles">' + "".join(
-        f'<div class="tile"><div class="label"><span class="st {c}">{escape(l)}</span></div><div class="value">{v_}</div><div class="foot">{f}</div></div>'
-        for l, c, v_, f in tl) + "</div>"
+        tile("Readiness", cls, f'{last["hrv"]} ms HRV', (f'range {last["hrv_lo"]}–{last["hrv_hi"]} · ' if last.get("hrv_lo") is not None else "") + f'resting HR {last.get("rhr", "–")} (7-day avg {avg:.0f}){short}')
+    else:
+        wait("Readiness", no_health or "needs a watch that measures HRV", from_runs=False)
+    sl = [d["sleep_min"] for d in HEALTH["days"][-7:] if d.get("sleep_min")]
+    if sl:
+        h = st.mean(sl) / 60
+        tile("Sleep", "good" if h >= 7 else "warn" if h >= 6 else "bad", f"{h:.1f} h", "average, last 7 nights")
+    else:
+        wait("Sleep", no_health or "needs a watch worn at night", from_runs=False)
+    tiles_html = ("" if RUNS or GYM_ONLY else no_runs_box()) + (f'<div class="grid tiles">{"".join(tl)}</div>' if tl else "")
 
     # load mix: the 28-day bars from load.html, plus a tick for the last 7 days
     keys = [b[0] for b in BUCKETS]
@@ -385,11 +419,11 @@ def overview():
            + f'<p class="small"><b>Last 28 days: {escape(lb["verdict"] or lb["reason"])}</b>' + (" Few activities: read as a direction." if l28["low_sample"] and lb["verdict"] else "")
            + ' <a href="load.html#load-balance">Details on Load →</a></p></div>') if LB_PANES or l28["share_pct"] else ""
 
-    weeks_html = "".join(week_block(label, w, today) for label, w in (("This week", cur), ("Next week", nxt)) if w)
+    weeks_html = "".join(week_block(label, w, TODAY) for label, w in (("This week", cur), ("Next week", nxt)) if w)
     # the calendar and the two weeks as tabs, while both are being compared
     m0 = today.replace(day=1)
     # from config.json → calendar_from, else two seasons back (never before the first run's month)
-    first = CAL_FROM or max(date(today.year - 2 - (today.month < SEASON_START), SEASON_START, 1), day(RUNS[0]).replace(day=1))
+    first = CAL_FROM or max(date(today.year - 2 - (today.month < SEASON_START), SEASON_START, 1), (day(RUNS[0]) if RUNS else first_day()).replace(day=1))
     cal_months = []
     while first < m0:
         cal_months.append(first)
@@ -402,7 +436,7 @@ def overview():
     while m0 <= last:
         cal_months.append(m0)
         m0 = (m0 + timedelta(days=32)).replace(day=1)
-    wk_tabs = [("cal", "Calendar", month_calendar(cal_months, today)), ("wk", "This week and next", weeks_html)]
+    wk_tabs = [("cal", "Calendar", month_calendar(cal_months, today)), *([("wk", "This week and next", weeks_html)] if weeks_html else [])]
     weeks_html = f'<div class="card weeks"><div id="w-ovw"></div>{win_panes("ovw", wk_tabs, "cal")}</div>'
 
     rev = ""
@@ -445,25 +479,23 @@ def overview():
              *[tuple(x) for x in CFG.get("links", [])]]  # config.json → links: [href, title, description] of the athlete's own pages
     links = '<div class="grid links">' + "".join(f'<a class="tile" href="{h}"><div class="value sm">{n} →</div><div class="foot">{d}</div></a>' for h, n, d in pages) + "</div>"
 
+    has_data = RUNS or HEALTH["days"] or STRENGTH or OTHER
+    trends = mix + ('<div class="grid two">\n' + (card("c-km", f"Weekly {DIST_U}, last 12 weeks", "Line = what you ran" + (f"; dots = the plan (from {date.fromisoformat(PLAN['weeks'][0]['start']).strftime('%-d %b')})" if PLAN["weeks"] else "") + ".")
+        + "\n" + ("" if not v_pts else card("c-v150", f"Pace at {REF_HR} bpm", "Each dot is an easy or long run; the line is the median of the previous 60 days, updated at each run" + (f" (<b>now {pace(v_roll[-1]['y'])}</b>)" if v_roll else "") + ". Faint: the rolling median from <a href=\"fitness.html\">Fitness</a>. Faster is up."))) + "\n</div>" if RUNS else "")
     body = f"""
 <h1>How training is going</h1>
-<p class="lede">{escape(head)}{" · " if head else ""}data to {fdate(UPDATED, True)}. A summary of the other pages; dots are green / amber / red against the plan's own rules.</p>
+<p class="lede">{escape(head)}{" · " if head else ""}{f"{'data' if head else 'Data'} to {fdate(UPDATED, True)}. " if has_data else "No data yet. "}A summary of the other pages; dots are green / amber / red against the plan's own rules.</p>
 <div class="goals">{races}</div>
 {tiles_html}
 {weeks_html}
 {rev}
-<h2>Trends</h2>
-{mix}
-<div class="grid two">
-{card("c-km", f"Weekly {DIST_U}, last 12 weeks", "Line = what you ran" + (f"; dots = the plan (from {date.fromisoformat(PLAN['weeks'][0]['start']).strftime('%-d %b')})" if PLAN["weeks"] else "") + ".")}
-{"" if not v_pts else card("c-v150", f"Pace at {REF_HR} bpm", "Each dot is an easy or long run; the line is the median of the previous 60 days, updated at each run" + (f" (<b>now {pace(v_roll[-1]['y'])}</b>)" if v_roll else "") + ". Faint: the rolling median from <a href=\"fitness.html\">Fitness</a>. Faster is up.")}
-</div>
+{f"<h2>Trends</h2>{chr(10)}{trends}" if trends else ""}
 <h2>Pages</h2>
 {links}
 """
     data = {"kmA": km_act, "kmP": km_plan, "v": v_pts, "vr": v_roll, "vc": v_cen, "vWin": v_win}
-    script = (win_toggle("lb", panes, "28") if mix else "") + win_toggle("ovw", wk_tabs, "cal") + CAL_JS + r"""
-lineChart($('#c-km'),{height:220,x:{type:'time'},y:{fmt:'km',min:0},series:[{name:'Ran',color:'var(--s1)',points:DATA.kmA,dots:true,r:3},
+    script = (win_toggle("lb", panes, "28") if mix else "") + (win_toggle("ovw", wk_tabs, "cal") if len(wk_tabs) > 1 else "") + CAL_JS + r"""
+if($('#c-km'))lineChart($('#c-km'),{height:220,x:{type:'time'},y:{fmt:'km',min:0},series:[{name:'Ran',color:'var(--s1)',points:DATA.kmA,dots:true,r:3},
   {name:'Planned',color:'var(--s2)',points:DATA.kmP,line:false,dots:true,r:4}]});
 if($('#c-v150'))(function(){const root=$('#c-v150'),from=c=>a=>a.filter(p=>p.x>=c),c0=DATA.vWin.find(o=>o.on).value;
   const o={height:220,x:{type:'time',min:c0},y:{fmt:'pace',invert:true},hlines:$AIM,

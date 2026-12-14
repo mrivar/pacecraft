@@ -6,6 +6,7 @@ from datetime import date, timedelta
 from html import escape
 
 from config import LT1, SHOE_LIMIT_KM, SHOE_WARN_KM
+from .no_runs import no_runs_box
 from .common import CFG, DIST_U, PERIODS, RECENT, RECENT_D, RECENT_TXT, RUNS, RUNS_DOC, RUN_TYPES, SHOE_RING, SHOE_STYLE, UPDATED, breaks, by_period, card, day, details, dist_txt, km_in_window, ms, page, period_keys, period_of, period_start, table, tiles, weekly_km
 
 
@@ -177,6 +178,11 @@ def analyses_section():
 
 
 def history():
+    if not RUNS:
+        an = analyses_section()
+        return page("history.html", "Running history", "Running volume by week, season or year and month, breaks, shoes and one-off analyses.",
+                    '<h1>Running history</h1><p class="lede">Volume by week, season or year and month, the breaks in between, and the shoes.</p>'
+                    + no_runs_box() + an, {}, "", UPDATED, sources=False)
     end = date.fromisoformat(UPDATED)
     wk = weekly_km()
     # calendar rows: one per season or year; a week goes to the period its Monday falls in

@@ -89,7 +89,7 @@ build/
   extract.py         Strava export + watch FIT files → per-run streams in $SPORTS_CACHE_DIR
   metrics.py         streams + snapshots → data/runs.json, activities.json, strength.json
   build.py           data/ → the pages (runs the modules in build/pages/), data/load.json, health.json
-  pages/             common (data, helpers, slots, plugins), weeks, one module per page
+  pages/             common (data, helpers, slots, plugins), weeks, no_runs (before the first run), one module per page
   config.py          config.json → constants          template.py  header, CSS, chart library
   fit_lite.py        stdlib FIT decoder
   strava_export.py   activity files of the Strava archive (activities.zip or the unzipped activities/ folder)

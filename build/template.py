@@ -123,6 +123,7 @@ p.sub,.sub{color:var(--ink-2)}
 .tile .label{font-size:12.5px;color:var(--ink-2)}
 .tile .value{font-size:24px;font-weight:650;letter-spacing:-.01em;margin-top:2px}
 .tile .foot{font-size:12px;color:var(--ink-3);margin-top:2px}
+.tile.wait{background:none} .tile.wait .label,.tile.wait .value{color:var(--ink-3);font-weight:400} .tile.wait .value{opacity:.6}
 .shoes{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));margin:10px 0 6px}
 .shoe{position:relative;border:1px solid var(--rule);border-radius:10px;padding:10px 12px 10px 16px;overflow:hidden}
 .shoe:before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--edge,var(--c));box-shadow:inset -1px 0 0 var(--ring,transparent)}

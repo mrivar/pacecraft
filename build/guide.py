@@ -138,6 +138,13 @@ def configured_apps() -> dict:
     return {a: {"status": "ok"} for v in configured_sources().values() for c in v if (a := routes.app_of(c))}
 
 
+def snapshot_runs() -> set:
+    """Ids of the runs in the snapshots (runs_*, or the older strava_runs_*: build/snapshots.py; not imported here, guide.py
+    runs before config.json exists)."""
+    return {r["id"] for pat in ("runs_*.json", "strava_runs_*.json") for s in (DATA / "snapshots").glob(pat)
+            for r in jload(s, {}).get("runs", [])}
+
+
 def history_state(st):
     """('done' | 'waiting' | 'todo', html)."""
     env = {} if jload(ROOT / "config.json", {}).get("isolated") else os.environ  # as config.py → ISOLATED
@@ -145,9 +152,7 @@ def history_state(st):
     files = Path(env.get("ACTIVITY_FILES_DIR") or ROOT / "activity-files")
     n_files = sum(1 for p in files.rglob("*") if p.is_file() and p.name not in ("README.md", "activities.csv", "index.json")
                   and ".imported" not in p.parts) if files.is_dir() else 0
-    # runs snapshots (runs_*, or the older strava_runs_*: build/snapshots.py; not imported here, guide.py runs before config.json exists)
-    recent = {r["id"] for pat in ("runs_*.json", "strava_runs_*.json") for s in (DATA / "snapshots").glob(pat)
-              for r in jload(s, {}).get("runs", [])}
+    recent = snapshot_runs()
     also = f" Meanwhile {len(recent)} recent runs came in, so the pages already work." if recent else ""
     if (export / "activities.csv").exists():
         return "done", "Your Strava archive is in place: your whole running history."
@@ -287,13 +292,36 @@ STEPS = [("history", "Your running history", "you", "required"), ("backup", "Bac
          ("pages", "Your pages", "agent", ""), ("plan", "Your plan", "together", "recommended")]
 
 
+def in_setup(st) -> bool:
+    return not (ROOT / "config.json").exists() or (bool(st) and not st.get("done"))
+
+
 def setup_state():
     """(setup.json, {step: (status, html)}, in_setup)."""
     st = jload(DATA / "setup.json", {})
     states = {"history": history_state(st), "apps": connections_state(st), "about": about_state(st),
               "zones": zones_state(st), "pages": pages_state(), "plan": plan_state(st), "backup": backup_state(st)}
-    in_setup = not (ROOT / "config.json").exists() or (bool(st) and not st.get("done"))
-    return st, states, in_setup
+    if gym_only() and states["history"][0] == "todo":
+        states["history"] = ("skipped", "Not needed while you only train in the gym. Start running and this is where your history comes in: " + states["history"][1])
+    return st, states, in_setup(st)
+
+
+def setup_summary():
+    """What the pages need to know of setup: {"in_setup": bool, "history": "done" | "waiting" | "todo"}."""
+    st = jload(DATA / "setup.json", {})
+    return {"in_setup": in_setup(st), "history": history_state(st)[0]}
+
+
+def gym_only() -> bool:
+    """Trains in the gym and doesn't run: gym sessions, but no runs, none planned, no goal race, and no running history on its
+    way. Worked out from the data at every build, so a first run, a running plan or a goal race ends it by itself."""
+    if not jload(DATA / "strength.json", {}).get("sessions"):
+        return False
+    if jload(DATA / "runs.json", {}).get("runs") or snapshot_runs():
+        return False
+    planned = any(x and x.get("t") in ("easy", "long", "quality", "race") for w in jload(DATA / "plan.json", {}).get("weeks") or []
+                  for day in w["days"].values() for x in day)
+    return not planned and not jload(DATA / "races.json", {}).get("goals") and history_state(jload(DATA / "setup.json", {}))[0] != "waiting"
 
 
 def setup_progress():
@@ -309,6 +337,8 @@ def steps_html(states):
     lis = []
     for i, (key, title, who, level) in enumerate(STEPS, 1):
         s, body = states[key]
+        if key == "history" and s == "skipped":  # gym only
+            level = "optional"
         body = body if body.lstrip().startswith("<") else f"<p>{body}</p>"
         tags = (" <span class=gtag>next</span>" if key == nxt else "") + (' <span class="gtag g-waiting">waiting</span>' if s == "waiting" else "")
         lis.append(f'<li class="step g-{s}{" g-next" if key == nxt else ""}"><div class="num">{"✓" if s == "done" else i}</div>'
