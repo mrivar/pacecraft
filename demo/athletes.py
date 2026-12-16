@@ -15,7 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Callable
 
@@ -88,6 +88,27 @@ def no_gym_app(root: Path):
     """No gym log connected: no strength page either."""
     edit_json(root / "config.json", lambda c: c["sources"].pop("strength"))
     no_gym(root)
+
+
+def other_sports(root: Path):
+    """Climbing every week (8 sessions), padel (5) and one swim in the Strava archive: History gets a tab for climbing and
+    padel, the swim goes to Other."""
+    import csv
+    f = root / "strava-export" / "activities.csv"
+    with open(f, newline="") as fh:
+        rows = list(csv.reader(fh))
+    head = rows[0]
+    today = date.today()
+    new = [("Rock Climb", "Bouldering", 7 * i + 2, 80, 108) for i in range(8)] + [("Padel", "Padel", 9 * i + 4, 70, 131) for i in range(5)] \
+        + [("Swim", "Pool swim", 20, 45, 120)]
+    for n, (kind, name, ago, mins, hr) in enumerate(new):
+        when = datetime.combine(today - timedelta(days=ago), datetime.min.time()).replace(hour=18)
+        row = dict.fromkeys(head, "")
+        row.update({"Activity ID": str(9_900_000_000 + n), "Activity Date": when.strftime("%b %d, %Y, %I:%M:%S %p"), "Activity Name": name,
+                    "Activity Type": kind, "Elapsed Time": str(mins * 60), "Moving Time": str(mins * 60), "Average Heart Rate": str(hr)})
+        rows.append([row[h] for h in head])
+    with open(f, "w", newline="") as fh:
+        csv.writer(fh).writerows(rows)
 
 
 def no_observations(root: Path):
@@ -166,6 +187,18 @@ def like(p):
 def legs(p):
     for w in p["weeks"]:
         w["legs"] = "light" if w.get("deload") else "heavy"
+
+
+def leg_programme(p):
+    """Two leg routines in the plan (plan.json → leg_routines), their sets × reps by phase and the programme's words."""
+    p["leg_routines"] = [
+        {"key": "legs-a", "short": "Legs A", "name": "Legs A · heavy", "when": "the hard day, evening",
+         "ex": [["Squat (Barbell)", "4 × 4–6", "main lift"], ["Romanian Deadlift (Barbell)", "3 × 6–8", ""], ["Nordic Hamstring Curl", "2 × 4", "slow way down"]]},
+        {"key": "legs-b", "short": "Legs B", "name": "Legs B · short", "when": "after an easy run",
+         "ex": [["Pogo Hops", "2 × 10", "stiff ankles"], ["Standing Calf Raise", "3 × 12", ""]]}]
+    p["leg_rx"] = {"base": {"sets": "3", "reps": "6–8", "rir": 3}, "10k": {"sets": "4", "reps": "4–6", "rir": 2}}
+    p["legs_text"] = {"intro": "One heavy session on the hard day and one short one after an easy run.",
+                      "phases": [["Base", "3 × 6–8", "Calves and hops", "Learn the lifts"], ["10K block", "4 × 4–6", "Jumps", "Nothing heavy in race week"]]}
 
 
 def many(p):

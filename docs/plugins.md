@@ -35,7 +35,7 @@ SLOTS = {("races.html", "endurance"): races_endurance}
 A slot function gets `api` and returns HTML, or `{"html": …, "data": {…}, "script": "…"}`: `data` is merged into the
 page's `DATA` and `script` appended to the page's script, for a plugin's own charts (use `if($('#id'))` guards).
 
-`ROUTINES = {routine key: fn(routine, api)}` rewrites one strength routine. `routine` = `{key, name, when, ex}`
+`ROUTINES = {routine key: fn(routine, api)}` rewrites one strength routine (on plan.html → Gym). `routine` = `{key, name, when, ex}`
 (`ex` = `[(exercise, sets × reps, note)]`); `fn` returns any of `{"ex": rows, "after": HTML under the rows,
 "cards": [(title, HTML)], "data", "script"}`. Each card is shown and hidden with its routine.
 

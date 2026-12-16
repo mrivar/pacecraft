@@ -76,7 +76,7 @@ OTHER_SPORTS = STRENGTH_DOC.get("other_sports", [])
 # Personal data the pages show (written by hand or by the review skills; no athlete data lives in this code)
 _sp = load_data("strength_plans.json", {"plans": []})
 STRENGTH_PLANS = _sp["plans"]  # oldest first; the last is the current plan
-STRENGTH_ORDER = _sp.get("order", [])  # routine keys in the order of the Plan tab's buttons; others after
+STRENGTH_ORDER = _sp.get("order", [])  # routine keys in the order of the routine buttons (plan.html → Gym); others after
 _breaks = load_data("breaks.json", {})
 BREAK_CONTEXT = _breaks.get("notes", {})  # {date inside a break: what happened}
 BREAKS_FROM = date.fromisoformat(_breaks.get("from", "2000-01-01"))  # the breaks strip starts here
@@ -140,7 +140,7 @@ def load_plugins():
         except Exception as e:  # noqa: BLE001: any failure in someone else's code
             _skip(path.name, None, f"it failed to load ({type(e).__name__}: {e})")
             continue
-        pages = sorted({pg for pg, _ in getattr(mod, "SLOTS", {})} | ({"strength.html"} if getattr(mod, "ROUTINES", None) else set()))
+        pages = sorted({pg for pg, _ in getattr(mod, "SLOTS", {})} | ({"plan.html"} if getattr(mod, "ROUTINES", None) else set()))
         req = getattr(mod, "REQUIRES", None)
         if req != api.VERSION:
             why = "it declares no REQUIRES" if req is None else f"it needs plugin API {req}"
@@ -210,7 +210,7 @@ def plugin_routine(key, routine):
     for p in plugins():
         fn = getattr(p, "ROUTINES", {}).get(key)
         if fn:
-            r = plugin_call("strength.html", p, fn, routine)
+            r = plugin_call("plan.html", p, fn, routine)  # the routines are on plan.html → Gym
             return r if isinstance(r, dict) else {}
     return {}
 
@@ -542,7 +542,7 @@ def no_hr_box():
 # whose data is only on its way (the history not in yet, the first few runs) stays, with a box saying what fills it.
 HR_SETTLED_RUNS = 8  # from this many runs with their detailed files and none with heart rate, the athlete runs without it
 NO_HR_FOR_GOOD = len(RUNS) >= HR_SETTLED_RUNS and HAS_STREAMS and not HAS_HR
-TEAM_HR = any(a.get("hr10") for a in OTHER if TEAM.get(a["sport"], {}).get("play_hr"))  # the match tabs on Load
+TEAM_HR = any(a.get("avg_hr") for a in OTHER if a["sport"] in TEAM)  # team sports with heart rate count in the load balance
 LEFT_OUT_WHY = {page: why for page, why, out in (
     ("strength.html", "appears with your first gym session", not STRENGTH),
     ("reviews.html", "appears with your first plan, review or observation", not (PLAN["weeks"] or REVIEWS or OBS)),

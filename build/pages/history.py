@@ -1,4 +1,4 @@
-"""history.html: running volume by week / season / year / month, breaks and shoes."""
+"""history.html: running volume by week / season / year / month, breaks, shoes, analyses, and a tab per other sport (sports.py)."""
 
 import re
 from collections import defaultdict
@@ -7,6 +7,7 @@ from html import escape
 
 from config import LT1, SHOE_LIMIT_KM, SHOE_WARN_KM
 from .no_runs import no_runs_box
+from .sports import all_sports_table, sport_tabs
 from .common import CFG, DIST_U, PERIODS, RECENT, RECENT_D, RECENT_TXT, RUNS, RUNS_DOC, RUN_TYPES, SHOE_RING, SHOE_STYLE, UPDATED, breaks, by_period, card, day, details, dist_txt, km_in_window, ms, page, period_keys, period_of, period_start, table, tiles, weekly_km
 
 
@@ -177,12 +178,29 @@ def analyses_section():
             f'its numbers are not refreshed, the other pages are.</p><div class="grid links">{"".join(tile(a) for a in items)}</div>')
 
 
+TITLE, WHAT = "Training history", "Running volume by week, season or year and month, breaks, shoes, one-off analyses, and the other sports."
+
+
+def sports_lede(tabs):
+    """The lede's sentence on the sport tabs, e.g. "Football, climbing and the other sports have a tab each."  """
+    names = [n for k, n, _ in tabs if k != "other-sports"] + (["the other sports"] if any(k == "other-sports" for k, _, _ in tabs) else [])
+    if not names:
+        return ""
+    said = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+    return f" {said[:1].upper() + said[1:].lower()} {'has its own tab' if len(names) == 1 else 'have a tab each'}."
+
+
 def history():
-    if not RUNS:
+    if not RUNS:  # no runs yet: the box, then the other sports if there are any
         an = analyses_section()
-        return page("history.html", "Running history", "Running volume by week, season or year and month, breaks, shoes and one-off analyses.",
-                    '<h1>Running history</h1><p class="lede">Volume by week, season or year and month, the breaks in between, and the shoes.</p>'
-                    + no_runs_box() + an, {}, "", UPDATED, sources=False)
+        s_tabs, s_data, s_script = sport_tabs()
+        both = all_sports_table()
+        tabs = tab_bar([("volume", "Running"), *([("analyses", "Analyses")] if an else []), *((k, n) for k, n, _ in s_tabs)])
+        body = (f'<h1>{TITLE}</h1><p class="lede">Volume by week, season or year and month, the breaks in between, and the shoes.{sports_lede(s_tabs)}</p>'
+                + tabs + f'<section data-tab="volume">{no_runs_box()}{both}</section>'
+                + (f'<section data-tab="analyses" hidden>{an}</section>' if an else "")
+                + "".join(f'<section data-tab="{k}" hidden>\n{h}</section>\n' for k, _, h in s_tabs))
+        return page("history.html", TITLE, WHAT, body, s_data, s_script, UPDATED, sources=False, periods=bool(s_tabs))
     end = date.fromisoformat(UPDATED)
     wk = weekly_km()
     # calendar rows: one per season or year; a week goes to the period its Monday falls in
@@ -256,11 +274,14 @@ def history():
     shoe_html, shoe_data, shoe_script = shoes_section(pkeys)
     data.update(shoe_data)
     an_html = analyses_section()
-    tabs = tab_bar([("volume", "Volume"), *([("shoes", "Shoes")] if shoe_html else []), *([("analyses", "Analyses")] if an_html else [])])
+    s_tabs, s_data, s_script = sport_tabs()
+    data.update(s_data)
+    tabs = tab_bar([("volume", "Volume"), *([("shoes", "Shoes")] if shoe_html else []), *([("analyses", "Analyses")] if an_html else []),
+                    *((k, n) for k, n, _ in s_tabs)])
     body = f"""
-<h1>Running history</h1>
+<h1>{TITLE}</h1>
 <p class="lede">Every run since {RUNS[0]['start_local'][:10]}: volume by week, season or year and month, the breaks in between{", the shoes" if shoe_html else ""}{", and the one-off analyses" if an_html else ""}.
-Races, PRs and build-ups are on <a href="races.html">Races</a>.</p>
+Races, PRs and build-ups are on <a href="races.html">Races</a>.{sports_lede(s_tabs)}</p>
 {tiles([
     ("Runs", str(len(RUNS)), f"{years[0]}–{years[-1]}"),
     ("Distance", f"{dist_txt(tot_km, ",.0f")}", f"{sum((r.get('moving_time') or 0) for r in RUNS) / 3600:,.0f} h moving"),
@@ -279,12 +300,14 @@ Races, PRs and build-ups are on <a href="races.html">Races</a>.</p>
 <div class="card"><h3>Breaks of 3+ weeks</h3><p class="desc">Average weekly {DIST_U} in the 4 weeks before the break and the 4 weeks after returning.{f" Since {RECENT_TXT}; older breaks below." if old_brk else ""}</p>
 {table(brk_cols, [r for r in brk_rows if r[1] >= RECENT], num_cols=(2, 3, 4))}
 {details(f"Breaks before {RECENT_TXT} ({len(old_brk)})", table(brk_cols, old_brk, num_cols=(2, 3, 4))) if old_brk else ""}</div>
+{all_sports_table()}
 </section>
 {f'<section data-tab="shoes" hidden>{shoe_html}</section>' if shoe_html else ""}
-{f'<section data-tab="analyses" hidden>{an_html}</section>' if an_html else ""}"""
+{f'<section data-tab="analyses" hidden>{an_html}</section>' if an_html else ""}
+{"".join(f'<section data-tab="{k}" hidden>{chr(10)}{h}</section>{chr(10)}' for k, _, h in s_tabs)}"""
     script = r"""
 onPeriod(p=>{fresh($('#c-cal'),h=>calendar(h,{weeks:DATA.weeks[p],thresholds:[1,10,20,30,40],lab:p==='season'?52:36}));
   fresh($('#c-years'),h=>barChart(h,{height:260,cats:DATA.cats[p],series:DATA.perType[p],y:{fmt:'km'},ml:54,total:true}))});
 lineChart($('#c-monthly'),{height:240,x:{type:'time'},y:{fmt:'km',min:0},bands:DATA.gaps,series:[{name:'km',color:'var(--s1)',points:DATA.monthly}],crosshair:true,ml:54});
-""" + shoe_script
-    return page("history.html", "Running history", "Running volume by week, season or year and month, breaks, shoes and one-off analyses.", body, data, script, UPDATED, periods=True)
+""" + shoe_script + s_script
+    return page("history.html", TITLE, WHAT, body, data, script, UPDATED, periods=True)

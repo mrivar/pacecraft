@@ -1,4 +1,5 @@
-"""strength.html: gym sessions, plan, routines, main lifts, balance, breaks, other sports."""
+"""strength.html: what the gym log shows: main lifts, consistency, balance, leg days, effort, sessions, reviews.
+The routines are on plan.html → Gym (gym.py), the other sports on history.html (sports.py)."""
 
 import re
 import statistics as st
@@ -7,9 +8,8 @@ from datetime import date, timedelta
 from html import escape
 
 from config import BODYWEIGHT_KG, DAY_LOG_SOURCE
-from metrics import ATTEMPT_RISE, ATTEMPT_SMOOTH, DAY_LOG_SPORTS
 
-from .common import GYM_APP, TEAM, team_txt, BREAKS_FROM, BREAK_CONTEXT, DIST_U, LB_PER_KG, LEG_ROUTINES, OTHER, OTHER_SPORTS, RUNS, STRENGTH, STRENGTH_ORDER, STRENGTH_PLANS, STRENGTH_REVIEWS, UPDATED, WEIGHT_U, box, by_period, card, day, details, dist_txt, dur, fdate, ms, page, period_of, period_start, plugin_result, plugin_routine, points, rich, slot, sources_html, table, tiles, when_txt, win_panes, win_toggle, wt_txt
+from .common import GYM_APP, PHASES, RUNS_AND, TEAM, team_txt, BREAKS_FROM, BREAK_CONTEXT, DIST_U, LB_PER_KG, LEG_ROUTINES, OTHER_SPORTS, RUNS, STRENGTH, STRENGTH_PLANS, STRENGTH_REVIEWS, UPDATED, WEIGHT_U, box, by_period, card, day, details, dist_txt, dur, fdate, ms, page, period_of, period_start, points, rich, slot, sources_html, table, tiles, when_txt, win_panes, win_toggle, wt_txt
 from .load import load_events, load_scale
 
 
@@ -154,62 +154,56 @@ def break_strip(rows, end, start=BREAKS_FROM):
 
 # Rules of thumb for a runner who lifts (not lab numbers): what the balance ratios are compared with.
 BALANCE_REF = {"pull_push": 1.0, "post_quad": 1.0, "single": 1 / 3, "calves": 3, "legs": 12}
-# The strength plan, one entry per version (newest last; never edit an old one, add a new one). Exercise names as in Hevy;
-# routines: (name, when, [(exercise, sets × reps, note)]). Leg routines live on plan.html and in Hevy, so they're only referenced.
-# 2026-11-14: same plan plus a standalone core day (the athlete's wish: kept apart from push / pull / shoulders / legs).
-
-def routine_rules(rules, ex_names, short):
-    """The plan's rules that concern one routine, shown folded under it (all of them stay in the Rules box too)."""
-    hand = short == "Handstand" or any(n.startswith("Handstand") for n in ex_names)
-    tests = [(r"^<b>Handstand( progression|:)", hand),
-             (r"^<b>Shoulder and wrist warning", hand or short in ("Push", "Pull", "Shoulders")),
-             (r"^<b>Arms", short in ("Push", "Pull")),
-             (r"^<b>Core:", short.startswith("Core"))]  # the general ones (reps, adding weight, rest, RPE) stay in the Rules box only
-    return [r for r in rules if any(ok and re.search(pat, r) for pat, ok in tests)]
+HEAVY_REPS = 8  # leg-day sets of up to this many reps count as "heavy" in the leg-days table (the programme's main lifts are 4–6)
 
 
-def strength_plan_html(p):
-    """The current strength plan, phone first: a row of buttons (always the same order, Push first) picks one routine,
-    legs A / B included in the same format; under it the week and all the rules, and the plan history folded."""
-    ul = lambda items: "<ul>" + "".join(f"<li>{x}</li>" for x in items) + "</ul>"
-    prio = " &gt; ".join(f"<b>{escape(x)}</b>" if i == 0 else escape(x) for i, x in enumerate(p["priorities"]))
-    why = {e: (a, g) for _, rows in p.get("why", []) for e, a, g in rows}
-    items = [{"key": re.sub(r"[^a-z0-9]+", "-", name.split(" · ")[0].lower()).strip("-"), "short": name.split(" · ")[0],
-              "name": name, "when": when, "ex": ex, "intro": "", "after": ""} for name, when, ex in p["routines"]] + LEG_ROUTINES
-    order = STRENGTH_ORDER  # strength_plans.json → order: the athlete's order of the routine buttons
-    items.sort(key=lambda r: order.index(r["key"]) if r["key"] in order else len(order))
-    cards = []
-    for i, r in enumerate(items):
-        names = [e for e, _, _ in r["ex"]]
-        extra = ""
-        rr = routine_rules(p["rules"], names, r["short"])
-        if rr:
-            extra += f'<details class="rr"><summary>Rules for this session ({len(rr)})</summary>{ul(rr)}</details>'
-        wy = [(e, *why[e]) for e in names if e in why]
-        if len(wy) >= 2:  # the core routines; a lone leg raise on Push / Shoulders needs no fold
-            extra += ('<details class="rr"><summary>Why these exercises</summary><ul>'
-                      + "".join(f"<li><b>{escape(e)}</b>: {escape(a)}. <i>For:</i> {escape(g)}.</li>" for e, a, g in wy) + "</ul></details>")
-        # a plugin may rewrite the rows, add HTML under them and cards shown with the routine (docs/plugins.md)
-        h = plugin_routine(r["key"], {k: r[k] for k in ("key", "name", "when", "ex")})
-        plugin_result("strength.html", {"data": h.get("data"), "script": h.get("script")})
-        cards.append(routine_html(r["name"], r["when"], h.get("ex", r["ex"]), r["intro"], h.get("after", r["after"]), extra, key=r["key"], hidden=i > 0))
-        cards.append(h.get("html", ""))  # the warning box when the plugin failed
-        cards += [f'<div class="card routine" data-r="{r["key"]}"{" hidden" if i > 0 else ""}><h3>{escape(t)}</h3>{c}</div>' for t, c in h.get("cards", [])]
-    on = ' class="on"'
-    pick = "".join(f'<button data-r="{r["key"]}"{on if i == 0 else ""}>{escape(r["short"])}</button>' for i, r in enumerate(items))
-    hist = table(["Set on", "Plan and what changed"], [[f'<span style="white-space:nowrap">{date.fromisoformat(v["date"]).strftime("%-d %b %Y")}</span>',
-                 f'<b>{escape(v["summary"])}</b><ul style="margin:4px 0 0">' + "".join(f"<li>{x}</li>" for x in v["changes"]) + "</ul>"] for v in STRENGTH_PLANS[::-1]])
-    return f"""<p class="sub">Priorities, in order: {prio}.</p>
-<span id="legs"></span><div class="toggle wrap rpick" role="tablist" aria-label="Routine">{pick}</div>
-{"".join(cards)}
-<p class="small">Leg sessions: when to do them, the phases and heavy vs light weeks are on <a href="plan.html#legs">Plan → How it works → the leg programme</a>.</p>
-<details class="full"><summary>The week and the rules</summary><div class="grid two">
-{box("tip", "The week", ul(p["week"]))}
-{box("note", "Rules", ul(p["rules"]))}
-</div></details>
-<div class="card" id="plan-history"><h3>Plan history</h3>
-<p class="small">Newest first: what each version changed. Every version is kept in full in <code>data/strength_plans.json</code>.</p>
-{details(f"All {len(STRENGTH_PLANS)} versions", hist)}</div>"""
+def leg_days():
+    """What the gym log says of the plan's leg sessions (plan.json → leg_routines): the latest leg days and the heaviest set
+    per session of the main leg lifts. (html, chart series); empty without leg routines or leg sessions."""
+    legs = [x for x in STRENGTH if x["leg"]]
+    if not LEG_ROUTINES or not legs:
+        return "", []
+    # lift history: heaviest working set per session for the weighted leg exercises done in 3+ sessions of the last 12 months
+    hist = defaultdict(list)
+    year_ago = (date.fromisoformat(UPDATED) - timedelta(days=365)).isoformat()
+    for x in (x for x in legs if x["date"] >= year_ago):
+        for e in x["leg_exercises"]:
+            w = [(kg, reps) for kg, reps, _ in e["sets"] if kg and reps]
+            if w:
+                kg, reps = max(w)
+                hist[e["name"]].append({"x": ms(x["date"]), "y": kg * LB_PER_KG, "title": x["date"], "label": f"{wt_txt(kg, 'g')} × {reps}"})
+    lifts = sorted((n for n in hist if len(hist[n]) >= 3), key=lambda n: -len(hist[n]))[:5]
+    colours = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)", "var(--s5)"]
+    series = [{"name": n, "color": c, "points": hist[n], "dots": True, "r": 3.5} for n, c in zip(lifts, colours)]
+
+    rows = []
+    for x in legs[-8:][::-1]:
+        weighted = [(kg, reps) for e in x["leg_exercises"] for kg, reps, _ in e["sets"] if kg and reps]
+        heavy = sum(1 for _, reps in weighted if reps <= HEAVY_REPS)
+        top = sorted(((e["name"], max((kg, reps) for kg, reps, _ in e["sets"] if kg and reps)) for e in x["leg_exercises"]
+                      if any(kg and reps for kg, reps, _ in e["sets"])), key=lambda t: -t[1][0])[:3]
+        rows.append([date.fromisoformat(x["date"]).strftime("%-d %b %Y"), escape(re.sub(r"^[^\w(]+", "", x["title"])),
+                     "<br>".join(f"{escape(n)}: {wt_txt(kg, 'g')} × {r}" for n, (kg, r) in top) or "–",
+                     x["leg_sets"], f"{heavy} of {len(weighted)}" if weighted else "–",
+                     f"{st.median(r for _, r in weighted):.0f}" if weighted else "–"])
+    since = date.fromisoformat(legs[0]["date"]).strftime("%b %Y")
+    last = f', last on {date.fromisoformat(legs[-1]["date"]).strftime("%-d %b")}'
+    html = f"""<h2 id="leg-days">Leg days</h2>
+<p class="sub">The plan's leg sessions as you did them; the routines and the programme are on <a href="plan.html#leg-programme">Plan → Gym</a>.</p>
+<div class="card"><h3>Your leg days ({GYM_APP})</h3><p class="desc">{len(legs)} leg sessions since {since}{last}. "Heavy" means the weight, not the effort: a weight you can only lift {HEAVY_REPS} times or fewer.
+A set of 15 to failure is all-out but not heavy. The programme's main lifts are 4–6.</p>
+{table(["Date", "Session", "Heaviest sets", "Leg sets", f"Sets ≤ {HEAVY_REPS} reps", "Median reps"], rows, num_cols=(3, 4, 5))}</div>
+{card("c-leglifts", "Heaviest set per session", f"Last 12 months: leg lifts done in 3+ sessions, as logged in {GYM_APP} (dumbbell weights as the app records them). Hover for the reps.") if series else ""}"""
+    return html, series
+
+
+# Links from before the routines moved to plan.html (Gym tab) and the other sports to history.html: strength.html#plan, #legs,
+# #r-<routine>, #plan-history, #other-sports, #climbing
+OLD_LINKS_JS = r"""
+(function(){const h=location.hash.slice(1);if(h==='plan')location.replace('plan.html#gym');
+  else if(h==='legs'||h==='plan-history'||/^r-/.test(h))location.replace('plan.html#'+h);
+  else if(h==='other-sports'||h==='climbing')location.replace('history.html#'+(h==='climbing'?'climbing':'all-sports'))})();
+"""
 
 
 def e1rm(kg, reps, max_reps=E1RM_MAX_REPS):
@@ -350,7 +344,7 @@ def strength_page():
                                         "d": x["date"]})
                 if rough:
                     hist[e["name"]][-1]["label"] += f" (rough: all sets over {E1RM_MAX_REPS} reps)"
-    # one entry per movement (equipment variants together: you moved from dumbbells to barbells in Mar 2026), grouped like the plan's days;
+    # one entry per movement (equipment variants together, e.g. a move from dumbbells to barbells), grouped like the plan's days;
     # in each group, movements done in the last LIFT_RECENT_DAYS first (most sessions first), then the rest by when they were last done
     meta = {e["name"]: (e["pattern"], e["muscle"]) for x in STRENGTH for e in x["exercises"]}
     movements = defaultdict(list)
@@ -449,70 +443,9 @@ def strength_page():
     n_rpe = sum(x["rpe_sets"] for x in STRENGTH)
 
 
-    # ── other sports, per season or year (the header switch)
-    def o_cell(xs):  # hours only when every session has a duration (days from a log don't)
-        if not xs:
-            return "–"
-        return str(len(xs)) + (f' · {sum(a["minutes"] for a in xs) / 60:.0f} h' if all(a["minutes"] is not None for a in xs) else "")
-
-    def o_table(mode):
-        osp = defaultdict(lambda: defaultdict(list))
-        for a in OTHER_SPORTS:
-            osp[a["sport"]][period_of(date.fromisoformat(a["date"]), mode)].append(a)
-        for x in STRENGTH:  # the gym too, for comparison (agreed 2026-11-17): Hevy minutes, watch HR when recorded
-            osp["gym"][period_of(date.fromisoformat(x["date"]), mode)].append(
-                {"minutes": x["minutes"], "avg_hr": (x.get("hr") or {}).get("avg")})
-        keys = sorted({k for v in osp.values() for k in v})
-        rows = [[sp.capitalize()] + [o_cell(osp[sp][k]) for k in keys]
-                + [f'{st.median(a["avg_hr"] for a in sum(osp[sp].values(), []) if a["avg_hr"]):.0f}' if any(a["avg_hr"] for a in sum(osp[sp].values(), [])) else "–"]
-                for sp in sorted(osp, key=lambda s: -sum(len(v) for v in osp[s].values()))]
-        return table(["Sport"] + keys + ["Median avg HR"], rows, num_cols=range(1, len(keys) + 2))
-
-    # ── climbing: logged days + watch recordings (one per day), per season or year and breaks
+    # ── climbing days (logged + watch recordings, one per day): their breaks, next to the gym's (the sessions are on history.html)
     climbs = sorted({date.fromisoformat(a["date"]) for a in OTHER_SPORTS if a["sport"] == "climbing"})
-    # sports whose days come from an app log (config.json → sports.day_logs), each since its first day
-    firsts = [(sp, min(a["date"] for a in OTHER_SPORTS if a["sport"] == sp)) for sp in DAY_LOG_SPORTS if any(a["sport"] == sp for a in OTHER_SPORTS)]
-    logged = " and ".join(f'{sp.capitalize() if i == 0 else sp} (since {date.fromisoformat(d).strftime("%b %Y")})' for i, (sp, d) in enumerate(firsts))
-    log_txt = (f'{logged} {"comes" if len(firsts) == 1 else "come"} from {DAY_LOG_SOURCE}, one log per session day, plus the watch, '
-               "which recorded only some: no hours where a session has no recording. ") if firsts else ""
-    c_hr = {date.fromisoformat(a["date"]) for a in OTHER_SPORTS if a["sport"] == "climbing" and a["avg_hr"]}
-
-    def c_table(mode):
-        by_c = defaultdict(list)
-        for d in climbs:
-            by_c[period_of(d, mode)].append(d)
-        rows = []
-        for k in sorted(by_c):
-            dd, p0 = by_c[k], period_start(k, mode)
-            s0 = max(p0, climbs[0])
-            p_end = min(p0.replace(year=p0.year + 1) - timedelta(days=1), end)
-            n_weeks = max((p_end - s0).days + 1, 7) / 7
-            longest = max([(b - a).days for a, b in zip(dd, dd[1:])] + [(p_end - dd[-1]).days])
-            rows.append([k + (" (from " + s0.strftime("%-d %b") + ")" if s0 > p0 else "") + (" so far" if p_end == end else ""),
-                         str(len(dd)), f"{len(dd) / n_weeks:.1f}", f"{min(len({mon(d) for d in dd}) / n_weeks, 1) * 100:.0f}%",
-                         str(sum(1 for d in dd if d in c_hr)), str(longest)])
-        return table([mode.capitalize(), "Sessions", "Per week", "Weeks with a session", "With watch HR", "Longest gap (days)"], rows, num_cols=range(1, 6))
     c_gaps = merge_breaks(climbs, end, CLIMB_BREAK)
-    c_watch = [a for a in OTHER_SPORTS if a["sport"] == "climbing" and a.get("attempts")]
-    c_att_rows = [[date.fromisoformat(a["date"]).strftime("%a %-d %b %Y"), escape(re.sub(r"^[^\w(]+", "", a["name"] or "")) or "–", str(a["minutes"]),
-                   str(a["avg_hr"] or "–"), str(a["attempts"]["attempts"]), f'{a["attempts"]["per_hour"]:.0f}', str(a["attempts"]["peak"]),
-                   str(a["attempts"]["max"]), f'{a["attempts"]["rest"] // 60}:{a["attempts"]["rest"] % 60:02d}' if a["attempts"]["rest"] else "–"]
-                  for a in reversed(c_watch)]
-    climb = []  # one session at a time: HR with each attempt shaded (rise start → peak), like a team sport's match chart
-    for a in reversed(c_watch):
-        if not a["attempts"].get("hr10"):
-            continue
-        sp = a["attempts"]["spans"]
-
-        def c_state(t, sp=sp):
-            k = next((j for j, (r0, r1) in enumerate(sp) if r0 <= t <= r1 + 10), None)
-            return "rest" if k is None else f"attempt {k + 1}"
-        nm = re.sub(r"^[^\w(]+", "", a["name"] or "")
-        nm = re.sub(r"^Bouldering at |^Bouldering$", "", nm)
-        d_ = date.fromisoformat(a["date"])  # the picker spans seasons: the year when it isn't this one
-        climb.append({"label": d_.strftime("%a %-d %b" + (" %Y" if d_.year != end.year else "")) + (" · " + nm if nm else ""),
-                      "bands": [{"x0": r0 / 60, "x1": r1 / 60} for r0, r1 in sp],
-                      "points": [{"x": i / 6, "y": h, "title": f"{i // 6}:{i % 6}0 · {c_state(i * 10)}"} for i, h in enumerate(a["attempts"]["hr10"]) if h]})
     c_gap_rows = break_rows(c_gaps, end, why=False)
     r_days = [day(r) for r in RUNS]
     strip = break_strip([("Running", "var(--s1)", merge_breaks(r_days, end, STRENGTH_BREAK), None),
@@ -538,20 +471,15 @@ def strength_page():
     last_leg = next((x for x in reversed(STRENGTH) if x["leg"]), None)
     yr = strength_window(365)
     focus_note = "; ".join(f"{lab.lower()} {sum(1 for x in STRENGTH if x['focus'] == k)}" for k, lab, _ in FOCUS)
-    data = {"weeks": {"cats": cats, "series": wseries}, "patterns": {"cats": mcats, "series": pseries},
+    legs_html, leg_lifts = leg_days()
+    data = {"legLifts": leg_lifts, "weeks": {"cats": cats, "series": wseries}, "patterns": {"cats": mcats, "series": pseries},
             "lifts": [{"group": m["group"], "name": m["name"], "recent": m["recent"], "last": date.fromisoformat(m["last"]).strftime("%-d %b %Y"), "variants": [{"name": n, "points": hist[n]} for n in m["variants"]]} for m in lifts], "gload": gload, "sess": sess,
-            "easyLoad": round(st.median(easy_loads)) if easy_loads else None,  "climb": climb}
+            "easyLoad": round(st.median(easy_loads)) if easy_loads else None}
     body = f"""
 <h1>Strength</h1>
-<div class="toggle tabs" role="tablist"><button data-tab="plan" class="on">Plan</button><button data-tab="progress">Progress</button><button data-tab="other-sports">Other sports</button></div>
-<section data-tab="plan">
-<h2 id="plan">Plan · since {date.fromisoformat(STRENGTH_PLANS[-1]["date"]).strftime("%-d %b %Y")}</h2>
-{strength_plan_html(STRENGTH_PLANS[-1])}
-</section>
-<section data-tab="progress" hidden>
 <p class="lede">Every {GYM_APP} session since {first.strftime("%-d %b %Y")} ({len(STRENGTH)} sessions), with the watch's heart rate where a recording overlaps it
-({len(with_hr)} sessions, from {hr0.strftime("%b %Y")}). Older sessions from the paper notebook (back to 2021) appear here as they're typed into {GYM_APP}.
-The plan, legs included, is on the <a href="#plan">Plan</a> tab; the leg sessions' timing and phases are on <a href="plan.html#legs">Plan → How it works</a>.</p>
+({len(with_hr)} sessions, from {hr0.strftime("%b %Y")}).{slot("strength.html", "progress-lede")}
+{'The routines, legs included, and the leg programme are on <a href="plan.html#gym">Plan → Gym</a>.' if STRENGTH_PLANS or LEG_ROUTINES else ""}</p>
 {tiles([
     ("Sessions, last 4 weeks", f"{len(strength_window(28)[0])}", f"{len(yr[0]) / yr[1]:.1f}/week over the last 12 months"),
     ("Working sets / week", f"{balance(*strength_window(28))['total']:.0f}", "last 4 weeks"),
@@ -572,7 +500,7 @@ The plan, legs included, is on the <a href="#plan">Plan</a> tab; the leg session
 two breaks count as one when the return between them lasted {BREAK_RETURN_DAYS} days or less, or {BREAK_RETURN_N} sessions or fewer, and a short return followed by {BREAK_TAIL}+ more days off stays in the break too.
 Coloured = doing the sport, dashed = a break, ticks inside it = the short returns. Days = the whole span. Hover for details; running breaks with the {DIST_U} before and after are on <a href="history.html">History</a>.</p>
 {strip}
-<div style="margin-top:14px"><h4>Gym</h4><p class="desc">Between two gym sessions. The notebook backfill may fill some of the older ones.</p>
+<div style="margin-top:14px"><h4>Gym</h4><p class="desc">Between two gym sessions.{slot("strength.html", "gym-breaks-desc")}</p>
 {table(["Last session", "Back on", "Days", "Why"], gap_rows, num_cols=(2,))}</div>
 <div style="margin-top:14px"><h4>Climbing</h4><p class="desc">Between two climbing days ({DAY_LOG_SOURCE} or the watch).</p>
 {table(["Last session", "Back on", "Days"], c_gap_rows, num_cols=(2,))}</div></div>
@@ -580,6 +508,7 @@ Coloured = doing the sport, dashed = a break, ticks inside it = the short return
 <p class="sub">Injury-proofing first: the ratios below are rules of thumb for a runner who lifts, not lab norms. Green = at or past the aim.</p>
 <div class="card"><div id="w-bal"></div>{win_panes("bal", bal_panes)}</div>
 {card("c-patterns", "Leg work by movement, per month", "Working sets. Hinge and single-leg work build the hamstrings, glutes and hip control that running needs; squats and leg presses mostly the quads.")}
+{legs_html}
 <h2>Effort and heart rate</h2>
 {card("c-sess", "One session, set by set", f"Heart rate from the watch; shaded = a set. Hover for the exercise. Watch sets are paired with {GYM_APP}'s in order, or by reps and weight when the counts differ; "
       f"a set not pressed on the watch is placed at the heart-rate spike where it should be ({n_inferred} so far); {n_untimed} {GYM_APP} sets had no clear spike and stay untimed. Pick a session above the chart.")}
@@ -592,42 +521,15 @@ Peak HR = highest in the set and the {20} s after it; drop = how far HR fell in 
 <div class="grid two">
 <div class="card"><h3>By focus</h3>{table(["Focus", "Sessions", "Avg HR", "Max HR", "Load", "Median rest"], focus_rows, num_cols=(1, 2, 3, 4, 5))}</div>
 {box("tip", "Log reps in reserve", f"<p>{n_rpe} of {n_sets} working sets have an RPE in {GYM_APP}. Log it on the <b>last set of each exercise</b>: RPE 10 = 0 reps left (failure), 9 = 1, 8 = 2, 7 = 3. "
-     "A last set at RPE 10 is fine on chest and back; on the leg programme's main lifts it should read 8 (2 in reserve). Once logged, effort × minutes can go into the training load next to runs and football.</p>")}
+     "A last set at RPE 10 is fine on chest and back; on the leg programme's main lifts it should read 8 (2 in reserve). Once logged, effort × minutes can go into the training load next to " + RUNS_AND.lower() + ".</p>")}
 </div>
 <h2>Sessions</h2>
 <div class="card"><h3>Latest 15</h3>{table(log_head, rows_all[:15], num_cols=(3, 4, 5))}
 {details(f"All {len(rows_all)} sessions", table(log_head, rows_all[15:], num_cols=(3, 4, 5)))}</div>
 {sources_html("strength.html")}
-</section>
-<section data-tab="other-sports" hidden>
-<h2>Other sports</h2>
-<div class="card"><h3>Gym, climbing, swimming, padel and more</h3><p class="desc">Sessions that aren't runs{' or ' + team_txt() if TEAM else ''}: count · hours per season or year, and median average HR.
-The gym row is every {GYM_APP} session, hours from {GYM_APP}, HR only from the watch-recorded ones.{slot("strength.html", "other-sports-desc")}{f' {team_txt(sep=" and ").capitalize()}: match by match on <a href="load.html#{next(iter(TEAM))}">Load</a>.' if TEAM else ''}
-{log_txt}Not in the training load yet.</p>
-{by_period(o_table)}</div>
-
-{"<h2>Climbing</h2>" if climbs or c_att_rows else ""}
-{f'''<div class="card"><h3>Per {by_period(lambda m: m, "span")}</h3><p class="desc">Session days logged in {DAY_LOG_SOURCE} or recorded on the watch. Per week counts every week of the period up to today (from the first log, {climbs[0].strftime("%-d %b %Y") if climbs else ""}).</p>
-{by_period(c_table)}</div>''' if climbs else ""}
-{card("c-climb", "Session by session", f"Heart rate from the watch (running median over {2 * ATTEMPT_SMOOTH + 1} s); shaded = an attempt, from where HR leaves the low to its peak "
-      f"(a rise of {ATTEMPT_RISE}+ bpm, see Attempts per session below). HR peaks just after you come off the wall, so each band ends a few seconds late; "
-      "a short easy problem that barely moves HR isn't counted. Gaps in the line = the recording was paused. Hover for the minute; pick a session above the chart.") if climb else ""}
-{f'''<div class="card"><h3>Attempts per session</h3><p class="desc">Sessions recorded on the watch, from the heart rate: each rise of {ATTEMPT_RISE}+ bpm from the last low is an attempt
-(bouldering: 20–60 s on the wall, HR peaks just after). Avg HR is the whole session, rests included, and is what counts for load; the median peak is how hard the attempts were.
-Between = median time from one attempt's peak to the next.</p>
-{table(["Date", "Session", "Min", "Avg HR", "Attempts", "Per hour", "Median peak", "Max HR", "Between"], c_att_rows, num_cols=range(2, 9))}</div>''' if c_att_rows else ""}
-</section>
 """
-    script = win_toggle("bal", bal_panes) + r"""
-// routine picker (Plan tab): one routine at a time, always opening on the first; #legs, #r-<key> or #<key> picks one
-(function(){const bs=[...document.querySelectorAll('.rpick button')];if(!bs.length)return;
-  const show=k=>{bs.forEach(b=>b.classList.toggle('on',b.dataset.r===k));document.querySelectorAll('.routine[data-r]').forEach(r=>r.hidden=r.dataset.r!==k)};
-  bs.forEach(b=>b.onclick=()=>show(b.dataset.r));
-  const go=()=>{const h=decodeURIComponent(location.hash.slice(1)),k=h==='legs'?'legs-a':h.replace(/^r-/,'');if(bs.some(b=>b.dataset.r===k))show(k)};
-  document.addEventListener('click',e=>{const a=e.target.closest('a[data-r]');if(!a||!bs.some(b=>b.dataset.r===a.dataset.r))return;
-    e.preventDefault();show(a.dataset.r);history.replaceState(null,'','#r-'+a.dataset.r);
-    document.querySelector('.rpick').scrollIntoView({behavior:'smooth'})});
-  addEventListener('hashchange',go);go()})();
+    script = OLD_LINKS_JS + win_toggle("bal", bal_panes) + r"""
+if(DATA.legLifts.length)lineChart($('#c-leglifts'),{height:240,x:{type:'time'},y:{fmt:'int',title:'kg'},series:DATA.legLifts,crosshair:true});
 barChart($('#c-weeks'),{height:220,cats:DATA.weeks.cats,series:DATA.weeks.series,y:{fmt:'int'},total:true});
 barChart($('#c-patterns'),{height:220,cats:DATA.patterns.cats,series:DATA.patterns.series,y:{fmt:'int'},total:true});
 const liftBox=$('#c-lifts');const VCOL=n=>/Barbell/.test(n)?'var(--s1)':/Dumbbell/.test(n)?'var(--s2)':/Weighted/.test(n)?'var(--s4)':'var(--s5)';
@@ -642,31 +544,12 @@ if(DATA.lifts.length){const pk=document.createElement('div');pk.className='liftp
 const sessBox=$('#c-sess');const drawSess=i=>{const S=DATA.sess[i];fresh(sessBox,h=>lineChart(h,{height:260,x:{type:'num',fmt:'int'},y:{fmt:'bpm',title:'bpm'},
   bands:S.bands,series:[{name:'HR',color:'var(--s6)',points:S.points,width:1.5}],legend:false,crosshair:true}))};
 if(DATA.sess.length){toggle(sessBox,DATA.sess.map((s,i)=>({label:s.label,value:i,on:i===0})),drawSess);sessBox.previousElementSibling.classList.add('wrap');drawSess(0)}
-const climbBox=$('#c-climb');const drawClimb=i=>{const C=DATA.climb[i];fresh(climbBox,h=>lineChart(h,{height:260,x:{type:'num',fmt:'int',title:'min'},y:{fmt:'bpm',title:'bpm'},
-  bands:C.bands,series:[{name:'HR',color:'var(--s6)',points:C.points,width:1.5,gap:0.5}],legend:false,crosshair:true}))};
-if(climbBox&&DATA.climb.length){toggle(climbBox,DATA.climb.map((c,i)=>({label:c.label,value:i,on:i===0})),drawClimb);climbBox.previousElementSibling.classList.add('wrap');drawClimb(0)}
 if(DATA.gload.length)lineChart($('#c-gload'),{height:240,x:{type:'time'},y:{fmt:'int',title:'load',min:0},series:DATA.gload,
   hlines:DATA.easyLoad?[{y:DATA.easyLoad,text:'easy run '+DATA.easyLoad}]:[]});
 """
     # Sources go inside the Progress tab (sources=False: page() would append them after the tabs)
-    return page("strength.html", "Strength", "Gym sessions: the plan, consistency, muscle balance, main lifts and heart rate.", body, data, script, UPDATED,
+    return page("strength.html", "Strength", "Gym sessions: consistency, muscle balance, main lifts and heart rate.", body, data, script, UPDATED,
                 periods=True, sources=False)
-
-
-# The two leg sessions, shown on plan.html (How it works, with phases and timing) and on strength.html (Plan tab, next to the
-# upper-body and core routines, in the same exercise-row format): one source, so the two pages can't drift apart.
-# Same shape as the routines in STRENGTH_PLANS (exercise as in Hevy, sets × reps, note) plus a short intro / closing line (HTML).
-
-
-def routine_html(name, when, ex, intro="", after="", extra="", key=None, hidden=False):
-    """One session as a card of exercise rows: name and sets × reps on one line, the note under it (side by side on wide cards).
-    Used for every routine on strength.html and for legs A / B on plan.html. intro / after / extra are HTML; the rest is escaped, except a note given as {"html": …} (a link)."""
-    rows = "".join(f'<li><span class="en">{escape(e)}</span><span class="sr">{escape(sr)}</span>'
-                   + (f'<span class="nt">{n['html'] if isinstance(n, dict) else escape(n)}</span>' if n else "") + "</li>" for e, sr, n in ex)
-    attrs = (f' id="r-{key}" data-r="{key}"' if key else "") + (" hidden" if hidden else "")
-    return (f'<div class="card routine"{attrs}><h3>{escape(name)} <span class="small">· {escape(when)}</span></h3>'
-            + (f'<p class="ri">{intro}</p>' if intro else "") + f'<ol class="ex">{rows}</ol>'
-            + (f'<p class="ri">{after}</p>' if after else "") + extra + "</div>")
 
 
 def strength_review_body(r):
@@ -684,11 +567,24 @@ def strength_review_body(r):
             + sec("Last review's watch items", li([f'**{x["item"]}**: {x["outcome"]}' for x in fu])))
 
 
+def next_block_end():
+    """(block name, its last day) of the running plan's block under way or next, or None: when the next strength review is due."""
+    today = date.fromisoformat(UPDATED)
+    for b in PHASES.blocks():
+        last = date.fromisoformat(b.weeks[-1]["start"]) + timedelta(days=6)
+        if last >= today:
+            return b.name, last
+    return None
+
+
 def strength_reviews_html():
     """Reviews on strength.html: the latest open, older ones folded; a note until the first one exists."""
     if not STRENGTH_REVIEWS:
-        return ('<h2 id="reviews">Reviews</h2><div class="card"><p class="desc">No strength review yet. One runs at the end of each running block '
-                '(next: end of the 10K block, 27 Dec 2026) or when asked, with <code>/sports-strength-review</code>.</p></div>')
+        nxt = next_block_end()
+        when = (f'One runs at the end of each running block (next: end of the {escape(nxt[0])}, {nxt[1].strftime("%-d %b %Y")}) or when asked'
+                if nxt else "One runs when asked, and at the end of each running block once there's a plan")
+        return f'<h2 id="reviews">Reviews</h2><div class="card"><p class="desc">No strength review yet. {when}, with <code>/sports-strength-review</code>.</p></div>'
+
     span = lambda r: f'{fdate(r["window"]["from"])} – {fdate(r["window"]["to"], True)}'
     latest, older = STRENGTH_REVIEWS[0], STRENGTH_REVIEWS[1:]
     return (f'<h2 id="reviews">Reviews</h2><div class="card" data-toc="Review {fdate(latest["date"])}"><h3>{fdate(latest["date"], True)} '

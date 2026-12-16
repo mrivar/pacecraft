@@ -1,8 +1,7 @@
-"""plan.html: the training plan week by week, templates, paces, leg programme, rules."""
+"""plan.html: the training plan week by week, the Gym tab (gym.py: routines, leg programme), templates, paces, rules."""
 
 import re
 import statistics as st
-from collections import defaultdict
 from datetime import date, timedelta
 from html import escape
 from pathlib import Path
@@ -10,9 +9,9 @@ from pathlib import Path
 from config import EASY_SHARE, LT1
 from config import REF_HR
 from phases import COLOURS
-from .common import GYM_APP, RUNS_PLUS, DAYS, DAY_NAMES, DIST_U, TEAM, team_txt, HEALTH, LB_PER_KG, LEG_ROUTINES, OTHER, PHASES, PLAN, RACES_DOC, REVIEWS, RUNS, STRENGTH, TODAY, UPDATED, box, card, day, dist_txt, fdate, ms, page, score_badge, slot, table, v150_txt, v150_weekly, weekly_km, wt_txt
+from .common import RUNS_PLUS, DAYS, DAY_NAMES, DIST_U, TEAM, team_txt, HEALTH, LEG_ROUTINES, OTHER, PHASES, PLAN, RACES_DOC, REVIEWS, RUNS, TODAY, UPDATED, box, card, day, dist_txt, fdate, ms, page, score_badge, slot, table, v150_txt, v150_weekly, weekly_km
 from .load import load_events, mix_bars
-from .strength import routine_html
+from .gym import ROUTINE_JS, gym_tab, has_gym, routine_link, routine_of
 from .weeks import SPIKE_DAYS, SPIKE_OVER, RUN_SESSIONS, day_done, planned_spikes, spike_pct, spike_txt, week_days
 from .reviews import review_score
 
@@ -27,7 +26,8 @@ TYPE_LABEL = _Labels({"easy": "Easy", "long": "Long", "quality": "Quality", "rac
 
 
 def chip(sess):
-    link = ' <a class="small" href="plan.html#leg-rx">RIR table →</a>' if sess.get("rx") else ""
+    link = (f' {routine_link(routine_of(sess["variant"]))}' if sess.get("variant") and routine_of(sess["variant"]) else "")
+    link += ' <a class="small" href="plan.html#leg-rx">RIR table →</a>' if sess.get("rx") else ""
     return f'<span class="chip {sess["t"]}{" team" if sess["t"] in TEAM else ""}"><b>{TYPE_LABEL[sess["t"]]}</b>{escape(sess["txt"])}{link}</span>'
 
 
@@ -60,69 +60,6 @@ def team_open(w, sport, dd, today):
     if sport not in TEAM or sport not in w.get("open", []) or DAYS[dd.weekday()] not in TEAM[sport]["days"] or dd < today:
         return False
     return dd > today or not (any(day(r) == dd for r in RUNS) or any(date.fromisoformat(a["start_local"][:10]) == dd for a in OTHER))
-
-
-HEAVY_REPS = 8  # leg-day sets of up to this many reps count as "heavy" in the leg-days table (the programme's main lifts are 4–6)
-
-
-def leg_rx_rows():
-    """The "A by phase" table, in the order of plan.json → leg_rx. Light is set by the weight rather than the feel: 4 RIR is hard to tell."""
-    rows = [(p.name, *p.leg_rx) for p in map(PHASES.get, PLAN.get("leg_rx", {}))]
-    return [[escape(name), f"{sets} × {reps} @ {rir} RIR", f"2 × {reps} @ 3+ RIR, heavy-day weights"] for name, sets, reps, rir in rows]
-
-
-def leg_programme():
-    """The leg strength programme (How it works tab) and what Hevy says you did: (html, chart series).
-    Only with leg routines in the plan (plan.json → leg_routines)."""
-    if not LEG_ROUTINES:
-        return "", []
-    legs = [x for x in STRENGTH if x["leg"]]
-    # lift history: heaviest working set per session for the weighted leg exercises done in 3+ sessions of the last 12 months
-    hist = defaultdict(list)
-    year_ago = (date.fromisoformat(UPDATED) - timedelta(days=365)).isoformat()
-    for x in (x for x in legs if x["date"] >= year_ago):
-        for e in x["leg_exercises"]:
-            w = [(kg, reps) for kg, reps, _ in e["sets"] if kg and reps]
-            if w:
-                kg, reps = max(w)
-                hist[e["name"]].append({"x": ms(x["date"]), "y": kg * LB_PER_KG, "title": x["date"], "label": f"{wt_txt(kg, 'g')} × {reps}"})
-    lifts = sorted((n for n in hist if len(hist[n]) >= 3), key=lambda n: -len(hist[n]))[:5]
-    colours = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)", "var(--s5)"]
-    series = [{"name": n, "color": c, "points": hist[n], "dots": True, "r": 3.5} for n, c in zip(lifts, colours)]
-
-    rows = []
-    for x in legs[-8:][::-1]:
-        weighted = [(kg, reps) for e in x["leg_exercises"] for kg, reps, _ in e["sets"] if kg and reps]
-        heavy = sum(1 for _, reps in weighted if reps <= HEAVY_REPS)
-        top = sorted(((e["name"], max((kg, reps) for kg, reps, _ in e["sets"] if kg and reps)) for e in x["leg_exercises"]
-                      if any(kg and reps for kg, reps, _ in e["sets"])), key=lambda t: -t[1][0])[:3]
-        rows.append([date.fromisoformat(x["date"]).strftime("%-d %b %Y"), escape(re.sub(r"^[^\w(]+", "", x["title"])),
-                     "<br>".join(f"{escape(n)}: {wt_txt(kg, 'g')} × {r}" for n, (kg, r) in top) or "–",
-                     x["leg_sets"], f"{heavy} of {len(weighted)}" if weighted else "–",
-                     f"{st.median(r for _, r in weighted):.0f}" if weighted else "–"])
-    since = date.fromisoformat(legs[0]["date"]).strftime("%b %Y") if legs else ""
-    last = f', last on {date.fromisoformat(legs[-1]["date"]).strftime("%-d %b")}' if legs else ""
-
-    lt = PLAN.get("legs_text", {})  # plan.json → legs_text: the programme's own words (intro, phases table, light rows, boxes)
-    routines = "\n".join(routine_html(r["name"], r["when"], r["ex"], r.get("intro", ""), r.get("after", "")) for r in LEG_ROUTINES)
-    html = f"""<h2 id="legs">Strength: the leg programme</h2>
-{f'<p class="sub">{lt["intro"]}</p>' if lt.get("intro") else ""}
-<div class="grid two">
-{routines}
-</div>
-<div class="card"><h3>Through the season</h3>
-{table(["Phase", "A · heavy", "B · short", "Notes"], lt.get("phases", []))}</div>
-<div class="card" id="leg-rx"><h3>A by phase: sets × reps @ RIR</h3><p class="desc">What the plan's leg-day labels mean. RIR = reps in reserve, the clean reps you could still do when you stop the set (3 RIR ≈ RPE 7). Light = 2 sets with the weights of the last heavy session, stopping with 3 or more clean reps left: no need to tell 3 from 4, just stay clearly away from 2.</p>
-{table(["Phase", "Heavy", "Light"], leg_rx_rows())}</div>
-<div class="card"><h3>Heavy vs light A</h3><p class="desc">Each week's A is marked heavy or light on the plan. Light keeps the strength while the legs freshen up; it never builds it.</p>
-{table(["", "Heavy", "Light"], lt.get("light", []))}</div>
-<div class="grid two">
-{"".join(box(b["kind"], b["title"], b["html"].replace("{since}", since)) + "\n" for b in lt.get("boxes", []))}</div>
-<div class="card"><h3>Your leg days ({GYM_APP})</h3><p class="desc">{len(legs)} leg sessions since {since}{last}. "Heavy" means the weight, not the effort: a weight you can only lift {HEAVY_REPS} times or fewer.
-A set of 15 to failure is all-out but not heavy. The programme's main lifts are 4–6.</p>
-{table(["Date", "Session", "Heaviest sets", "Leg sets", f"Sets ≤ {HEAVY_REPS} reps", "Median reps"], rows, num_cols=(3, 4, 5))}</div>
-{card("c-lifts", "Heaviest set per session", f"Last 12 months: leg lifts done in 3+ sessions, as logged in {GYM_APP} (dumbbell weights as the app records them). Hover for the reps.") if series else ""}"""
-    return html, series
 
 
 def block_went(block, rng, this_monday, end):
@@ -182,12 +119,13 @@ def next_phase(w):
 
 def plan_page():
     weeks = PLAN["weeks"]
-    if not weeks:  # no plan yet (data/plan.json): the sports-plan skill writes one
+    if not weeks:  # no plan yet (data/plan.json): the sports-plan skill writes one; the gym routines may already be there
         return page("plan.html", "Training plan", "The training plan, week by week.",
                     '<h1>Training plan</h1><p class="lede">No plan yet. Ask the agent for one (“I want a plan for my half in March”): '
                     'it drafts it with you from your last weeks of running, your goal and the days you can run, and writes it here once you agree. '
-                    'Until then, every analysis page works from the runs. <a href="guide.html">What you can ask</a>.</p>',
-                    {}, "", UPDATED)
+                    'Until then, every analysis page works from the runs. <a href="guide.html">What you can ask</a>.</p>'
+                    + (f'<section data-tab="gym">{gym_tab()}</section>' if has_gym() else ""),
+                    {}, ROUTINE_JS if has_gym() else "", UPDATED)
     wk_actual = weekly_km()
     end = date.fromisoformat(UPDATED)
     actual, cats = [], []
@@ -309,15 +247,14 @@ def plan_page():
     fit = HEALTH["fitness"] or {}
     goals = "".join(f'<span class="goal"><b>{escape(g["race"])}</b> · {escape(g["date"])} · target {escape(g.get("target", "–"))}</span>' for g in RACES_DOC["goals"])
     pace_rows = PLAN.get("paces", {}).get("rows", [])
-    legs_html, lifts = leg_programme()
-    data = {"cats": cats, "phases": phase_series, "actual": actual, "long": long_pts, "longDone": long_done, "lifts": lifts}
+    data = {"cats": cats, "phases": phase_series, "actual": actual, "long": long_pts, "longDone": long_done}
     fb_note = "".join(" " + PLAN["swaps"][sp]["note"] for sp in TEAM if PLAN.get("swaps", {}).get(sp, {}).get("note"))  # plan.json → swaps → <sport> → note
     body = f"""
 <h1>Training plan · {date.fromisoformat(weeks[0]["start"]).strftime("%b %Y")} – {date.fromisoformat(weeks[-1]["start"]).strftime("%b %Y")}</h1>
 {f'<p class="lede">{PLAN["intro"]}</p>' if PLAN.get("intro") else ""}
 <div class="goals">{goals}</div>
 
-<div class="toggle tabs" role="tablist"><button data-tab="weeks" class="on">Weeks</button><button data-tab="how">How it works</button></div>
+<div class="toggle tabs" role="tablist"><button data-tab="weeks" class="on">Weeks</button>{'<button data-tab="gym">Gym</button>' if has_gym() else ""}<button data-tab="how">How it works</button></div>
 <section data-tab="weeks">
 {where}
 <h2>Volume</h2>
@@ -334,6 +271,7 @@ def plan_page():
 the block's load mix against its targets ({RUNS_PLUS}), pace at {REF_HR} bpm from the first to the last week, and the reviews that covered it.</p>
 {went_html}
 </section>
+{f'<section data-tab="gym" hidden>{chr(10)}{gym_tab()}{chr(10)}</section>' if has_gym() else ""}
 <section data-tab="how" hidden>
 <h2>The idea</h2>
 <div class="grid two">
@@ -344,7 +282,7 @@ the block's load mix against its targets ({RUNS_PLUS}), pace at {REF_HR} bpm fro
 <div class="card"><p class="desc">{PLAN.get("paces", {}).get("note", "").format(vo2max=fit.get("vo2max", "–"), threshold_pace=fit.get("threshold_pace", "–"))}</p>
 {table(["Effort", "Pace (min/km)", "Heart rate", "Used for"], pace_rows)}</div>
 
-{legs_html}
+{'<p class="small">The leg programme (the routines, when to do them, the phases, heavy vs light weeks) is on the <a href="#leg-programme">Gym</a> tab.</p>' if LEG_ROUTINES else ""}
 
 <h2>Rules for adjusting</h2>
 <div class="grid two">
@@ -373,8 +311,8 @@ barChart($('#c-plan'),{height:260,cats:DATA.cats,series:DATA.phases,y:{fmt:'km',
     c.addEventListener('mousemove',ev=>showTip(ev,DATA.cats[i].title,[{value:FMT.km(v),label:'actual'},{value:FMT.km(DATA.phases.reduce((a,s)=>a+s.values[i],0)),label:'planned'}]));
     c.addEventListener('mouseleave',hideTip)})};
   new ResizeObserver(()=>setTimeout(draw,0)).observe(root);setTimeout(draw,0)})();
-if(DATA.lifts.length)lineChart($('#c-lifts'),{height:240,x:{type:'time'},y:{fmt:'int',title:'kg'},series:DATA.lifts,crosshair:true});
 lineChart($('#c-long'),{height:220,x:{type:'time'},y:{fmt:'km',min:0},series:[{name:'Planned',color:'var(--s3)',points:DATA.long,dots:true,r:3.5},
   {name:'Ran',color:'var(--ink)',points:DATA.longDone,dots:true,r:4,width:2}],crosshair:true});
 """
+    script += ROUTINE_JS if has_gym() else ""
     return page("plan.html", "Training plan", PLAN.get("description", "The training plan, week by week."), body, data, script, UPDATED)

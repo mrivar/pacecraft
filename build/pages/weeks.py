@@ -20,9 +20,9 @@ def week_days(w):
             sets, reps, rir = rx  # a light A is 2 sets of the same reps at the last heavy weights, 3+ RIR
             label += f" · 2 × {reps} @ 3+ RIR" if w["legs"] == "light" else f" · {sets} × {reps} @ {rir} RIR"
         days[a_day].append({"t": "legs", "txt": ("A + B (PM): " if merged else "A (PM): ") + label
-                            + (", half the jumps" if merged else ""), "km": 0, "rx": bool(rx and LEG_ROUTINES)})
+                            + (", half the jumps" if merged else ""), "km": 0, "rx": bool(rx and LEG_ROUTINES), "variant": "A + B" if merged else "A"})
     if w.get("legs_b") and not merged:
-        days[w["legs_b"]].append({"t": "legs", "txt": "B: short, 15–20'" + (", light" if w["deload"] else ""), "km": 0})
+        days[w["legs_b"]].append({"t": "legs", "txt": "B: short, 15–20'" + (", light" if w["deload"] else ""), "km": 0, "variant": "B"})
     return days
 
 

@@ -9,8 +9,8 @@ ends.
 Review the strength side of the project folder (`config.json → sources.strength = "hevy"`). **Read the athlete file
 first** (`ATHLETE.md`, or `config.json → athlete_file`) (their strength priorities, plan history, injuries; they win over everything here), then
 `docs/metrics.md` → Strength (patterns, focus, leg sessions, watch sets, e1RM, balance) and `docs/sources.md` → Hevy
-API. Then the current plan (the last entry of `data/strength_plans.json`, top of strength.html), the leg programme
-(`data/plan.json → leg_rx`, `leg_routines`; plan.html → How it works) and **the latest entry of
+API. Then the current plan (the last entry of `data/strength_plans.json`, shown on plan.html → Gym), the leg programme
+(`data/plan.json → leg_rx`, `leg_routines`; plan.html → Gym too) and **the latest entry of
 `data/strength_reviews.json`** (each of its `watch_next` items gets answered in this review's `follow_up`). With no
 earlier review, this one sets the reference numbers: say so. Advice follows `docs/coaching.md` → Evidence first
 (cite it, say how strong it is, look up what the doc doesn't cover) and → Injury-prevention strength for runners
@@ -80,7 +80,7 @@ Insert the review at the top of `data/strength_reviews.json` (create `{"entries"
 `numbers` always carries: sessions / week, leg sessions vs planned, the five balance ratios, e1RM of each main lift,
 RPE coverage, median rest on main lifts (and any pain score the athlete tracks). Validate
 (`python3 build/validate.py data/strength_plans.json`), rebuild (`cd build && python3 build.py`) and look at
-strength.html (`skills/sports-refresh/scripts/shot.sh strength`, light, dark, 390 px). An observation only for
+strength.html (`skills/sports-refresh/scripts/shot.sh strength`, light, dark, 390 px), and plan.html → Gym when the plan changed. An observation only for
 something that matters to the running too (pain, a long break).
 
 ## 5. Report

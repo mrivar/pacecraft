@@ -17,8 +17,9 @@ from config import CFG, MODULES
 FOOTER = (f"Data: {CFG['data_sources']}. " if CFG.get("data_sources") else "") + "Definitions: docs/metrics.md; how to refresh: AGENTS.md."
 
 NAV_GROUPS = [
-    ("Train", [("index.html", "Overview"), ("plan.html", "Plan"), ("strength.html", "Strength"), ("reviews.html", "Reviews")]),
-    ("Analyse", [("load.html", "Load"), ("recovery.html", "Recovery"), ("fitness.html", "Fitness"), ("races.html", "Races"), ("history.html", "History")]),
+    ("Train", [("index.html", "Overview"), ("plan.html", "Plan"), ("reviews.html", "Reviews")]),
+    ("Analyse", [("load.html", "Load"), ("recovery.html", "Recovery"), ("fitness.html", "Fitness"), ("strength.html", "Strength"), ("races.html", "Races"),
+                 ("history.html", "History")]),
 ]
 # pages of the optional modules (config.py → MODULES, from config.json → sources): left out when the module is off
 MODULE_PAGES = {"strength.html": "strength", "recovery.html": "recovery"}
@@ -165,7 +166,7 @@ ul.wnote{margin:4px 0;padding:0;list-style:none} ul.wnote>li{margin:3px 0;line-h
 .toggle button{all:unset;cursor:pointer;padding:4px 10px;font-size:12.5px;color:var(--ink-2)}
 .toggle button.on{background:var(--soft);color:var(--ink);font-weight:600}
 .toggle.tabs{margin:20px 0 4px}.toggle.tabs button{padding:6px 16px;font-size:14px}
-/* routines (strength.html Plan tab, legs on plan.html): exercise rows, name + sets on one line and the note under it; three columns on a wide card */
+/* routines (plan.html → Gym): exercise rows, name + sets on one line and the note under it; three columns on a wide card */
 .routine{container-type:inline-size}
 .routine h3 .small{font-weight:400}
 .routine p.ri{margin:4px 0 6px;font-size:14px;color:var(--ink-2)}

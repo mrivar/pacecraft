@@ -15,6 +15,7 @@ from .load import BUCKETS, LB_PANES, NEAR_TXT, OFF, mix_bars, mix_cls, mix_txt
 from .no_runs import ARCHIVE_WAITING, GYM_ONLY, next_run, no_runs_box, pace_waits_for, waiting_tile
 from .races import race_plan_box
 from .strength import focus_label
+from .gym import routine_link, routine_of
 from .weeks import RACE_RUNS, RUN_SESSIONS, day_done, plan_week, run_spikes, spike_txt, spike_week_txt, week_days
 from .reviews import easy_runs
 from .plan import TYPE_LABEL, WEEK_LABELS, _Labels, chip, race_link, team_open, week_note
@@ -99,7 +100,8 @@ def race_day_note(x, dd):
 
 
 def day_items(dd, planned, today, ready=None):
-    """A day's entries [(type, label, state, title, line, url)]: url = the activity on Strava (None when unknown); label for the cell, title for its tooltip, line for the day's details
+    """A day's entries [(type, label, state, title, line, url, routine)]: url = the activity on Strava (None when unknown); routine = the
+    key of the routine a gym session follows (plan.html → Gym), else None; label for the cell, title for its tooltip, line for the day's details
     (None while still to come); state done / miss / todo (still to come) / moved (legs done another day) / extra (done, not planned).
     `ready` is that morning's readiness (good / warn / bad): a hard run (HARD_RUNS) on a warn or bad morning gets state + "-hot"
     and a note, since the plan's readiness rule says to swap it for an easy run.
@@ -171,7 +173,7 @@ def day_items(dd, planned, today, ready=None):
                 st_ = "miss" if week_over else "todo"
                 line = f"{ab} · no leg session this week" if week_over else None
             k += 1
-            out.append(("legs", ab, st_, tt, line, url))
+            out.append(("legs", ab, st_, tt, line, url, routine_of(session=legs_done[li - 1]) if st_ == "done" else routine_of(x.get("variant"))))
     for r in runs[ri:]:
         if (rc := RACE_RUNS.get(r["id"])):  # a past race: "Race 10K", with the official time
             line = f'Race · {r.get("name") or "Race"}' + (f' · official {rc["official_time"]}' if rc.get("official_time") and rc["official_time"] not in (r.get("name") or "") else "") + f' · {dist_txt(km_(r), ".1f")} · {dur_(r, "elapsed_time")}{hr_(r)}'
@@ -185,17 +187,17 @@ def day_items(dd, planned, today, ready=None):
     for x in legs_done[li:]:  # an unplanned leg day: its variant from the Hevy title ("Leg A · Light", "Leg Day A+B • Light")
         v = re.search(r"\bLegs?(?: Day)? (A ?\+ ?B|A|B)\b", x["title"])
         ab = x.get("parts") or (f'Legs {v.group(1).replace(" ", "")}' if v else "Legs")
-        out.append(("legs", ab, "extra", leg_line(ab, x), leg_line(ab, x), gym_url(x)))
+        out.append(("legs", ab, "extra", leg_line(ab, x), leg_line(ab, x), gym_url(x), routine_of(session=x)))
     for x in gym:
         if not x["leg"]:
             line = f'{focus_label(x)} · {x["title"]} · {x["sets"]} sets, {x["minutes"]}\''
-            out.append(("upper", x.get("parts") or line.split(" · ")[0], "extra", line, line, gym_url(x)))
+            out.append(("upper", x.get("parts") or line.split(" · ")[0], "extra", line, line, gym_url(x), routine_of(session=x)))
     for a in OTHER_SPORTS:
         if a["sport"] in CALENDAR_SPORTS and a["date"] == dd.isoformat():
             sp = a["sport"].capitalize()
             line = f"{sp} · " + (a.get("name") or sp) + (f' · {a["minutes"]}\'' if a.get("minutes") else "")
             out.append((f'other {a["sport"]}', sp, "extra", line, line, sv(a.get("strava_id"))))
-    return out
+    return [o + (None,) * (7 - len(o)) for o in out]  # the 7th: the routine a gym session follows (plan.html → Gym), else None
 
 
 def goal_race_items(dd, day_plan):
@@ -234,14 +236,14 @@ def month_calendar(months, today):
                 # only off mornings get a dot; good ones show their numbers in the day's details
                 dot = f'<span class="rd {rd[0]}" title="{escape(rd[1])}"></span>' if rd and rd[0] != "good" else ""
                 race = '<span class="cal-race" title="Race">🏁</span>' if any(x["date"] == dd.isoformat() for x in RACES_DOC["goals"] + RACES_DOC["races"]) else ""
-                lines = "".join(f'<span class="ci {t}{" team" if t in TEAM else ""} {s_}" title="{escape(tt)}"><b>{CAL_AB[t]}</b><i>{escape(lab)}</i></span>' for t, lab, s_, tt, _, _ in items)
+                lines = "".join(f'<span class="ci {t}{" team" if t in TEAM else ""} {s_}" title="{escape(tt)}"><b>{CAL_AB[t]}</b><i>{escape(lab)}</i></span>' for t, lab, s_, tt, *_ in items)
                 cls = ("cal-d" + (" out" if not (m0 <= dd < m1) else "") + (" today" if dd == today else "") + (" past" if dd < today else "") + tint)
                 grid += (f'<button type="button" class="{cls}" data-k="{dd.isoformat()}"><span class="dn">{dd.day}{race}{dot}</span>{lines}</button>')
                 # details: the overview's day card, plus gym, climbing and readiness
                 card = "".join(chip(x) for x in planned) or ('<span class="chip rest">Rest or upper body</span>' if w else "")
                 # what was done, one line each in the same form: what · name · numbers
-                card += "".join(f'<span class="{"miss" if s_ == "miss" else "done" if s_.split()[0] in ("done", "extra") else "mv"}{" hot" if "hot" in s_ else ""}">{escape(line)}{f' <a class="sv" href="{url}" target="_blank" rel="noopener">Strava ↗</a>' if url else ""}</span>'
-                                for _, _, s_, _, line, url in items if line) + race_link(dd)
+                card += "".join(f'<span class="{"miss" if s_ == "miss" else "done" if s_.split()[0] in ("done", "extra") else "mv"}{" hot" if "hot" in s_ else ""}">{escape(line)}{f' <a class="sv" href="{url}" target="_blank" rel="noopener">Strava ↗</a>' if url else ""}{f" {routine_link(rk)}" if rk else ""}</span>'
+                                for _, _, s_, _, line, url, rk in items if line) + race_link(dd)
                 if rd:
                     card += f'<p class="small"><span class="st {rd[0]}">{escape(rd[1])}</span></p>'
                 details += f'<div class="cal-x" data-k="{dd.isoformat()}" hidden><h4>{dd.strftime("%A %-d %B")}</h4><div class="wk1">{card}</div></div>'
@@ -474,11 +476,11 @@ def overview():
     plan_to = date.fromisoformat(PLAN["weeks"][-1]["start"]).strftime("%B %Y") if PLAN["weeks"] else ""
     pages = [("plan.html", "Plan", f"The plan to {plan_to}: week by week, templates, paces, leg day, rules." if plan_to else "No plan yet."),
              ("reviews.html", "Reviews", "Every training review: what happened, what changed and whether it worked."),
-             ("load.html", "Load", "Load balance vs the phase target, weekly and monthly load, time per HR zone" + (f", {team_txt(sep=' and ')} matches." if TEAM else ".")),
+             ("load.html", "Load", "Load balance vs the phase target, weekly and monthly load, time per HR zone."),
              ("recovery.html", "Recovery", "HRV, resting HR, sleep, readiness vs how runs went, observations."),
              ("fitness.html", "Fitness", f"Pace at {REF_HR} bpm, HR at fixed paces, drift on long runs."),
              ("races.html", "Races", "Next races and race plans, endurance curve, results, PRs, build-ups."),
-             ("history.html", "History", "Volume by week, season and month, breaks and shoes."),
+             ("history.html", "History", "Volume by week, season and month, breaks and shoes" + (", and a tab per sport." if OTHER_SPORTS or OTHER else ".")),
              *([("history.html#analyses", "Analyses", f"{len(AN)} one-off analys{'is' if len(AN) == 1 else 'es'}; newest: {escape(max(AN, key=lambda a: a.get('date', ''))['title'])}.")] if (AN := CFG.get("analyses", [])) else []),
              *[tuple(x) for x in CFG.get("links", [])]]  # config.json → links: [href, title, description] of the athlete's own pages
     links = '<div class="grid links">' + "".join(f'<a class="tile" href="{h}"><div class="value sm">{n} →</div><div class="foot">{d}</div></a>'

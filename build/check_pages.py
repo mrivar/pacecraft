@@ -27,7 +27,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "demo"))
-from athletes import (SHOWN, DemoError, comes_back, drop_phases, easy_target, first_page, just_installed, keep_hr, legs, like, make, many,  # noqa: E402
+from athletes import (SHOWN, DemoError, comes_back, drop_phases, easy_target, first_page, just_installed, keep_hr, leg_programme, legs, like, make, many, other_sports,  # noqa: E402
                       no_history, no_observations, no_streams, options_help, picked, plan, rename, run, setup, unused, v_changes)
 
 PAGES = ("index", "plan", "strength", "reviews", "load", "recovery", "fitness", "races", "history")
@@ -64,6 +64,14 @@ def links_ok(b: Built):
     """On every page of every scenario: no link to a page that wasn't built (a page left out for want of data)."""
     return [f"{p}.html links to {t}, which isn't built" for p in (*PAGES, "guide") if (b.root / f"{p}.html").exists()
             for t in sorted(set(re.findall(r'href="([a-z_]+\.html)', (b.root / f"{p}.html").read_text()))) if not (b.root / t).exists()]
+
+
+def tabs(page, *keys):
+    """The page's tabs, in this order."""
+    def check(b: Built):
+        got = re.findall(r'<button data-tab="([^"]+)"', (b.root / f"{page}.html").read_text()) if (b.root / f"{page}.html").exists() else []
+        return need(got == list(keys), f"{page}.html has the tabs {got}, not {list(keys)}")
+    return check
 
 
 def left_out(*pages, why=None):
@@ -191,7 +199,11 @@ GROUPS = [
         Scenario("eight_runs", "Eight runs", "The first with a value on every tile.", options="runs=8", checks=(tiles(),)),
         Scenario("eight_runs_phone_only", "Eight runs, phone only", "No heart rate yet, so no Load or Fitness page.", options="runs=8 hr=none health=off gym=off",
                  checks=(no_hr_left_out, left_out("strength", "recovery"), says_not("index", "Strength ("))),
-        Scenario("gym_connected_no_session", "Gym app connected, no session yet", "", options="gym=empty", checks=(left_out("strength", why="Strength (with your first gym session)"),)),
+        Scenario("gym_connected_no_session", "Gym app connected, no session yet", "The routines are already on Plan → Gym.", options="gym=empty",
+                 checks=(left_out("strength", why="Strength (with your first gym session)"), says("plan", "Routines · since"))),
+        Scenario("gym_no_app", "No gym app, routines in the plan", "Plan → Gym only, no Strength page.", options="gym=off",
+                 checks=(left_out("strength"), says("plan", "Routines · since"), says_not("plan", "What you did in the gym"))),
+        Scenario("no_plan_gym_routines", "No running plan, gym routines", "", options="plan=none gym=off", checks=(says("plan", "No plan yet", "Routines · since"),)),
         Scenario("nothing_to_review", "No plan, no review, no observation", "", (no_observations,), options="runs=8 plan=none",
                  checks=(left_out("reviews", why="Reviews (with your first plan, review or observation)"),)),
     ]),
@@ -205,7 +217,8 @@ GROUPS = [
         Scenario("calendar_no_recent_data", "Nothing for 90 days", "No runs or health data since, no plan.", options="runs=stopped health=stopped plan=none", checks=(calendar_to_today,)),
     ]),
     ("Everything in place", "A year of data and a plan under way.", [
-        Scenario("demo", "The full demo", "", options="", checks=(all_weeks, says_not("load", ASSUMED))),
+        Scenario("demo", "The full demo", "", options="", checks=(all_weeks, says_not("load", ASSUMED), says("plan", "Routines · since", "What you did in the gym"),
+                                                                 says("strength", "Plan → Gym"), says_not("strength", "Priorities, in order", "Leg days"))),
         Scenario("load_just_outside", "Easy running just under target", "Within the margin: said, but no warning.", (easy_target(3),), (easy_is("near_short"), says("load", "Close to target, low aerobic a little low", "nothing to change"), says("index", "28 days · close to target"), says_not("load", "Balanced for", "Too little easy running"))),
         Scenario("load_well_outside", "Easy running well under target", "The load advice shows.", (easy_target(10),), (easy_is("short"), says("load", "Too little easy running"), says_not("index", "close to target"))),
         Scenario("load_taper", "Taper week", "The load mix isn't judged.", options="plan=taper", checks=(mix_shown_not_judged, says("load", "This is a taper week"), says("index", "taper week: not judged"))),
@@ -214,6 +227,14 @@ GROUPS = [
     ("Unusual plans", "Plans the athlete or the agent wrote their own way.", [
         Scenario("plan_no_phases", "No phase names", "The built-in ones are used.", (plan(drop_phases),), (all_weeks, says("plan", "10K block"))),
         Scenario("plan_unused_phase", "A phase no week uses", "", (plan(unused),), (all_weeks, says_not("plan", "Less of everything"))),
+        Scenario("plan_leg_programme", "A leg programme", "Its routines and phases on Plan → Gym, the leg days on Strength.", (plan(leg_programme), plan(legs)),
+                 (all_weeks, says("plan", "The leg programme", "Legs A", "A by phase", "Through the season", "routine →"), says("index", "routine →"),
+                  says("strength", "Leg days", "Your leg days"))),
+        Scenario("plan_leg_programme_no_app", "A leg programme, no gym app", "", (plan(leg_programme),), options="gym=off",
+                 checks=(left_out("strength"), says("plan", "The leg programme", "Legs B"), says_not("plan", "leg days ("))),
+        Scenario("other_sports", "Climbs, plays padel, swam once", "A History tab per sport, the swim under Other.", (other_sports,),
+                 (says("history", "All sports", "Climbing, padel and the other sports have a tab each", "Sports with fewer than"),
+                  tabs("history", "volume", "shoes", "climbing", "padel", "other-sports"), says_not("strength", "Other sports"))),
         Scenario("plan_legs_no_rx", "Leg days without sets and reps", "", (plan(legs),), (all_weeks, says("plan", "A (PM): heavy"), says_not("plan", "RIR table →"))),
         Scenario("plan_renamed", "Own phase names", "", (plan(rename),), (all_weeks, says("load", ASSUMED)), warns="Race prep"),
         Scenario("plan_renamed_no_phases", "Own phase names, not described", "", (plan(rename), plan(drop_phases)), (all_weeks,), warns="Race prep"),
