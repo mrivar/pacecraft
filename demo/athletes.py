@@ -90,6 +90,10 @@ def no_gym_app(root: Path):
     no_gym(root)
 
 
+def no_observations(root: Path):
+    edit_json(root / "data" / "observations.json", lambda o: o.update(entries=[]))
+
+
 def no_plan(root: Path):
     edit_json(root / "data" / "plan.json", lambda p: p.update(weeks=[]))
     edit_json(root / "data" / "races.json", lambda r: r.update(goals=[]))
@@ -231,6 +235,7 @@ OPTIONS = {
         "stopped": ("none in the last 90 days", (health_stops(90),))}),
     "gym": ("Gym", {
         "on": ("logged", ()),
+        "empty": ("connected, no session yet", (no_gym,)),
         "off": ("no gym app", (no_gym_app,))}),
     "plan": ("Plan", {
         "now": ("under way", ()),

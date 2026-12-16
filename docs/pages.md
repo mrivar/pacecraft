@@ -26,8 +26,23 @@ balance) have that box in their place. **Gym only** (gym sessions, but no runs, 
 running history isn't required in setup. "This week" and the countdowns go by the real date; what's done or missed goes by the
 last day with data.
 
+**Pages left out** (`build/pages/common.py → LEFT_OUT_WHY`, worked out at every build, no setting): a page with nothing to
+show and nothing on its way isn't built, isn't in the header and isn't linked; an old copy of it is deleted, so no bookmark
+opens stale numbers. The overview's page links end with "Not shown yet: …" and what brings each back. A page whose data is
+only on its way stays, with a box saying what fills it.
+
+| Page | Left out when |
+|---|---|
+| Strength / Recovery | their module is off (no gym / health source in `config.json → sources`); Strength also before the first gym session |
+| Reviews | no plan, no review and no observation |
+| Fitness | 8+ runs with their detailed files and none with heart rate (a phone-only runner); fewer runs, or the history still on its way: the page stays with its box |
+| Load | as Fitness, unless a team sport's matches have heart rate (its tabs) |
+
+The load balance is still computed when Load is left out: `data/load.json` (no verdict without heart rate) is read by the
+overview and the reviews.
+
 **Header** (`template.py`): two groups (`NAV_GROUPS`), **Train** (Overview · Plan · Strength · Reviews) and
-**Analyse** (Load · Recovery · Fitness · Races · History), pages of modules that are off left out; then the
+**Analyse** (Load · Recovery · Fitness · Races · History), pages left out (below) not shown; then the
 *Seasons / Years* switch (pages that use it) and the theme icon. When the links don't fit (phones) the header becomes
 one row *pacecraft › page ▾* that opens the groups as a panel. The data date sits under each page's title.
 

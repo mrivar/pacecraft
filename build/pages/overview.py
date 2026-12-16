@@ -3,12 +3,14 @@
 import json
 import re
 import statistics as st
+from collections import defaultdict
 from datetime import date, timedelta
 from html import escape
 
 from config import CALENDAR_SPORTS, CAL_FROM, CFG, EASY_SHARE, LT1, MODULES, SEASON_START, SHORT_NIGHT_H
 from config import REF_HR
-from .common import CHECKPOINTS, NO_HR_SHORT, activity_url, RECENT, RECENT_TXT, DATA, DAYS, DAY_NAMES, DIST_U, HAS_HR, TEAM, team_txt, HEALTH, OTHER, OTHER_SPORTS, PACE_U, PHASES, PLAN, RACES_DOC, REVIEWS, RUNS, RUNS_PLUS, STRENGTH, TODAY, UPDATED, V150_AIM, V150_BY, box, card, day, dist_txt, fdate, ms, pace, page, period_of, period_start, rolling_median, v150_cls, v150_hlines, v150_now, v150_point, v150_points, v150_trailing, v150_weekly, weekly_km, win_panes, win_toggle
+import template
+from .common import CHECKPOINTS, LEFT_OUT_WHY, shown, NO_HR_SHORT, activity_url, RECENT, RECENT_TXT, DATA, DAYS, DAY_NAMES, DIST_U, HAS_HR, TEAM, team_txt, HEALTH, OTHER, OTHER_SPORTS, PACE_U, PHASES, PLAN, RACES_DOC, REVIEWS, RUNS, RUNS_PLUS, STRENGTH, TODAY, UPDATED, V150_AIM, V150_BY, box, card, day, dist_txt, fdate, ms, pace, page, period_of, period_start, rolling_median, v150_cls, v150_hlines, v150_now, v150_point, v150_points, v150_trailing, v150_weekly, weekly_km, win_panes, win_toggle
 from .load import BUCKETS, LB_PANES, NEAR_TXT, OFF, mix_bars, mix_cls, mix_txt
 from .no_runs import ARCHIVE_WAITING, GYM_ONLY, next_run, no_runs_box, pace_waits_for, waiting_tile
 from .races import race_plan_box
@@ -473,13 +475,21 @@ def overview():
     pages = [("plan.html", "Plan", f"The plan to {plan_to}: week by week, templates, paces, leg day, rules." if plan_to else "No plan yet."),
              ("reviews.html", "Reviews", "Every training review: what happened, what changed and whether it worked."),
              ("load.html", "Load", "Load balance vs the phase target, weekly and monthly load, time per HR zone" + (f", {team_txt(sep=' and ')} matches." if TEAM else ".")),
-             *([("recovery.html", "Recovery", "HRV, resting HR, sleep, readiness vs how runs went, observations.")] if "recovery" in MODULES else []),
+             ("recovery.html", "Recovery", "HRV, resting HR, sleep, readiness vs how runs went, observations."),
              ("fitness.html", "Fitness", f"Pace at {REF_HR} bpm, HR at fixed paces, drift on long runs."),
              ("races.html", "Races", "Next races and race plans, endurance curve, results, PRs, build-ups."),
              ("history.html", "History", "Volume by week, season and month, breaks and shoes."),
              *([("history.html#analyses", "Analyses", f"{len(AN)} one-off analys{'is' if len(AN) == 1 else 'es'}; newest: {escape(max(AN, key=lambda a: a.get('date', ''))['title'])}.")] if (AN := CFG.get("analyses", [])) else []),
              *[tuple(x) for x in CFG.get("links", [])]]  # config.json → links: [href, title, description] of the athlete's own pages
-    links = '<div class="grid links">' + "".join(f'<a class="tile" href="{h}"><div class="value sm">{n} →</div><div class="foot">{d}</div></a>' for h, n, d in pages) + "</div>"
+    links = '<div class="grid links">' + "".join(f'<a class="tile" href="{h}"><div class="value sm">{n} →</div><div class="foot">{d}</div></a>'
+                                                 for h, n, d in pages if shown(h.split("#")[0])) + "</div>"
+    # the pages left out for want of data (not those of a module that's off), and what brings each
+    names = {h: n for _, g in template.NAV_GROUPS for h, n in g}
+    by_why = defaultdict(list)
+    for h, why in LEFT_OUT_WHY.items():
+        by_why[why].append(names[h])
+    if by_why:
+        links += ('<p class="small">Not shown yet: ' + "; ".join(f'{" and ".join(ns)} ({why.removeprefix("appears ")})' for why, ns in by_why.items()) + ".</p>")
 
     has_data = RUNS or HEALTH["days"] or STRENGTH or OTHER
     trends = mix + ('<div class="grid two">\n' + (card("c-km", f"Weekly {DIST_U}, last 12 weeks", "Line = what you ran" + (f"; dots = the plan (from {date.fromisoformat(PLAN['weeks'][0]['start']).strftime('%-d %b')})" if PLAN["weeks"] else "") + ".")

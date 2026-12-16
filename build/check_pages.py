@@ -28,7 +28,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "demo"))
 from athletes import (SHOWN, DemoError, comes_back, drop_phases, easy_target, first_page, just_installed, keep_hr, legs, like, make, many,  # noqa: E402
-                      no_history, no_streams, options_help, picked, plan, rename, run, setup, unused, v_changes)
+                      no_history, no_observations, no_streams, options_help, picked, plan, rename, run, setup, unused, v_changes)
 
 PAGES = ("index", "plan", "strength", "reviews", "load", "recovery", "fitness", "races", "history")
 
@@ -41,6 +41,9 @@ class Built:
     root: Path
 
     def text(self, page):
+        """The page's visible text; "" when the page isn't built."""
+        if not (self.root / f"{page}.html").exists():
+            return ""
         t = re.sub(r"<(script|style)\b.*?</\1>", " ", (self.root / f"{page}.html").read_text(), flags=re.S)
         return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", t)))
 
@@ -57,10 +60,27 @@ def sane(b: Built):
     return [f"{p}.html says {m.group(0)!r}" for p in PAGES if (b.root / f"{p}.html").exists() and (m := re.search(r"\b(nan|inf|None) ?(%|/km|bpm|ms\b)|\bnan\b|\bNone ·", b.text(p)))]
 
 
+def links_ok(b: Built):
+    """On every page of every scenario: no link to a page that wasn't built (a page left out for want of data)."""
+    return [f"{p}.html links to {t}, which isn't built" for p in (*PAGES, "guide") if (b.root / f"{p}.html").exists()
+            for t in sorted(set(re.findall(r'href="([a-z_]+\.html)', (b.root / f"{p}.html").read_text()))) if not (b.root / t).exists()]
+
+
+def left_out(*pages, why=None):
+    """These pages aren't built (nor in the header), and the overview says why when `why` is given."""
+    return lambda b: ([f"{p}.html is built" for p in pages if (b.root / f"{p}.html").exists()]
+                      + (says("index", f"Not shown yet: {why}")(b) if why else []))
+
+
 def no_load_verdict(b: Built):
     lb = b.data("load.json")
     return (need(lb["verdict"] is None and lb.get("reason") and not lb["advice"], f"load.json judges a mix without heart rate: {lb['verdict']}")
             + [f"{p}.html gives advice on load without heart rate" for p in ("index", "load") if "Too little easy running" in b.text(p)])
+
+
+def no_hr_left_out(b: Built):
+    """A year of runs with their files, none with heart rate: Load and Fitness can't fill, so they're left out."""
+    return left_out("load", "fitness", why="Fitness and Load (with your first run with heart rate)")(b)
 
 
 def no_hr_explained(b: Built):
@@ -129,11 +149,12 @@ def only_guide(b: Built):
 
 
 def says(page, *texts):
-    return lambda b: [f"{page}.html doesn't say {t!r}" for t in texts if t not in b.text(page)]
+    return lambda b: ([f"{page}.html doesn't say {t!r}" for t in texts if t not in b.text(page)] if (b.root / f"{page}.html").exists()
+                      else [f"{page}.html isn't built"])
 
 
 def says_not(page, *texts):
-    return lambda b: [f"{page}.html says {t!r}" for t in texts if t in b.text(page)]
+    return lambda b: [f"{page}.html says {t!r}" for t in texts if (b.root / f"{page}.html").exists() and t in b.text(page)]
 
 
 # ── the scenarios ────────────────────────────────────────────────────────────
@@ -165,14 +186,19 @@ GROUPS = [
         Scenario("no_runs_plan_started", "The plan has started", "And no run done yet.", options="runs=none", checks=(all_weeks, tiles(TILES[1:4]), says("index", "No runs yet", "Next up:"))),
     ]),
     ("First runs", "The pages filling in.", [
-        Scenario("first_run_phone_only", "First run, phone only", "No heart rate, sleep or gym.", options="runs=1 hr=none health=off gym=off", checks=(tiles(TILES[1:]), says("index", "needs a run with heart rate", "needs a watch that measures HRV"), says_not("index", "No runs yet"))),
+        Scenario("first_run_phone_only", "First run, phone only", "No heart rate, sleep or gym.", options="runs=1 hr=none health=off gym=off", checks=(no_hr_explained, tiles(TILES[1:]), says("index", "needs a run with heart rate", "needs a watch that measures HRV"), says_not("index", "No runs yet"))),
         Scenario("first_run_with_watch", "First run, with a watch", "", options="runs=1", checks=(tiles(TILES[2:3]), says("index", "few activities", "7 more steady runs with heart rate to go"), says_not("index", "No runs yet"))),
         Scenario("eight_runs", "Eight runs", "The first with a value on every tile.", options="runs=8", checks=(tiles(),)),
+        Scenario("eight_runs_phone_only", "Eight runs, phone only", "No heart rate yet, so no Load or Fitness page.", options="runs=8 hr=none health=off gym=off",
+                 checks=(no_hr_left_out, left_out("strength", "recovery"), says_not("index", "Strength ("))),
+        Scenario("gym_connected_no_session", "Gym app connected, no session yet", "", options="gym=empty", checks=(left_out("strength", why="Strength (with your first gym session)"),)),
+        Scenario("nothing_to_review", "No plan, no review, no observation", "", (no_observations,), options="runs=8 plan=none",
+                 checks=(left_out("reviews", why="Reviews (with your first plan, review or observation)"),)),
     ]),
     ("Something missing", "A year of runs, but part of the data isn't there.", [
         Scenario("no_streams", "Only summaries", "The detailed files of the runs haven't arrived.", (no_streams, no_history), (no_load_verdict, waiting_explained, recovery_stays)),
-        Scenario("no_hr_new_athlete", "No heart rate, new athlete", "Nor any earlier fitness history.", options="hr=none", checks=(no_load_verdict, no_hr_explained, recovery_stays)),
-        Scenario("no_hr", "No heart rate any more", "With the fitness history from before.", (keep_hr(lambda i, n: False),), (no_load_verdict, no_hr_explained, recovery_stays)),
+        Scenario("no_hr_new_athlete", "No heart rate, new athlete", "Nor any earlier fitness history.", options="hr=none", checks=(no_load_verdict, no_hr_left_out, recovery_stays)),
+        Scenario("no_hr", "No heart rate any more", "With the fitness history from before.", (keep_hr(lambda i, n: False),), (no_load_verdict, no_hr_left_out, recovery_stays)),
         Scenario("one_hr", "Heart rate on the last run only", "", (keep_hr(lambda i, n: i == n - 1),), (few_activities,)),
         Scenario("few_hr", "Heart rate on a few runs", "One in sixty.", (keep_hr(lambda i, n: i % 60 == 0), no_history), (few_activities, recovery_stays)),
         Scenario("hr_stopped", "Heart rate stopped halfway", "The last six months have none.", (keep_hr(lambda i, n: i < n // 2),), (no_load_verdict,)),
@@ -193,7 +219,7 @@ GROUPS = [
         Scenario("plan_renamed_no_phases", "Own phase names, not described", "", (plan(rename), plan(drop_phases)), (all_weeks,), warns="Race prep"),
         Scenario("plan_like", "Own phase names based on ours", "They take our load targets.", (plan(rename), plan(like)), (all_weeks, says("load", "50–65%"), says_not("load", ASSUMED))),
         Scenario("plan_legs_renamed", "Own phase names and leg days", "", (plan(rename), plan(legs)), (all_weeks, says("plan", "A (PM): heavy")), warns="Race prep"),
-        Scenario("no_hr_custom_plan", "Own phase names, no heart rate", "", (keep_hr(lambda i, n: False), no_history, plan(rename)), (no_load_verdict, no_hr_explained, all_weeks, says("plan", "Race preparation"), says_not("plan", "– bpm")), warns="Race prep"),
+        Scenario("no_hr_custom_plan", "Own phase names, no heart rate", "", (keep_hr(lambda i, n: False), no_history, plan(rename)), (no_load_verdict, no_hr_left_out, all_weeks, says("plan", "Race preparation"), says_not("plan", "– bpm")), warns="Race prep"),
         Scenario("plan_phase_comes_back", "The same phases twice", "", (plan(comes_back),), (all_weeks, says("plan", "Base (1 of 2)", "Base (2 of 2)", "10K block (2 of 2)"))),
         Scenario("plan_many_phases", "Eight phases", "", (plan(many),), (all_weeks, says("plan", "Phase number 7")), warns="p7"),
     ]),
@@ -209,7 +235,7 @@ def check(s: Scenario, root: Path):
         return [str(e)]
     fails = [] if s.warns is None else need(("⚠" in said) == bool(s.warns) and s.warns in said, f"validate.py should warn about {s.warns!r}, said: {said.strip()}")
     built = Built(root)
-    return fails + [f for c in (sane, *s.checks) for f in c(built)]
+    return fails + [f for c in (sane, links_ok, *s.checks) for f in c(built)]
 
 
 def custom(words, start: str | None):

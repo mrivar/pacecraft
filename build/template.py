@@ -20,10 +20,15 @@ NAV_GROUPS = [
     ("Train", [("index.html", "Overview"), ("plan.html", "Plan"), ("strength.html", "Strength"), ("reviews.html", "Reviews")]),
     ("Analyse", [("load.html", "Load"), ("recovery.html", "Recovery"), ("fitness.html", "Fitness"), ("races.html", "Races"), ("history.html", "History")]),
 ]
-# pages of the optional modules (config.py → MODULES, from config.json → sources): left out of the header and not built when the module is off
+# pages of the optional modules (config.py → MODULES, from config.json → sources): left out when the module is off
 MODULE_PAGES = {"strength.html": "strength", "recovery.html": "recovery"}
-NAV_GROUPS = [(label, [(h, n) for h, n in g if MODULE_PAGES.get(h, "") in MODULES or h not in MODULE_PAGES])
-              for label, g in NAV_GROUPS]
+# pages left out: not built, not in the header. pages/common.py adds those with nothing to show for this athlete (LEFT_OUT_WHY)
+LEFT_OUT = {h for h, m in MODULE_PAGES.items() if m not in MODULES}
+
+
+def nav_groups():
+    """NAV_GROUPS without the pages left out."""
+    return [(label, [(h, n) for h, n in g if h not in LEFT_OUT]) for label, g in NAV_GROUPS]
 
 # The tab icon's colour per page (icon() below): the overview has the brand colour; the plan is black with a white outline
 # (ICON_OUTLINED), so it stays visible on light and dark tabs alike.
@@ -807,7 +812,7 @@ def page(filename: str, title: str, description: str, body: str, data: dict, scr
     periods: show the Seasons / Years switch in the header (PERIOD_JS); the page has [data-period] blocks or onPeriod charts."""
     nav = '<span class="gap"></span>'.join(f'<div class="grp"><span class="gl">{label}</span>'
                                            + "".join(f'<a href="{href}" data-t="{name}"{" class=on" if href == filename else ""}>{name}</a>' for href, name in g) + "</div>"
-                                           for label, g in NAV_GROUPS)
+                                           for label, g in nav_groups())
     current = next((name for _, g in NAV_GROUPS for href, name in g if href == filename), title)
     # the data date sits under the page title, not in the header (2026-11-14)
     try:

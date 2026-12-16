@@ -11,7 +11,7 @@ from html import escape
 from config import EASY_SHARE, LT1, LTHR
 from config import REF_HR
 from phases import THRESHOLD_FOCUS
-from .common import CLIMB_GRADE, CLIMB_SEG, DATA, DAYS, DIST_U, TEAM, team_txt, OBS, OBS_BODY_TAGS, OTHER, PHASES, PLAN, REVIEWS, RUNS, UPDATED, V150_AIM, V150_BY, V150_DAYS, V150_MIN, V150_ROUGH, V150_TYPES, V150_WARN, box, day, dist_txt, fdate, pace, page, parts_txt, points, rich, score_badge, score_cls, table, v150_cls, v150_delta, v150_review, v150_txt, v150_weekly, weekly_km
+from .common import shown, CLIMB_GRADE, CLIMB_SEG, DATA, DAYS, DIST_U, TEAM, team_txt, OBS, OBS_BODY_TAGS, OTHER, PHASES, PLAN, REVIEWS, RUNS, UPDATED, V150_AIM, V150_BY, V150_DAYS, V150_MIN, V150_ROUGH, V150_TYPES, V150_WARN, box, day, dist_txt, fdate, pace, page, parts_txt, points, rich, score_badge, score_cls, table, v150_cls, v150_delta, v150_review, v150_txt, v150_weekly, weekly_km
 from .load import BUCKETS, BUCKET_I, BUCKET_NAME, lb_bullet, mix_cell
 from .fitness import rep_hrr_cell
 from .races import QUAL_FAST_ZERO, QUAL_HR_ZERO, QUAL_SLOW_ZERO, QUAL_TOL, race_execution, race_rating, rating_badge
@@ -125,7 +125,8 @@ RUNS_LEGEND = (f'<div id="runs-legend" data-toc="Runs tables"><b>Runs tables</b>
                '<li><b>≈</b>: rough, less than 30 min measured (shorter than a plain 40-min run), so it can be noise. Hover for the minutes.</li></ul>'
                + drift_fold() + '</li>'
                '<li><b>HR ↓</b> (last column, quality sessions): median HR drop in the minute after each rep of the main set, while jogging; hover for each rep. '
-               'Bigger = faster recovery; compare the same kind of session only. More on <a href="fitness.html#rep-recovery">Fitness → Recovery between reps</a>.</li>'
+               'Bigger = faster recovery; compare the same kind of session only.'
+               + (' More on <a href="fitness.html#rep-recovery">Fitness → Recovery between reps</a>.' if shown("fitness.html") else "") + '</li>'
                '</ul></div>')
 
 

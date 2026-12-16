@@ -537,6 +537,26 @@ def no_hr_box():
                "(see <a href=\"guide.html\">the setup page</a>).</p>")
 
 
+# Pages left out for this athlete: nothing to show, and nothing coming that a box could promise. Not built, not in the
+# header nor the overview's links (template.LEFT_OUT, which already holds the pages of modules that are off). A page
+# whose data is only on its way (the history not in yet, the first few runs) stays, with a box saying what fills it.
+HR_SETTLED_RUNS = 8  # from this many runs with their detailed files and none with heart rate, the athlete runs without it
+NO_HR_FOR_GOOD = len(RUNS) >= HR_SETTLED_RUNS and HAS_STREAMS and not HAS_HR
+TEAM_HR = any(a.get("hr10") for a in OTHER if TEAM.get(a["sport"], {}).get("play_hr"))  # the match tabs on Load
+LEFT_OUT_WHY = {page: why for page, why, out in (
+    ("strength.html", "appears with your first gym session", not STRENGTH),
+    ("reviews.html", "appears with your first plan, review or observation", not (PLAN["weeks"] or REVIEWS or OBS)),
+    ("fitness.html", "appears with your first run with heart rate", NO_HR_FOR_GOOD),
+    ("load.html", "appears with your first run with heart rate", NO_HR_FOR_GOOD and not TEAM_HR),
+) if out and page not in template.LEFT_OUT}
+template.LEFT_OUT |= set(LEFT_OUT_WHY)
+
+
+def shown(filename):
+    """Is this page built (and linked) for this athlete?"""
+    return filename not in template.LEFT_OUT
+
+
 def win_panes(group, panes, default=None):
     """One block per time window [(value, label, html)]; `default` (a value, else the first) is shown, the rest start hidden. Switched by win_toggle."""
     default = default or panes[0][0]

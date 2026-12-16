@@ -14,8 +14,7 @@ import sys
 sys.dont_write_bytecode = True  # no __pycache__ in build/pages/
 
 import template  # noqa: E402
-from config import MODULES  # noqa: E402
-from pages.common import ROOT  # noqa: E402
+from pages.common import LEFT_OUT_WHY, ROOT, shown  # noqa: E402
 from pages.fitness import fitness  # noqa: E402
 from pages.history import history  # noqa: E402
 from pages.load import load_page  # noqa: E402
@@ -35,8 +34,13 @@ def main():
              ("history.html", history), ("plan.html", plan_page), ("reviews.html", reviews_page), ("index.html", overview))
     written = []
     for name, fn in pages:
-        if template.MODULE_PAGES.get(name, "") and template.MODULE_PAGES[name] not in MODULES:
-            continue  # that module is off (config.json → modules)
+        if not shown(name):  # a module that's off, or nothing to show for this athlete (pages/common.py → LEFT_OUT_WHY)
+            if name == "load.html" and name in LEFT_OUT_WHY:
+                fn()  # still writes data/load.json (no verdict without heart rate), which the overview and the reviews read
+            if (ROOT / name).exists():  # built before: an old link or bookmark would open stale numbers
+                (ROOT / name).unlink()
+                print("removed", name, f"({LEFT_OUT_WHY.get(name, 'its module is off')})")
+            continue
         (ROOT / name).write_text(fn())
         print("wrote", name)
         written.append(name)

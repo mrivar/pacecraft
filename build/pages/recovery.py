@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from html import escape
 
 
-from .common import HEALTH, HEALTH_SRC, HRV_MIN_NIGHTS, HRV_WINDOW, RUNS, RUNS_DOC, UPDATED, card, ms, pace, page, run_sub, slot, table, tiles
+from .common import shown, HEALTH, HEALTH_SRC, HRV_MIN_NIGHTS, HRV_WINDOW, RUNS, RUNS_DOC, UPDATED, card, ms, pace, page, run_sub, slot, table, tiles
 
 
 # ══ recovery.html ════════════════════════════════════════════════════════════
@@ -105,7 +105,7 @@ def recovery():
     body = f"""
 <h1>Recovery</h1>
 <p class="lede">How you're absorbing the training: nightly HRV, resting HR and sleep from {HEALTH_SRC} since {start}, and how they line up with how runs went.
-What the training is made of is on <a href="load.html">Load</a>.
+{'What the training is made of is on <a href="load.html">Load</a>.' if shown("load.html") else ""}
 This page is meant to grow: the relationship between readiness and run quality only becomes reliable with months of data.</p>
 <h2>Readiness</h2>
 {tiles([
@@ -128,7 +128,7 @@ This page is meant to grow: the relationship between readiness and run quality o
 <p class="sub">For each run since {start}: that morning's HRV and resting HR{residual_txt}</p>
 {ready_card}
 <div class="card">{table(cols, rows, num_cols=range(3, len(cols)))}</div>
-<p class="small">The observations log (illness, pain, HRV dips, tests) is on <a href="reviews.html#observations">Reviews</a>, in its own section after the training reviews.</p>
+{'<p class="small">The observations log (illness, pain, HRV dips, tests) is on <a href="reviews.html#observations">Reviews</a>, in its own section after the training reviews.</p>' if shown("reviews.html") else ""}
 """
     script = r"""
 lineChart($('#c-hrv'),{height:260,x:{type:'time'},y:{fmt:'ms',title:'ms'},ranges:[{color:'var(--s1)',points:DATA.hrvRange}],
