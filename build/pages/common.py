@@ -849,10 +849,13 @@ def v150_trailing():
 
 
 def v150_review(hist, weeks):
-    """(value at the end of the last reviewed week, change since the week before the first), sec/km; either may be None."""
+    """(value at the end of the last reviewed week in sec/km, change since the week before the first); either may be None.
+    The change is taken between the paces as shown (whole seconds per displayed unit, as pace() rounds them), so it always
+    matches the two paces on the page: 353.4 → 351.7 reads 5:53 → 5:52, −1 s, not the exact −1.7 rounded to −2."""
     now = hist.get(weeks[-1])
     prev = hist.get((date.fromisoformat(weeks[0]) - timedelta(days=7)).isoformat())
-    return now, (now - prev if now is not None and prev is not None else None)
+    shown_s = lambda y: round(y * KM_PER_UNIT) if IMPERIAL else round(y)
+    return now, (shown_s(now) - shown_s(prev) if now is not None and prev is not None else None)
 
 
 def v150_cls(y):
