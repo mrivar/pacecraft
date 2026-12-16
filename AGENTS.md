@@ -53,6 +53,24 @@ wins. Then use the docs below as needed.
 - Ask before anything that writes to the athlete's accounts (watch calendar, Hevy routines): propose, discuss, then
   send once they say yes.
 
+## Skills
+
+The procedures for the recurring jobs. When the athlete asks for one of these (in any words), **read its `SKILL.md`
+and follow it step by step**; its paths are relative to the engine. Claude Code also lists them as commands
+(`/sports-refresh`…, through `.claude/skills`); other agents start here.
+
+| The athlete says | Follow |
+|---|---|
+| “Set me up”, “the archive is here”, “I changed watch”, “my runs stopped coming in”; or no `config.json` yet | [skills/sports-setup/SKILL.md](skills/sports-setup/SKILL.md) |
+| “I want a plan for …”, a new goal, start over | [skills/sports-plan/SKILL.md](skills/sports-plan/SKILL.md) |
+| “Update my pages”, sync the watch or Strava, before any review | [skills/sports-refresh/SKILL.md](skills/sports-refresh/SKILL.md) |
+| “How did the week go?”, “my calf hurts”, “I finished my race”, missed runs, put sessions on the watch | [skills/sports-run-review/SKILL.md](skills/sports-run-review/SKILL.md) |
+| “How's the gym going?”, change the strength plan | [skills/sports-strength-review/SKILL.md](skills/sports-strength-review/SKILL.md) |
+| “Put my pages on a server”, a Refresh button, reach them from anywhere | [skills/sports-server/SKILL.md](skills/sports-server/SKILL.md) |
+| “Update pacecraft”, pull the latest version | [skills/sports-upgrade/SKILL.md](skills/sports-upgrade/SKILL.md) |
+
+A new skill goes in this table and in `build/guide.py → ASK` (the build warns when one is missing).
+
 ## Layout
 
 ```

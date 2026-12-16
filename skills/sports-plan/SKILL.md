@@ -1,6 +1,6 @@
 ---
 name: sports-plan
-description: Say "I want a plan for ..." - Build a training plan with the athlete - the first one, or a new one for a new goal (a race, a distance, a comeback, base building). Starts from what the last 12 weeks of running show, agrees the goal, days and constraints, shows a draft of the whole plan (phases, weekly km, long runs, quality, strength) and writes data/plan.json only after the athlete says yes. Use when the user wants a plan, a new plan, a plan for a race, or to start over; the weekly adjustments of an existing plan are sports-run-review.
+description: pacecraft skill. Say "I want a plan for ..." - Build a training plan with the athlete - the first one, or a new one for a new goal (a race, a distance, a comeback, base building). Starts from what the last 12 weeks of running show, agrees the goal, days and constraints, shows a draft of the whole plan (phases, weekly km, long runs, quality, strength) and writes data/plan.json only after the athlete says yes. Use when the user wants a plan, a new plan, a plan for a race, or to start over; the weekly adjustments of an existing plan are sports-run-review.
 argument-hint: "[goal, e.g. 'Valencia half 15 March', 'first marathon in autumn', 'back after injury']"
 ---
 

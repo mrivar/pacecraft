@@ -1,6 +1,6 @@
 ---
 name: sports-server
-description: Say "Put my pages on a server" - Set up server mode - the pages on a VPS, an always-on box at home or a Mac, opened from the phone anywhere, with a Refresh button (plain refresh, or the agent for MCP sources). Asks where it runs and who reaches it (private network or a public address with a password), installs the service (build/serve.py --install), sets up access, the optional agent refresh and git sync, then checks it from the phone. Use when the athlete wants their pages online, on a server, reachable from anywhere, or a refresh button; or to change, move or remove that setup.
+description: pacecraft skill. Say "Put my pages on a server" - Set up server mode - the pages on a VPS, an always-on box at home or a Mac, opened from the phone anywhere, with a Refresh button (plain refresh, or the agent for MCP sources). Asks where it runs and who reaches it (private network or a public address with a password), installs the service (build/serve.py --install), sets up access, the optional agent refresh and git sync, then checks it from the phone. Use when the athlete wants their pages online, on a server, reachable from anywhere, or a refresh button; or to change, move or remove that setup.
 ---
 
 Set up `build/serve.py` with the athlete. **Read `docs/server.md` first**: what the button does, the hosts, the

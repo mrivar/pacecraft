@@ -106,10 +106,12 @@ def jload(p: Path, default):
 
 
 def check_skills():
-    """Skills in skills/ that the 'What you can ask' table doesn't mention, and names in it that aren't skills."""
+    """Skills in skills/ that the 'What you can ask' table doesn't mention, names in it that aren't skills, and
+    skills that AGENTS.md → Skills doesn't point to (agents other than Claude Code find them only there)."""
     have = {p.parent.name for p in (ENGINE / "skills").glob("*/SKILL.md")}
     named = {s for _, _, s in ASK if s}
-    return sorted(have - named), sorted(named - have)
+    agents = (ENGINE / "AGENTS.md").read_text()
+    return sorted(have - named), sorted(named - have), sorted(s for s in have if f"skills/{s}/SKILL.md" not in agents)
 
 
 # ── setup state ──────────────────────────────────────────────────────────────
@@ -499,11 +501,13 @@ def main():
         print(list_text())
         return
     (ROOT / "guide.html").write_text(render())
-    missing, unknown = check_skills()
+    missing, unknown, unlisted = check_skills()
     for s in missing:
         print(f"warning: skill {s} isn't in guide.py → ASK: add what to say for it")
     for s in unknown:
         print(f"warning: guide.py → ASK names {s}, which isn't in skills/")
+    for s in unlisted:
+        print(f"warning: skill {s} isn't in AGENTS.md → Skills: add a row for it")
     print("wrote guide.html")
 
 

@@ -1,6 +1,6 @@
 ---
 name: sports-setup
-description: Say "Set me up" / "the archive is here" - Welcome and set up a new athlete - explain what pacecraft does and the steps ahead, start the run-history download first, ask the essentials a few at a time, connect their apps, pull their recent runs so the pages work the same day, estimate heart-rate zones, and end with what they came for (usually a first plan, via sports-plan). Keeps a setup page (guide.html) current and can be resumed. Use when the user asks to set up, install or start pacecraft, when there is no config.json in the project folder (whatever they asked for), when data/setup.json is not done, or when they changed watch or phone or their runs stopped coming in (step 2: the route).
+description: pacecraft skill. Say "Set me up" / "the archive is here" - Welcome and set up a new athlete - explain what pacecraft does and the steps ahead, start the run-history download first, ask the essentials a few at a time, connect their apps, pull their recent runs so the pages work the same day, estimate heart-rate zones, and end with what they came for (usually a first plan, via sports-plan). Keeps a setup page (guide.html) current and can be resumed. Use when the user asks to set up, install or start pacecraft, when there is no config.json in the project folder (whatever they asked for), when data/setup.json is not done, or when they changed watch or phone or their runs stopped coming in (step 2: the route).
 argument-hint: "[what they want, e.g. 'a plan for the Valencia half']"
 ---
 

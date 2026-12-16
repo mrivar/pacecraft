@@ -1,6 +1,6 @@
 ---
 name: sports-refresh
-description: Say "Update my pages" - Refresh the running pages with new data. Pulls new runs, their FIT files, shoes, other sports, training effect and daily health from the athlete's connectors (config.json → sources; Strava MCP, COROS MCP, intervals.icu, Hevy…) into dated snapshots, then runs build/refresh.py and checks the pages visually. Use whenever the user asks to update or refresh the sports / running / training pages, sync Strava or COROS, or before any training review. Not for changing the plan (that's sports-run-review).
+description: pacecraft skill. Say "Update my pages" - Refresh the running pages with new data. Pulls new runs, their FIT files, shoes, other sports, training effect and daily health from the athlete's connectors (config.json → sources; Strava MCP, COROS MCP, intervals.icu, Hevy…) into dated snapshots, then runs build/refresh.py and checks the pages visually. Use whenever the user asks to update or refresh the sports / running / training pages, sync Strava or COROS, or before any training review. Not for changing the plan (that's sports-run-review).
 argument-hint: "[optional: date range or 'health only']"
 ---
 
