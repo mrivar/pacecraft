@@ -41,6 +41,27 @@ only on its way stays, with a box saying what fills it.
 The load balance is still computed when Load is left out: `data/load.json` (no verdict without heart rate) is read by the
 overview and the reviews.
 
+**Sections left out** (`common.py → section()`, worked out in Python at every build, no setting): the same rule inside a
+page. A section with nothing to show yet isn't on the page and has no entry in the page index; when it will fill in by itself,
+one line in **Later on this page** (before Sources, folded past 8 lines) says with what. Its Sources entries go with it
+(`PAGE_SOURCES` entries tagged with the section). The charts' own "Nothing to show yet" is only a fallback. A general check in
+`check_pages.py` fails on any table with only its header row.
+
+| Page › section | Shown when | Otherwise |
+|---|---|---|
+| Races › Race pace by distance | best efforts or races at 2+ distances of 5 km or more | later line (with a 10K best; without one, the text above says it) |
+| Races › 10K times, Half-marathon times | a race at that distance (each chart on its own) | later line |
+| Races › All races | a race | later line: how to name a race |
+| Races › Build-ups | a half or full marathon | later line |
+| Races › Trail races | a trail race, or 3 hilly runs since `recent_from` | later line |
+| Strength › Effort: per-session HR, rest, load, by focus | a gym session recorded on the watch | later line; the RPE tip stays, under "Effort" |
+| Strength › Breaks | a break (gym; climbing only for a climber) | "No break of 21+ days since …" |
+| History › Breaks | a break of 3+ weeks | "No break … since your first run" after 8 weeks of runs, nothing before |
+| Fitness › Drift | a steady run of 55 min or more | a box saying what fills it, as Pace at 150 bpm |
+| Load › Activities | an activity with heart rate | later line |
+| Recovery › Readiness vs. how runs went | a run since the health data starts | later line |
+| Reviews › a review's runs | a run or match in its weeks | "No runs or matches in these weeks." |
+
 **Header** (`template.py`): two groups (`NAV_GROUPS`), **Train** (Overview · Plan · Reviews) and
 **Analyse** (Load · Recovery · Fitness · Strength · Races · History), pages left out (below) not shown; then the
 *Seasons / Years* switch (pages that use it) and the theme icon. When the links don't fit (phones) the header becomes

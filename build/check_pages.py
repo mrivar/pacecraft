@@ -66,6 +66,30 @@ def links_ok(b: Built):
             for t in sorted(set(re.findall(r'href="([a-z_]+\.html)', (b.root / f"{p}.html").read_text()))) if not (b.root / t).exists()]
 
 
+def no_empty_tables(b: Built):
+    """On every page of every scenario: no table with only its header row (a section with nothing yet waits: common.section)."""
+    out = []
+    for p in PAGES:
+        if (b.root / f"{p}.html").exists():
+            parts = re.split(r"<h[234][^>]*>(.*?)</h[234]>", (b.root / f"{p}.html").read_text(), flags=re.S)
+            out += [f"{p}.html has a table with no rows under “{re.sub(r'<[^>]+>', '', parts[k - 1]).strip()}”"
+                    for k in range(2, len(parts), 2) if "<tbody></tbody>" in parts[k]]
+    return out
+
+
+def later(page, *titles):
+    """These sections of the page wait for data: listed under "Later on this page", their own heading not on the page."""
+    def check(b: Built):
+        f = b.root / f"{page}.html"
+        if not f.exists():
+            return [f"{page}.html isn't built"]
+        raw = f.read_text()
+        block = raw[raw.find('id="later"'):] if 'id="later"' in raw else ""
+        return ([f"{page}.html doesn't list {t!r} under Later on this page" for t in titles if f"<b>{html.escape(t, quote=False)}</b>" not in block]
+                + [f"{page}.html still shows the section {t!r}" for t in titles if re.search(rf"<h[23][^>]*>{re.escape(html.escape(t, quote=False))}</h[23]>", raw)])
+    return check
+
+
 def tabs(page, *keys):
     """The page's tabs, in this order."""
     def check(b: Built):
@@ -194,8 +218,10 @@ GROUPS = [
         Scenario("no_runs_plan_started", "The plan has started", "And no run done yet.", options="runs=none", checks=(all_weeks, tiles(TILES[1:4]), says("index", "No runs yet", "Next up:"))),
     ]),
     ("First runs", "The pages filling in.", [
-        Scenario("first_run_phone_only", "First run, phone only", "No heart rate, sleep or gym.", options="runs=1 hr=none health=off gym=off", checks=(no_hr_explained, tiles(TILES[1:]), says("index", "needs a run with heart rate", "needs a watch that measures HRV"), says_not("index", "No runs yet"))),
-        Scenario("first_run_with_watch", "First run, with a watch", "", options="runs=1", checks=(tiles(TILES[2:3]), says("index", "few activities", "7 more steady runs with heart rate to go"), says_not("index", "No runs yet"))),
+        Scenario("first_run_phone_only", "First run, phone only", "No heart rate, sleep or gym.", options="runs=1 hr=none health=off gym=off", checks=(no_hr_explained, tiles(TILES[1:]), says("index", "needs a run with heart rate", "needs a watch that measures HRV"), says_not("index", "No runs yet"),
+                         later("races", "All races", "10K times", "Half-marathon times", "Build-ups before long races", "Trail races"), says_not("history", "Breaks"))),
+        Scenario("first_run_with_watch", "First run, with a watch", "", options="runs=1", checks=(tiles(TILES[2:3]), says("index", "few activities", "7 more steady runs with heart rate to go"), says_not("index", "No runs yet"),
+                         later("races", "All races", "10K times", "Half-marathon times", "Build-ups before long races", "Trail races"), says("fitness", "No steady run of 55 min or more yet"))),
         Scenario("eight_runs", "Eight runs", "The first with a value on every tile.", options="runs=8", checks=(tiles(),)),
         Scenario("eight_runs_phone_only", "Eight runs, phone only", "No heart rate yet, so no Load or Fitness page.", options="runs=8 hr=none health=off gym=off",
                  checks=(no_hr_left_out, left_out("strength", "recovery"), says_not("index", "Strength ("))),
@@ -218,7 +244,9 @@ GROUPS = [
     ]),
     ("Everything in place", "A year of data and a plan under way.", [
         Scenario("demo", "The full demo", "", options="", checks=(all_weeks, says_not("load", ASSUMED), says("plan", "Routines · since", "What you did in the gym"),
-                                                                 says("strength", "Plan → Gym"), says_not("strength", "Priorities, in order", "Leg days"))),
+                                                                 says("strength", "Plan → Gym"), says_not("strength", "Priorities, in order", "Leg days"),
+                                                                 later("races", "Trail races"), later("strength", "Heart rate, rest and load per session"),
+                                                                 says("history", "No break of 3+ weeks since your first run"), says("strength", "No break of 21+ days since"))),
         Scenario("load_just_outside", "Easy running just under target", "Within the margin: said, but no warning.", (easy_target(3),), (easy_is("near_short"), says("load", "Close to target, low aerobic a little low", "nothing to change"), says("index", "28 days · close to target"), says_not("load", "Balanced for", "Too little easy running"))),
         Scenario("load_well_outside", "Easy running well under target", "The load advice shows.", (easy_target(10),), (easy_is("short"), says("load", "Too little easy running"), says_not("index", "close to target"))),
         Scenario("load_taper", "Taper week", "The load mix isn't judged.", options="plan=taper", checks=(mix_shown_not_judged, says("load", "This is a taper week"), says("index", "taper week: not judged"))),
@@ -256,7 +284,7 @@ def check(s: Scenario, root: Path):
         return [str(e)]
     fails = [] if s.warns is None else need(("⚠" in said) == bool(s.warns) and s.warns in said, f"validate.py should warn about {s.warns!r}, said: {said.strip()}")
     built = Built(root)
-    return fails + [f for c in (sane, links_ok, *s.checks) for f in c(built)]
+    return fails + [f for c in (sane, links_ok, no_empty_tables, *s.checks) for f in c(built)]
 
 
 def custom(words, start: str | None):

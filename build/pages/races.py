@@ -10,7 +10,7 @@ from html import escape
 
 from config import EFF_U, FT_PER_M, GRADE_K, GRADE_U, IMPERIAL, KM_PER_UNIT, REF_HR, VAM_U
 from .no_runs import no_runs_box
-from .common import RECENT, CLIMB_GRADE, CLIMB_SEG, DAYS, DIST_U, D_KM, ELEV_U, HEALTH, PACE_U, PERIODS, PLAN, RACES_DOC, RUNS, RUNS_DOC, TODAY, UPDATED, best_efforts, race_exponent, box, by_period, card, day, dist_txt, dur, elev_txt, km_in_window, ms, pace, page, parse_time, parts_txt, period_keys, period_of, race_distance, rich, score_badge, slot, table, tiles, when_txt
+from .common import section, RECENT, CLIMB_GRADE, CLIMB_SEG, DAYS, DIST_U, D_KM, ELEV_U, HEALTH, PACE_U, PERIODS, PLAN, RACES_DOC, RUNS, RUNS_DOC, TODAY, UPDATED, best_efforts, race_exponent, box, by_period, card, day, dist_txt, dur, elev_txt, km_in_window, ms, pace, page, parse_time, parts_txt, period_keys, period_of, race_distance, rich, score_badge, slot, table, tiles, when_txt
 
 
 # ══ races.html ═══════════════════════════════════════════════════════════════
@@ -18,6 +18,7 @@ from .common import RECENT, CLIMB_GRADE, CLIMB_SEG, DAYS, DIST_U, D_KM, ELEV_U, 
 TRAIL_CLIMB_M = 100   # effort-km: 1 km per this many metres of climbing (a personal factor couldn't be fitted yet: README)
 TRAIL_REF_HR = 170    # effort-km/h is shifted to this HR along the HR/speed slope (races sit at 165-175)
 HILL_M_PER_KM, HILL_MIN_KM = 25, 3   # hilly training runs in the trail table: at least this steep and this long
+TRAIL_MIN_HILLS = 3                  # no trail race yet: the trail section shows from this many hilly runs
 CLIMB_RULE = f"1 mi per {TRAIL_CLIMB_M * 5.28:.0f} ft" if IMPERIAL else f"1 km per {TRAIL_CLIMB_M} m"  # the effort-distance rule, as shown
 SLOPE = RUNS_DOC.get("hr_speed_slope") or 29.3  # bpm per m/s, between-run (metrics.py → pooled_slope)
 
@@ -193,8 +194,13 @@ def races_page():
     data = {"endurance": {"races": race_pts, "riegel": riegel, "mine": mine, "coros": coros, "prs": pr_pts},
             "p10": prog[10], "p10pr": pr_line(prog[10]), "p21": prog[21], "p21pr": pr_line(prog[21]), "trail": trail_pts, "hills": hill_pts,
             "climb": [{"year": y, "race": race, "points": p} for (y, race), p in sorted(climb_pts.items())], "climbTrend": climb_trend(climb_pts)}
-    steep = max((e for e in trail_efforts() if e["race"]), key=lambda e: e["gain"] / e["km"], default=None)
+    trail = trail_efforts()
+    trail_ready = any(e["race"] for e in trail) or len(trail) >= TRAIL_MIN_HILLS
+    end_dists = {round(p["x"], 1) for p in race_pts + pr_pts if p["x"] >= 4.5}
+    steep = max((e for e in trail if e["race"]), key=lambda e: e["gain"] / e["km"], default=None)
     steepest = f' (the steepest race: {escape(steep["name"])}, {steep["gain"] / steep["km"] * GRADE_K:.0f} {GRADE_U})' if steep else ""
+    p_cards = (section("races.html", card("c-p10", "10K times", "Dots are races; the line is your best time to date. Lower is faster."), prog[10], "10K times", "with your first 10K race")
+               + section("races.html", card("c-p21", "Half-marathon times", "Dots are races; the line is your best time to date."), prog[21], "Half-marathon times", "with your first half-marathon race"))
     endurance_txt = ((f'If race times followed the usual endurance curve (<a href="#sources">Riegel</a>, exponent 1.06), your 10K best of {dur(t10)} would predict\n'
                       f"{dur(t10 * (D_KM['hm'] / 10) ** 1.06)} for the half and {dur(t10 * (D_KM['m'] / 10) ** 1.06)} for the marathon.")
                      + ("\nYour actual bests imply an exponent of " + " and ".join(f"<b>{e:.2f}</b> up to the {n}" for e, n in ((exp_hm, "half"), (exp_m, "marathon")) if e) + "."
@@ -218,26 +224,26 @@ Week-by-week training is on <a href="plan.html">Plan</a>.</p>
 
 <h2>Endurance: how pace holds up with distance</h2>
 <p class="sub">{endurance_txt}</p>
-{card("c-endurance", "Race pace by distance", "Faster is up. Blue dots are road races, orange dots your personal bests" + (", green dots COROS's current predictions" if fit else "") + "; lines are what each model predicts from your 10K best.")}
+{section("races.html", card("c-endurance", "Race pace by distance", "Faster is up. Blue dots are road races, orange dots your personal bests" + (", green dots COROS's current predictions" if fit else "") + "; lines are what each model predicts from your 10K best."),
+         len(end_dists) >= 2, "Race pace by distance",  # no 10K yet: the text above says when it starts
+         f"with best efforts or races at two distances of {dist_txt(5, 'g')} or more" if t10 else None, tag=None if t10 else "endurance")}
 {slot("races.html", "endurance")}
 
 <h2>Results</h2>
-<div class="grid two">
-{card("c-p10", "10K times", "Dots are races; the line is your best time to date. Lower is faster.")}
-{card("c-p21", "Half-marathon times", "Dots are races; the line is your best time to date.")}
-</div>
-<div class="card" id="all-races"><h3>All races</h3><p class="desc">Detected from the "&lt;dist&gt;K &lt;name&gt; &lt;time&gt;" naming convention. <span class="pill tag-trail">trail</span> marks trail races (left out of the endurance analysis, like the races with a grey pill, which says why). Hover a rating for its parts.</p>
+{f'<div class="grid two">{p_cards}</div>' if prog[10] and prog[21] else p_cards}
+{section("races.html", f"""<div class="card" id="all-races"><h3>All races</h3><p class="desc">Detected from the "&lt;dist&gt;K &lt;name&gt; &lt;time&gt;" naming convention. <span class="pill tag-trail">trail</span> marks trail races (left out of the endurance analysis, like the races with a grey pill, which says why). Hover a rating for its parts.</p>
 {table(["Date", "Race", "Rating", "Time", "Pace", "Avg HR", f"Gain ({ELEV_U})"], race_rows, num_cols=(2, 3, 4, 5, 6))}
-<p class="small">{escape(RATING_LEGEND)} Only races with a goal and a plan (since the 2026/27 plan) are rated.</p></div>
+<p class="small">{escape(RATING_LEGEND)} Only races with a goal and a plan (since the 2026/27 plan) are rated.</p></div>""", race_rows, "All races",
+          'with your first race: name the run like "10K Valencia 44:30" (distance, name, time)', tag="races")}
 <div class="card"><h3>Best efforts by season or year</h3><p class="desc">Fastest segment of each distance inside any run (not only races).</p>
 {by_period(lambda m: table([m.capitalize(), "1 km", "5 km", "10 km", "Half"], be_rows[m], num_cols=(1, 2, 3, 4)))}</div>
 
-<h2>Build-ups before long races</h2>
+{section("races.html", f"""<h2>Build-ups before long races</h2>
 <div class="card"><h3>Half and full marathons</h3><p class="desc">Volume in the 12 weeks before each race, and the 4 weeks before the taper (weeks −6 to −2).</p>
 {table(["Date", "Race", f"{DIST_U}/wk 12 wk", f"{DIST_U}/wk peak 4", f"Longest ({DIST_U})", "Runs ≥ 15 km", "Time", "Pace"], build_rows, num_cols=(2, 3, 4, 5, 6, 7))}</div>
-{slot("races.html", "build-ups")}
+{slot("races.html", "build-ups")}""", build_rows, "Build-ups before long races", "after your first half or full marathon", tag="build-ups")}
 
-<h2>Trail races</h2>
+{section("races.html", f"""<h2>Trail races</h2>
 <p class="sub">Trail times can't be compared directly: courses differ in climbing and terrain. "{EFF_U.capitalize()} per hour" (distance + {CLIMB_RULE} of climbing)
 makes them roughly comparable, and <b>at HR {TRAIL_REF_HR}</b> it also takes out how hard each one was run: the same shift along your HR/speed slope
 ({SLOPE:.0f} bpm per m/s) that pace at {REF_HR} bpm uses. That last column is the one to follow for progress. Hilly training runs (≥ {HILL_M_PER_KM * GRADE_K:.0f} {GRADE_U}, {dist_txt(HILL_MIN_KM, "g")} or more, no interval sessions) add points between races;
@@ -250,7 +256,8 @@ It also rises with steepness (on steep ground you gain more height per minute ev
 </div>
 <div class="card">{table(["Date", "Race or run", DIST_U, f"Gain ({ELEV_U})", GRADE_U, "Time", "GAP", f"Climb VAM ({VAM_U})", f"{EFF_U.capitalize()}/h", "Avg HR", f"@ HR {TRAIL_REF_HR}"], trail_rows, num_cols=tuple(range(2, 11)))}
 <p class="small">Pills: how a race was run (race / controlled / easy, races.json → <code>effort</code>), or <i>training</i>. Steep courses read slow on the {CLIMB_RULE} rule{steepest}; a personal climb factor needs more hilly runs with altitude first (docs/metrics.md → Races and trail).</p></div>
-{slot("races.html", "trail")}
+{slot("races.html", "trail")}""", trail_ready, "Trail races",
+          f"with your first trail race, or {TRAIL_MIN_HILLS} hilly runs ({HILL_M_PER_KM * GRADE_K:.0f} {GRADE_U} or steeper, {dist_txt(HILL_MIN_KM, 'g')} or more)", tag="trail")}
 """
     script = r"""
 const E=DATA.endurance;

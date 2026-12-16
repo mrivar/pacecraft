@@ -226,7 +226,8 @@ These move slowly, so read the trend over weeks, not single runs. Race times, PR
 {trend}
 <h2>Drift on long runs</h2>
 <p class="sub">How much speed-per-heartbeat falls from the first to the second half of a steady run (after a 10-min warm-up, strides left out). Under 5% means the run stayed within your aerobic base.{slot("fitness.html", "drift-sub")}</p>
-{card("c-dec", "Drift on steady runs of 55 min or more", f"Since {since_txt(DRIFT)}, races excluded. Runs under 30 min of measured time are left out (too short to read).")}
+{card("c-dec", "Drift on steady runs of 55 min or more", f"Since {since_txt(DRIFT)}, races excluded. Runs under 30 min of measured time are left out (too short to read).") if dec else
+  box("note", "No steady run of 55 min or more yet", "<p>Drift fills in with your first steady run (easy or long, not a race or intervals) of 55 minutes or more with heart rate, one dot per run.</p>")}
 {rep_hrr_section()}
 """
     script = r"""

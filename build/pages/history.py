@@ -258,6 +258,16 @@ def history():
     old_brk = [r for r in brk_rows if r[1] < RECENT]
     brk_cols = ["Last run", "Back on", "Days off", f"{DIST_U}/wk before", f"{DIST_U}/wk after"]
 
+    new_brk = [r for r in brk_rows if r[1] >= RECENT]
+    if brk_rows:
+        brk_html = f"""<h2>Breaks</h2>
+<div class="card"><h3>Breaks of 3+ weeks</h3><p class="desc">Average weekly {DIST_U} in the 4 weeks before the break and the 4 weeks after returning.{f" Since {RECENT_TXT}; older breaks below." if old_brk and new_brk else ""}</p>
+{table(brk_cols, new_brk, num_cols=(2, 3, 4)) if new_brk else f'<p class="small">None since {RECENT_TXT}.</p>'}
+{details(f"Breaks before {RECENT_TXT} ({len(old_brk)})", table(brk_cols, old_brk, num_cols=(2, 3, 4))) if old_brk else ""}</div>"""
+    elif (end - day(RUNS[0])).days >= 8 * 7:  # a few weeks of runs can't have had one: nothing to say yet
+        brk_html = f'<h2>Breaks</h2><p class="sub">No break of 3+ weeks since your first run ({day(RUNS[0]).strftime("%-d %b %Y")}).</p>'
+    else:
+        brk_html = ""
     tot_km = sum((r.get("distance") or 0) for r in RUNS) / 1000
     longest_run = max(RUNS, key=lambda r: r.get("distance") or 0)
     def so_far(mode):
@@ -296,10 +306,7 @@ Races, PRs and build-ups are on <a href="races.html">Races</a>.{sports_lede(s_ta
 {card("c-years", "Distance by type of run, per season or year", f"Type from the run name plus a few hand overrides; easy vs steady from heart rate. Seasons run 1 Sep → 31 Aug; switch to calendar years at the top. Hover a segment for {DIST_U}.",
       type_table + details("Table: totals", by_period(lambda m: table([m.capitalize(), "Runs", DIST_U, "Hours", f"{DIST_U} per active week", f"Longest ({DIST_U})"], totals[m], num_cols=(1, 2, 3, 4, 5)))))}
 {card("c-monthly", "Monthly distance", "Shaded = breaks of 8+ weeks without running.")}
-<h2>Breaks</h2>
-<div class="card"><h3>Breaks of 3+ weeks</h3><p class="desc">Average weekly {DIST_U} in the 4 weeks before the break and the 4 weeks after returning.{f" Since {RECENT_TXT}; older breaks below." if old_brk else ""}</p>
-{table(brk_cols, [r for r in brk_rows if r[1] >= RECENT], num_cols=(2, 3, 4))}
-{details(f"Breaks before {RECENT_TXT} ({len(old_brk)})", table(brk_cols, old_brk, num_cols=(2, 3, 4))) if old_brk else ""}</div>
+{brk_html}
 {all_sports_table()}
 </section>
 {f'<section data-tab="shoes" hidden>{shoe_html}</section>' if shoe_html else ""}

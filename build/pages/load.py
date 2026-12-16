@@ -11,7 +11,7 @@ from phases import MARGIN, fine_range
 from .weeks import SPIKE_DAYS, SPIKE_OVER, planned_spikes, run_spikes, spike_pct
 from .no_runs import no_runs_box
 from .sports import sport_key
-from .common import DATA, HAS_HR, TEAM, team_txt, RECENT, RECENT_D, RECENT_TXT, HEALTH, OTHER, PACE_U, PERIODS, PHASES, PLAN, RUNS, RUNS_AND, RUNS_PLUS, RUN_TYPES, UPDATED, ZONE_COLOURS, ZONE_NAMES, box, by_period, card, day, details, ms, no_hr_box, pace, page, period_of, table, tiles, when_txt, win_panes, win_toggle, zone_rows
+from .common import section, DATA, HAS_HR, TEAM, team_txt, RECENT, RECENT_D, RECENT_TXT, HEALTH, OTHER, PACE_U, PERIODS, PHASES, PLAN, RUNS, RUNS_AND, RUNS_PLUS, RUN_TYPES, UPDATED, ZONE_COLOURS, ZONE_NAMES, box, by_period, card, day, details, ms, no_hr_box, pace, page, period_of, table, tiles, when_txt, win_panes, win_toggle, zone_rows
 
 
 # ══ load.html: intensity section ═════════════════════════════════════════════
@@ -381,9 +381,10 @@ every 5 s of heart rate adds load (<a href="#sources">Banister TRIMP</a>{", resc
 {card("c-lwk", "Weekly load by bucket", f"Last 26 weeks, {RUNS_PLUS}, in {'COROS load' if watch else 'TRIMP'} units.")}
 <!--coros-load-->
 {card("c-lmo", f"Monthly mix since {RECENT_TXT}", f"Share of each month's load. Dashed line = the base-phase floor for low aerobic ({base_low}%). " + by_period(lambda m: f"Low aerobic has been {min(low_by[m]):.0f}–{max(low_by[m]):.0f}% of each {m}'s load since {RECENT_TXT}." if low_by[m] else "No heart-rate load yet.", "span"))}
-<div class="card"><h3>Activities, last 8 weeks</h3><p class="desc">{"Our load and bucket split next to what the watch reports." if watch else "Load and bucket split per activity."}</p>
-{table(act_cols, rows, num_cols=(2, 4))}
-{details(f"Older activities since {RECENT_TXT} ({len(older)})", table(act_cols, older, num_cols=(2, 4)))}</div>
+{section("load.html", f"""<div class="card"><h3>Activities, last 8 weeks</h3><p class="desc">{"Our load and bucket split next to what the watch reports." if watch else "Load and bucket split per activity."}</p>
+{table(act_cols, rows, num_cols=(2, 4)) if rows else '<p class="small">None in the last 8 weeks.</p>'}
+{details(f"Older activities since {RECENT_TXT} ({len(older)})", table(act_cols, older, num_cols=(2, 4))) if older else ""}</div>""", rows or older,
+          "Activities", "with your first activity with heart rate")}
 {cmp_html}
 """
     data = {"lwk": weekly, "lmo": monthly, "lcmp": cmp_pts, "lfloor": base_low}

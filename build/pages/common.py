@@ -389,22 +389,22 @@ SOURCES = {
     "plews": ("Plews DJ, Laursen PB, Stanley J, Kilding AE, Buchheit M. 2013. Training adaptation and heart rate variability in elite endurance "
               "athletes: opening the door to effective monitoring. <i>Sports Med</i> 43(9):773–781.", None),
 }
-# per page: ([(what it's used for, [source keys])], [(own method or rule of thumb, how it was set)])
+# per page: ([(what it's used for, [source keys])], [(own method or rule of thumb, how it was set)]); an entry may end with
+# a section tag: it is left out while section(…, tag=) keeps that section off the page
 PAGE_SOURCES = {
     "strength.html": (
         [("Estimated 1-rep max: kg × (1 + reps / 30)", ["epley"]),
          ("Estimates from many reps are less accurate; the study advises ≤ 10 reps, this page uses ≤ 12", ["reynolds"]),
          ("RPE and reps in reserve (RPE 10 = failure, 9 = 1 rep left…)", ["zourdos", "helms"]),
-         ("2–3' of rest for heavy compound sets", ["schoenfeld"]),
-         ("Load per gym session: heart-rate TRIMP, as on Load", ["morton"]),
+         ("2–3' of rest for heavy compound sets", ["schoenfeld"], "watch"),
+         ("Load per gym session: heart-rate TRIMP, as on Load", ["morton"], "watch"),
          ("Core: muscle grows about the same from light to heavy loads (~6 to 30+ reps) when sets go near failure", ["schoenfeld_load"]),
          ("Core: ab exercises alone don't reduce belly fat, so visible abs depend mostly on body fat", ["vispute"]),
          ("Core training builds trunk strength a lot but transfers only modestly to performance; in climbers dynamic and isometric core work both helped",
           ["prieske", "saeterbakken_climb"])],
         [("Balance ratios (pull : push, posterior : quads, single-leg, calves and legs sets a week)", "rules of thumb for a runner who lifts, not lab norms"),
          ("Movement patterns, regions and session focus", "grouping by exercise name and the app's muscle groups (from the name when the app has none)"),
-         ("Pairing watch sets with the app's sets, inferred sets", "own method, checked on the Jun–Oct 2026 sessions"),
-         ("Climbing attempts from heart rate", "own method, thresholds chosen on 8 recordings (Nov 2025 – Sep 2026)"),
+         ("Pairing watch sets with the app's sets, inferred sets", "own method, checked on the Jun–Oct 2026 sessions", "watch"),
          ("About 10–12 hard core sets a week; the exercise choice for running and climbing", "rule of thumb from the general volume research, not a core-specific study")]),
     "load.html": (
         [(f"Load: heart-rate TRIMP with exponential weighting ({TRIMP_A} · e<sup>{TRIMP_B} x</sup>, the usual form for {'women' if TRIMP_B < 1.9 else 'men'})", ["morton"]),
@@ -423,13 +423,13 @@ PAGE_SOURCES = {
          ("Heart rate at fixed paces", "own method, same slope; ±4.5% pace windows"),
          ("Recovery between reps", "own rule of thumb: HR drop 60 s after each rep while jogging; a 6+ bpm smaller drop on the last rep with a similar jog = fading")]),
     "races.html": (
-        [("Endurance curve t₂ = t₁ · (d₂ / d₁)<sup>k</sup>; k = 1.06 is the usual value for running", ["riegel"])],
-        [("Your own exponent", "fitted to your best efforts"),
-         ("Typical marathon build-ups (50–70 km a week, several 28–32 km runs)", "common coaching practice, not a single study"),
+        [("Endurance curve t₂ = t₁ · (d₂ / d₁)<sup>k</sup>; k = 1.06 is the usual value for running", ["riegel"], "endurance")],
+        [("Your own exponent", "fitted to your best efforts", "endurance"),
+         ("Typical marathon build-ups (50–70 km a week, several 28–32 km runs)", "common coaching practice, not a single study", "build-ups"),
          (f"{EFF_U.capitalize()} ({'1 mi per 528 ft' if IMPERIAL else '1 km per 100 m'} of climbing)"  # TRAIL_CLIMB_M in races.py
-        , "a common trail rule of thumb; a personal factor could not be fitted yet"),
-         (f"{EFF_U.capitalize()}/h at HR 170", f"own method: shifted along your between-run HR/speed slope, as pace at {REF_HR} bpm"),
-         ("Race rating and the controlled-race time estimate", "own method; weights and thresholds set by hand (2026-11-15), explained under All races")]),
+        , "a common trail rule of thumb; a personal factor could not be fitted yet", "trail"),
+         (f"{EFF_U.capitalize()}/h at HR 170", f"own method: shifted along your between-run HR/speed slope, as pace at {REF_HR} bpm", "trail"),
+         ("Race rating and the controlled-race time estimate", "own method; weights and thresholds set by hand (2026-11-15), explained under All races", "races")]),
     "recovery.html": (
         [("Resting HR as a daily monitoring tool, read against your own normal", ["buchheit"]),
          ("HRV read against your own baseline and its trend, not the absolute number", ["plews"])],
@@ -439,7 +439,8 @@ PAGE_SOURCES = {
     "history.html": (
         [],
         [(f"Run types (easy = {EASY_SHARE:.0%}+ of the time ≤ {LT1} bpm, strides left out)", "the plan's own definition; rules in docs/metrics.md"),
-         (f"Replace a shoe at {dist_txt(SHOE_LIMIT_KM)} (amber from {SHOE_WARN_KM})", "rule of thumb (running shoes are usually retired somewhere around 500–800 km)")]),
+         (f"Replace a shoe at {dist_txt(SHOE_LIMIT_KM)} (amber from {SHOE_WARN_KM})", "rule of thumb (running shoes are usually retired somewhere around 500–800 km)"),
+         ("Climbing attempts from heart rate", "own method, thresholds chosen on 8 recordings (Nov 2025 – Sep 2026)", "attempts")]),
     "reviews.html": (
         [("Drift under 5%", ["friel_drift"])],
         [("Weekly score", "own: easy discipline 40, intensity 25, plan 35 (see Reading this page)"),
@@ -451,7 +452,10 @@ def sources_html(filename):
     """The page's Sources section from PAGE_SOURCES ('' if none)."""
     if filename not in PAGE_SOURCES:
         return ""
-    refs, own = PAGE_SOURCES[filename]
+    gone = HIDDEN[filename]
+    refs, own = ([e[:2] for e in es if len(e) < 3 or e[2] not in gone] for es in PAGE_SOURCES[filename])
+    if not refs and not own:
+        return ""
     if filename == "recovery.html":  # texts that depend on the health data, known only after it is merged
         computed = any(d.get("hrv_range") == "computed" for d in HEALTH["days"])
         y = int(HEALTH["days"][0]["date"][:4]) - 1 if HEALTH["days"] else None
@@ -466,9 +470,40 @@ def sources_html(filename):
     if refs:
         out += '<h3>From the literature</h3><ul class="small">' + "".join(
             f'<li><b>{what}</b>: ' + "; ".join(cite(k) for k in keys) + "</li>" for what, keys in refs) + "</ul>"
-    out += ('<h3>Own methods and rules of thumb</h3><ul class="small">' + "".join(f"<li><b>{what}</b>: {how}.</li>" for what, how in own)
-            + '</ul><p class="small">Definitions of the own methods are in docs/metrics.md.</p></div>')
-    return out
+    if own:
+        out += ('<h3>Own methods and rules of thumb</h3><ul class="small">' + "".join(f"<li><b>{what}</b>: {how}.</li>" for what, how in own)
+                + '</ul><p class="small">Definitions of the own methods are in docs/metrics.md.</p>')
+    return out + "</div>"
+
+
+# Sections that wait for data. A section with nothing to show yet isn't put on the page at all (so it has no entry in the
+# page index either); when it will fill in by itself, a line in "Later on this page" (before Sources) says with what.
+# Decided here, in Python: the charts' own "Nothing to show yet" (template.py) is only the fallback.
+LATER = defaultdict(list)  # per page: [(section title, what brings it)]
+HIDDEN = defaultdict(set)  # per page: tags of the sections left out (their PAGE_SOURCES entries go too)
+
+
+def section(filename, html_, ready, title=None, when=None, tag=None):
+    """html_ when ready; else '' and, given when ("with your first trail race"), a line for the page's "Later on this page"
+    list; tag: that section's Sources entries are left out too. Call it before the page's sources_html()."""
+    if ready:
+        return html_
+    if when:
+        LATER[filename].append((title, when))
+    if tag:
+        HIDDEN[filename].add(tag)
+    return ""
+
+
+def later_html(filename):
+    """The "Later on this page" block: one line per section waiting for data ('' if none). Folded past 8 lines."""
+    items = LATER.pop(filename, [])
+    if not items:
+        return ""
+    lis = '<ul class="small later">' + "".join(f"<li><b>{escape(t)}</b>: {w}.</li>" for t, w in items) + "</ul>"
+    desc = '<p class="desc">These sections fill in by themselves once the data they need arrives.</p>'
+    return ('<h2 id="later">Later on this page</h2><div class="card">' + desc
+            + (details(f"{len(items)} sections", lis) if len(items) > 8 else lis) + "</div>")
 
 
 _H2 = re.compile(r"<h2(\s[^>]*)?>(.*?)</h2>", re.S)
@@ -506,13 +541,17 @@ def auto_slots(page_name, body):
 
 
 def page(filename, title, description, body, data, script, *args, sources=True, **kwargs):
-    """template.page plus the automatic slots, the Sources section (sources=False: the page places sources_html
-    itself) and what plugins added."""
+    """template.page plus the automatic slots, "Later on this page" and the Sources section (sources=False: the page
+    places sources_html itself, after later_html), and what plugins added."""
     body = auto_slots(filename, body)
+    if sources:
+        body += later_html(filename)
     extra = EXTRA[filename]
     if IMPERIAL:  # the engine's own pace labels; the athlete's texts ("4:35/km") are left as written
         body, script = body.replace("min/km", "min/mi"), script.replace("min/km", "min/mi").replace("title:'kg'", "title:'lb'")
-    return template.page(filename, title, description, body + (sources_html(filename) if sources else ""), {**data, **extra["data"]},
+    end = sources_html(filename) if sources else ""
+    HIDDEN.pop(filename, None)
+    return template.page(filename, title, description, body + end, {**data, **extra["data"]},
                          script + "".join(extra["script"]), *args, **kwargs)
 
 

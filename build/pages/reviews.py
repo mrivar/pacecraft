@@ -80,6 +80,8 @@ def review_runs(r):
                 verdict = f'<span class="small">{escape(x["type"])}</span>' + rep_hrr_cell(x)
             rows.append([d, escape(x["name"]), dist_txt(km, ".1f", False), pc, run_v150_cell(x), hr or "–",
                          f'{100 * x["easy_share"]:.0f}%' if x.get("easy_share") is not None else "–", drift_cell(x), verdict])
+    if not rows:
+        return '<p class="small">No runs or matches in these weeks.</p>'
     # the full explanation of these columns is written once on the page (READING_LEGEND); headers link to it
     return hint_th(table(["Date", "Activity", DIST_U, "Pace", f"Pace @{REF_HR}", "Median HR", f"≤ {LT1}", "Drift", ""], rows, num_cols=(2, 3, 4, 5, 6, 7)), {
         f"≤ {LT1}": ("runs-legend", f"share of running time at or below LT1 ({LT1} bpm), strides left out"),

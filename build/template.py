@@ -401,6 +401,7 @@ function legend(container,items){const l=document.createElement('div');l.classNa
    bands:[{x0,x1,text}] shaded x-ranges; hlines:[{y,text}]; x:{type:'time'|'num'|'log',fmt,ticks?}; y:{fmt,invert,min,max,ticks?,title}
    ranges:[{color,points:[{x,lo,hi}]}] shaded y-range bands; crosshair:true snaps across line series */
 function lineChart(root,opts){
+  if(!root)return;  // a section left out for now (common.section): its chart call stays in the script
   // nothing to draw (a new athlete, a section without data yet): say so instead of computing an axis from no points
   if(!opts.series.some(s=>(s.points||[]).length)&&!(opts.ranges||[]).some(r=>(r.points||[]).length)){const p=document.createElement('p');p.className='small';p.textContent='Nothing to show yet.';root.replaceChildren(p);return}
   const draw=()=>{
@@ -461,7 +462,7 @@ function lineChart(root,opts){
 }
 
 /* Stacked columns. opts: cats:[{key,label,title?}], series:[{name,color,values:[...]}], y:{fmt,max?,ticks?}, pct:false, hlines:[{y,text}] */
-function barChart(root,opts){  // series[].hollow: drawn as an outline only (e.g. "no data"); series[].ring: outline colour around a fill that matches the surface
+function barChart(root,opts){if(!root)return;  // series[].hollow: drawn as an outline only (e.g. "no data"); series[].ring: outline colour around a fill that matches the surface
   const draw=()=>{root.replaceChildren();legend(root,opts.series.map(s=>({name:s.name,color:s.color,kind:'sq',hollow:s.hollow,ring:s.ring})));
     const W=Math.max(root.clientWidth,280),H=opts.height||240,m={l:opts.ml||42,r:8,t:10,b:28};
     const svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':opts.aria||''},root);
@@ -490,7 +491,7 @@ function barChart(root,opts){  // series[].hollow: drawn as an outline only (e.g
 }
 
 /* Calendar heatmap of weekly km: rows = years, columns = ISO-ish week index. opts:{weeks:[{y,w,km,start}],max} */
-function calendar(root,opts){
+function calendar(root,opts){if(!root)return;
   const draw=()=>{root.replaceChildren();const years=[...new Set(opts.weeks.map(w=>w.y))].sort();
     const W=Math.max(root.clientWidth,300),lab=opts.lab||36,cell=Math.max(3,Math.min(14,(W-lab)/53-2)),gap=2,rh=Math.max(cell+gap,13),H=years.length*rh+22;
     const svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Weekly running distance by year'},root);

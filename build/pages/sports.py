@@ -11,7 +11,7 @@ from html import escape
 from config import DAY_LOG_SOURCE
 from metrics import ATTEMPT_RISE, ATTEMPT_SMOOTH, DAY_LOG_SPORTS
 
-from .common import GYM_APP, OTHER, OTHER_SPORTS, RUNS, STRENGTH, TEAM, UPDATED, activity_url, by_period, card, day, details, period_of, \
+from .common import section, GYM_APP, OTHER, OTHER_SPORTS, RUNS, STRENGTH, TEAM, UPDATED, activity_url, by_period, card, day, details, period_of, \
     period_start, slot, table
 
 SPORT_TAB_MIN = 5  # sessions a sport needs for a tab of its own; the others share "Other"
@@ -220,6 +220,7 @@ def sport_tabs():
                 + period_table(sp, xs, end) + "\n" + t_html + a_html
                 + f'\n<div class="card"><h3>Sessions</h3><p class="desc">Newest first; ↗ opens the activity.</p>{sessions_table(xs)}</div>')
         tabs.append((k, escape(sport_label(sp)), html))
+    section("history.html", "", att, tag="attempts")  # no attempts read anywhere: their Sources line goes
     if rest:
         xs = sorted(({**x, "sport": sp} for sp in rest for x in sessions[sp]), key=lambda x: x["date"])
         names = ", ".join(f"{sport_label(sp).lower()} ({len(sessions[sp])})" for sp in rest)

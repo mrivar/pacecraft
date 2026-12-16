@@ -9,7 +9,7 @@ from html import escape
 
 from config import BODYWEIGHT_KG, DAY_LOG_SOURCE
 
-from .common import GYM_APP, PHASES, RUNS_AND, TEAM, team_txt, BREAKS_FROM, BREAK_CONTEXT, DIST_U, LB_PER_KG, LEG_ROUTINES, OTHER_SPORTS, RUNS, STRENGTH, STRENGTH_PLANS, STRENGTH_REVIEWS, UPDATED, WEIGHT_U, box, by_period, card, day, details, dist_txt, dur, fdate, ms, page, period_of, period_start, points, rich, slot, sources_html, table, tiles, when_txt, win_panes, win_toggle, wt_txt
+from .common import GYM_APP, section, PHASES, RUNS_AND, TEAM, team_txt, BREAKS_FROM, BREAK_CONTEXT, DIST_U, LB_PER_KG, LEG_ROUTINES, OTHER_SPORTS, RUNS, STRENGTH, STRENGTH_PLANS, STRENGTH_REVIEWS, UPDATED, WEIGHT_U, box, by_period, card, day, details, dist_txt, dur, fdate, ms, page, period_of, period_start, points, rich, slot, table, tiles, when_txt, win_panes, win_toggle, wt_txt
 from .load import load_events, load_scale
 
 
@@ -450,7 +450,10 @@ def strength_page():
     r_days = [day(r) for r in RUNS]
     strip = break_strip([("Running", "var(--s1)", merge_breaks(r_days, end, STRENGTH_BREAK), None),
                          ("Gym", "var(--s2)", gaps, first),
-                         ("Climbing", "var(--s3)", c_gaps, climbs[0] if climbs else None)], end)
+                         *([("Climbing", "var(--s3)", c_gaps, climbs[0])] if climbs else [])], end)
+
+    rpe_box = box("tip", "Log reps in reserve", f"<p>{n_rpe} of {n_sets} working sets have an RPE in {GYM_APP}. Log it on the <b>last set of each exercise</b>: RPE 10 = 0 reps left (failure), 9 = 1, 8 = 2, 7 = 3. "
+                     "A last set at RPE 10 is fine on chest and back; on the leg programme's main lifts it should read 8 (2 in reserve). Once logged, effort × minutes can go into the training load next to " + RUNS_AND.lower() + ".</p>")
 
     # ── session log
     def log_row(x):
@@ -496,37 +499,36 @@ def strength_page():
 {card("c-weeks", "Sessions per week", f"Coloured by the session's focus: the routine's name when it names one area (Chest Day = push, Back Day = pull, Leg Day, Shoulder Day, Abs = core); mixed when it names two (Chest+Legs, Push+Pull), unless one region has at least 80% of the sets. With no area in the name, from the sets: core when at least half are core; else, leaving core, cardio, handstand holds and rotator-cuff sets out, shoulders when at least half are shoulder exercises (press, raises, rear-delt flyes), else the region (legs, push, pull) with at least half (a tie is mixed), else mixed. In the session log, ⚠ marks a named day where under half the sets matched its name. All time: {focus_note}.")}
 <div class="card"><h3>Per season</h3><p class="desc">Per week counts every week of the season up to today (or from the first gym session). Run {DIST_U}/week for context.</p>
 {by_period(season_rows)}</div>
-<div class="card"><h3>Breaks of {STRENGTH_BREAK}+ days</h3><p class="desc">Running, gym and climbing on one time axis since {BREAKS_FROM.strftime("%b %Y")}. A short return doesn't end a break:
+<div class="card"><h3>Breaks of {STRENGTH_BREAK}+ days</h3><p class="desc">Running, gym{" and climbing" if climbs else ""} on one time axis since {BREAKS_FROM.strftime("%b %Y")}. A short return doesn't end a break:
 two breaks count as one when the return between them lasted {BREAK_RETURN_DAYS} days or less, or {BREAK_RETURN_N} sessions or fewer, and a short return followed by {BREAK_TAIL}+ more days off stays in the break too.
 Coloured = doing the sport, dashed = a break, ticks inside it = the short returns. Days = the whole span. Hover for details; running breaks with the {DIST_U} before and after are on <a href="history.html">History</a>.</p>
 {strip}
 <div style="margin-top:14px"><h4>Gym</h4><p class="desc">Between two gym sessions.{slot("strength.html", "gym-breaks-desc")}</p>
-{table(["Last session", "Back on", "Days", "Why"], gap_rows, num_cols=(2,))}</div>
-<div style="margin-top:14px"><h4>Climbing</h4><p class="desc">Between two climbing days ({DAY_LOG_SOURCE} or the watch).</p>
-{table(["Last session", "Back on", "Days"], c_gap_rows, num_cols=(2,))}</div></div>
+{table(["Last session", "Back on", "Days", "Why"], gap_rows, num_cols=(2,)) if gap_rows else f'<p class="small">No break of {STRENGTH_BREAK}+ days since your first session ({first.strftime("%-d %b %Y")}).</p>'}</div>
+{f"""<div style="margin-top:14px"><h4>Climbing</h4><p class="desc">Between two climbing days ({DAY_LOG_SOURCE} or the watch).</p>
+{table(["Last session", "Back on", "Days"], c_gap_rows, num_cols=(2,)) if c_gap_rows else f'<p class="small">No break of {CLIMB_BREAK}+ days since your first climb ({climbs[0].strftime("%-d %b %Y")}).</p>'}</div>""" if climbs else ""}</div>
 <h2>Balance</h2>
 <p class="sub">Injury-proofing first: the ratios below are rules of thumb for a runner who lifts, not lab norms. Green = at or past the aim.</p>
 <div class="card"><div id="w-bal"></div>{win_panes("bal", bal_panes)}</div>
 {card("c-patterns", "Leg work by movement, per month", "Working sets. Hinge and single-leg work build the hamstrings, glutes and hip control that running needs; squats and leg presses mostly the quads.")}
 {legs_html}
-<h2>Effort and heart rate</h2>
-{card("c-sess", "One session, set by set", f"Heart rate from the watch; shaded = a set. Hover for the exercise. Watch sets are paired with {GYM_APP}'s in order, or by reps and weight when the counts differ; "
+<h2 id="effort">{"Effort and heart rate" if timed else "Effort"}</h2>
+{section("strength.html", f"""{card("c-sess", "One session, set by set", f"Heart rate from the watch; shaded = a set. Hover for the exercise. Watch sets are paired with {GYM_APP}'s in order, or by reps and weight when the counts differ; "
       f"a set not pressed on the watch is placed at the heart-rate spike where it should be ({n_inferred} so far); {n_untimed} {GYM_APP} sets had no clear spike and stay untimed. Pick a session above the chart.")}
-{f"""<div class="card"><h3>Probably missing in {GYM_APP}</h3><p class="desc">Sets the watch recorded that no {GYM_APP} set matches (by order, reps and weight). Watch weights and reps are as typed or counted on the watch, so treat these as hints.</p>
-{table(["Date", "Session", "After", "Watch says", "Minute"], extra_rows, num_cols=(4,))}</div>""" if extra_rows else ""}
+{f'''<div class="card"><h3>Probably missing in {GYM_APP}</h3><p class="desc">Sets the watch recorded that no {GYM_APP} set matches (by order, reps and weight). Watch weights and reps are as typed or counted on the watch, so treat these as hints.</p>
+{table(["Date", "Session", "After", "Watch says", "Minute"], extra_rows, num_cols=(4,))}</div>''' if extra_rows else ""}
 <div class="card"><h3>Rest and effort by movement</h3><p class="desc">Sets paired with {GYM_APP} since {w0.strftime("%b %Y")}. Rest = until the next set started (pauses over {REST_MAX // 60}' left out).
 Peak HR = highest in the set and the {20} s after it; drop = how far HR fell in the first minute of rest. For strength, heavy compound sets want 2–3' of rest; under {SHORT_REST} s suits accessories.</p>
 {table(["Movement", "Sets", "Set time", "Median rest", f"Rests < {SHORT_REST} s", "Peak HR", "HR drop 1'"], mv_rows, num_cols=(1, 2, 3, 4, 5, 6))}</div>
 {card("c-gload", "Load per gym session", f"From heart rate, the same way as runs{' and ' + team_txt(sep=' and ') if TEAM else ''}, in COROS units. For scale, an easy run since {w0.strftime('%b %Y')}: {data['easyLoad'] or '–'}. Heart rate misses most of what lifting costs the muscles, so this is the floor of a session's cost, not the whole of it.")}
 <div class="grid two">
 <div class="card"><h3>By focus</h3>{table(["Focus", "Sessions", "Avg HR", "Max HR", "Load", "Median rest"], focus_rows, num_cols=(1, 2, 3, 4, 5))}</div>
-{box("tip", "Log reps in reserve", f"<p>{n_rpe} of {n_sets} working sets have an RPE in {GYM_APP}. Log it on the <b>last set of each exercise</b>: RPE 10 = 0 reps left (failure), 9 = 1, 8 = 2, 7 = 3. "
-     "A last set at RPE 10 is fine on chest and back; on the leg programme's main lifts it should read 8 (2 in reserve). Once logged, effort × minutes can go into the training load next to " + RUNS_AND.lower() + ".</p>")}
-</div>
+{rpe_box}
+</div>""", bool(timed), "Heart rate, rest and load per session", "when your watch records your gym sessions (strength mode)", tag="watch")}
+{"" if timed else rpe_box}
 <h2>Sessions</h2>
 <div class="card"><h3>Latest 15</h3>{table(log_head, rows_all[:15], num_cols=(3, 4, 5))}
 {details(f"All {len(rows_all)} sessions", table(log_head, rows_all[15:], num_cols=(3, 4, 5)))}</div>
-{sources_html("strength.html")}
 """
     script = OLD_LINKS_JS + win_toggle("bal", bal_panes) + r"""
 if(DATA.legLifts.length)lineChart($('#c-leglifts'),{height:240,x:{type:'time'},y:{fmt:'int',title:'kg'},series:DATA.legLifts,crosshair:true});
@@ -547,9 +549,8 @@ if(DATA.sess.length){toggle(sessBox,DATA.sess.map((s,i)=>({label:s.label,value:i
 if(DATA.gload.length)lineChart($('#c-gload'),{height:240,x:{type:'time'},y:{fmt:'int',title:'load',min:0},series:DATA.gload,
   hlines:DATA.easyLoad?[{y:DATA.easyLoad,text:'easy run '+DATA.easyLoad}]:[]});
 """
-    # Sources go inside the Progress tab (sources=False: page() would append them after the tabs)
     return page("strength.html", "Strength", "Gym sessions: consistency, muscle balance, main lifts and heart rate.", body, data, script, UPDATED,
-                periods=True, sources=False)
+                periods=True)
 
 
 def strength_review_body(r):

@@ -13,9 +13,10 @@ The engine holds no text about a particular athlete. Personal content reaches th
 
 `python3 build/build.py --slots` lists every page's slots. Every page has `top` (under the title and intro),
 `section:<id>` at the end of each section (`<id>` = the section's anchor in the page index, e.g. `section:v150`,
-`section:breaks`) and `end` (before Sources). Some pages add named slots inside a section (e.g. `races.html` →
+`section:breaks`) and `end` (before Later on this page and Sources). Some pages add named slots inside a section (e.g. `races.html` →
 `endurance`, `fitness.html` → `v150-reading`). A slot shows the insights for it first, then what each plugin returns;
-an empty slot leaves the page unchanged. A slot only marks a place: what a plugin needs, it gets from `api`.
+an empty slot leaves the page unchanged. A slot inside a section that waits for data (docs/pages.md → Sections left
+out) waits with it. A slot only marks a place: what a plugin needs, it gets from `api`.
 
 ## A plugin
 
