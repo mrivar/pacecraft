@@ -42,7 +42,7 @@ Quote numbers; name sessions by date and routine.
    the plan's rep ranges.
 4. **Effort (RPE ≈ 10 − reps in reserve):** vs the prescription (`leg_rx` by phase for the legs); flag leg sessions
    logged well above it; RPE coverage (exercises with an RPE / all).
-5. **Rests and set times** (watch FIT files, strength.html → Effort and heart rate): median rest per movement (heavy
+5. **Rests and set times** (watch FIT files, strength.html → Effort and heart rate, there only once a gym session was recorded on the watch): median rest per movement (heavy
    compound sets want 2–3', accessories under 90 s is fine); list the sets *probably missing in Hevy*.
 6. **Fit with running** (injury-proofing first): leg work within 48 h before a long run or quality session (shouldn't
    happen); the run after a leg day (HR residual, pace at the reference HR) and HRV the next morning; other sports in the window

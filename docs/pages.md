@@ -61,6 +61,14 @@ one line in **Later on this page** (before Sources, folded past 8 lines) says wi
 | Load › Activities | an activity with heart rate | later line |
 | Recovery › Readiness vs. how runs went | a run since the health data starts | later line |
 | Reviews › a review's runs | a run or match in its weeks | "No runs or matches in these weeks." |
+| History › Weekly distance (calendar) | runs spanning 8 weeks | later line |
+| History › Monthly distance | runs spanning 3 calendar months | later line |
+
+**Short histories** (`common.py → axis_start`, `SPAN_WEEKS` = 8, `SPAN_MONTHS` = 3): a time chart starts at its usual window
+(26 weeks, 24 months, `recent_from`…) or at the first day with data when that is later, but never spans less than 8 weeks or
+3 months; its title then says "since <month>". A short axis labels every month. With a single season and a single year,
+History's per-season charts (distance by type, by shoe) are left out and their tables shown instead. Load's "By type of run"
+shows one window when the last 12 months and `recent_from` hold the same runs (`win_toggle` draws no selector for one window).
 
 **Header** (`template.py`): two groups (`NAV_GROUPS`), **Train** (Overview · Plan · Reviews) and
 **Analyse** (Load · Recovery · Fitness · Strength · Races · History), pages left out (below) not shown; then the

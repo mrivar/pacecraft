@@ -90,6 +90,22 @@ def later(page, *titles):
     return check
 
 
+def page_data(b: Built, page):
+    """The page's DATA object (template.page), {} when the page isn't built."""
+    f = b.root / f"{page}.html"
+    m = re.search(r"<script>const DATA=(.*?);</script>", f.read_text(), re.S) if f.exists() else None
+    return json.loads(m.group(1)) if m else {}
+
+
+def short_axes(b: Built):
+    """A history of days: the time charts span their minimum (8 weeks, 3 months), not their usual window."""
+    load, hist = page_data(b, "load"), page_data(b, "history")
+    got = {"load weekly": len(load.get("lwk", {}).get("cats", [])), "load monthly": len(load.get("lmo", {}).get("cats", [])),
+           "load zones": len(load.get("months", [])), "history monthly": len(hist.get("monthly", []))}
+    want = {"load weekly": 8, "load monthly": 3, "load zones": 3, "history monthly": 3}
+    return [f"{k} spans {got[k]} columns, not {want[k]}" for k in want if got[k] != want[k]]
+
+
 def tabs(page, *keys):
     """The page's tabs, in this order."""
     def check(b: Built):
@@ -221,7 +237,8 @@ GROUPS = [
         Scenario("first_run_phone_only", "First run, phone only", "No heart rate, sleep or gym.", options="runs=1 hr=none health=off gym=off", checks=(no_hr_explained, tiles(TILES[1:]), says("index", "needs a run with heart rate", "needs a watch that measures HRV"), says_not("index", "No runs yet"),
                          later("races", "All races", "10K times", "Half-marathon times", "Build-ups before long races", "Trail races"), says_not("history", "Breaks"))),
         Scenario("first_run_with_watch", "First run, with a watch", "", options="runs=1", checks=(tiles(TILES[2:3]), says("index", "few activities", "7 more steady runs with heart rate to go"), says_not("index", "No runs yet"),
-                         later("races", "All races", "10K times", "Half-marathon times", "Build-ups before long races", "Trail races"), says("fitness", "No steady run of 55 min or more yet"))),
+                         later("races", "All races", "10K times", "Half-marathon times", "Build-ups before long races", "Trail races"), says("fitness", "No steady run of 55 min or more yet"),
+                         short_axes, later("history", "Weekly distance", "Monthly distance"), says("history", "A chart per season or year starts with your second one"), says_not("load", "shows whether the last year is new"))),
         Scenario("eight_runs", "Eight runs", "The first with a value on every tile.", options="runs=8", checks=(tiles(),)),
         Scenario("eight_runs_phone_only", "Eight runs, phone only", "No heart rate yet, so no Load or Fitness page.", options="runs=8 hr=none health=off gym=off",
                  checks=(no_hr_left_out, left_out("strength", "recovery"), says_not("index", "Strength ("))),

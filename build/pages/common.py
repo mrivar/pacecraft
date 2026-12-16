@@ -266,6 +266,41 @@ def period_keys(mode: str, since: date):
     return sorted({period_of(day(r), mode) for r in RUNS if day(r) >= since})
 
 
+SPAN_WEEKS, SPAN_MONTHS = 8, 3  # the least a time chart spans, so a new athlete's first weeks aren't one bar in a wide empty axis
+
+
+def axis_start(usual, first, end, weeks=0, months=0):
+    """Where a time chart starts: its usual window's start (`usual`, None = no window), or the first day with data when the data
+    starts later; but never less than `weeks` (Monday-aligned) or `months` (first of the month) before `end`, even when the
+    usual window is shorter."""
+    if months:
+        floor = date(end.year, end.month, 1)
+        for _ in range(months - 1):
+            floor = date(floor.year - (floor.month == 1), (floor.month - 2) % 12 + 1, 1)
+    else:
+        floor = end - timedelta(days=end.weekday(), weeks=max(weeks - 1, 0))
+    starts = [d for d in (usual, first) if d]
+    return min(max(starts), floor) if starts else floor
+
+
+def month_starts(start, end):
+    """First day of each month from start's month to end's."""
+    out, cur = [], date(start.year, start.month, 1)
+    while cur <= end:
+        out.append(cur)
+        cur = date(cur.year + (cur.month == 12), cur.month % 12 + 1, 1)
+    return out
+
+
+def month_label(m, months, quarters=False):
+    """A month column's axis label: every month on a short axis (a year or less), else January's year (or each quarter)."""
+    if len(months) <= 12:
+        return m.strftime("%b") + (f" {m.strftime('%y')}" if m.month == 1 or m == months[0] else "")
+    if quarters:
+        return m.strftime("%b %y") if m.month in (1, 4, 7, 10) else ""
+    return str(m.year) if m.month == 1 else ""
+
+
 def by_period(fn, tag="div"):
     """HTML that depends on the season/year switch: fn(mode) once per grouping, all but the first hidden until picked."""
     return "".join(f'<{tag} data-period="{m}"{"" if i == 0 else " hidden"}>{fn(m)}</{tag}>' for i, (m, _) in enumerate(PERIODS))
@@ -603,7 +638,10 @@ def win_panes(group, panes, default=None):
 
 
 def win_toggle(group, panes, default=None):
-    """JS for the window selector; it lands just before <div id="w-{group}">. Pass the same `default` as win_panes."""
+    """JS for the window selector; it lands just before <div id="w-{group}">. Pass the same `default` as win_panes.
+    One window: no selector."""
+    if len(panes) < 2:
+        return ""
     default = default or panes[0][0]
     return f"winToggle('{group}',{json.dumps([{'label': l, 'value': v, **({'on': True} if v == default else {})} for v, l, _ in panes], ensure_ascii=False)});\n"
 

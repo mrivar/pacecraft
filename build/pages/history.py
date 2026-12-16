@@ -8,7 +8,7 @@ from html import escape
 from config import LT1, SHOE_LIMIT_KM, SHOE_WARN_KM
 from .no_runs import no_runs_box
 from .sports import all_sports_table, sport_tabs
-from .common import CFG, DIST_U, PERIODS, RECENT, RECENT_D, RECENT_TXT, RUNS, RUNS_DOC, RUN_TYPES, SHOE_RING, SHOE_STYLE, UPDATED, breaks, by_period, card, day, details, dist_txt, km_in_window, ms, page, period_keys, period_of, period_start, table, tiles, weekly_km
+from .common import SPAN_WEEKS, section, SPAN_MONTHS, axis_start, month_label, month_starts, CFG, DIST_U, PERIODS, RECENT, RECENT_D, RECENT_TXT, RUNS, RUNS_DOC, RUN_TYPES, SHOE_RING, SHOE_STYLE, UPDATED, breaks, by_period, card, day, details, dist_txt, km_in_window, ms, page, period_keys, period_of, period_start, table, tiles, weekly_km
 
 
 # ══ history.html ═════════════════════════════════════════════════════════════
@@ -114,15 +114,12 @@ def shoes_section(pkeys):
                      for n, c, i in series_def if any(b[i].values())]
     # per month since recent_from (as the rest of the site's "recent" views)
     end = date.fromisoformat(UPDATED)
-    months, cur = [], RECENT_D.replace(day=1)
-    while cur <= end:
-        months.append(cur)
-        cur = date(cur.year + (cur.month == 12), cur.month % 12 + 1, 1)
+    months = month_starts(axis_start(RECENT_D.replace(day=1), day(RUNS[0]), end, months=SPAN_MONTHS), end)
     mb = defaultdict(lambda: defaultdict(float))
     for r in RUNS:
         if r["start_local"] >= RECENT:
             mb[r.get("shoe") if r.get("shoe") in sid else None][r["start_local"][:7]] += (r.get("distance") or 0) / 1000
-    monthly = {"cats": [{"key": m.strftime("%Y-%m"), "label": str(m.year) if m.month == 1 else "", "title": m.strftime("%B %Y")} for m in months],
+    monthly = {"cats": [{"key": m.strftime("%Y-%m"), "label": month_label(m, months), "title": m.strftime("%B %Y")} for m in months],
                "series": [{"name": n, "color": c, "values": [round(mb[i][m.strftime("%Y-%m")], 1) for m in months], **extra(i)}
                           for n, c, i in series_def if any(mb[i].values())]}
     # shoe × run type (km)
@@ -144,16 +141,21 @@ def shoes_section(pkeys):
 (amber from {dist_txt(SHOE_WARN_KM)}, red past {dist_txt(SHOE_LIMIT_KM, ".0f", False)}; retired shoes greyed, with the retired date from the shoe's Strava description, else its last run). Each pair's colour is the shoe's own (the edge shows two-tone shoes' stripes).
 Runs, run {DIST_U} and the mix by type of run count only runs.</p>
 <div class="grid shoes">{"".join(cards)}</div></div>
-{card("c-shoes-per", "Distance by shoe, per season or year", f"Hover a segment for {DIST_U}. " + no_desc)}
-{card("c-shoes-month", f"Distance by shoe, per month (since {RECENT_TXT})", "Which shoe carried each month: shows the rotation and when a new pair takes over.",
+{card("c-shoes-per", "Distance by shoe, per season or year", f"Hover a segment for {DIST_U}. " + no_desc) if not one_period(pkeys) else ""}
+{card("c-shoes-month", f"Distance by shoe, per month (since {RECENT_TXT if months[0] == RECENT_D.replace(day=1) else months[0].strftime('%B %Y')})", "Which shoe carried each month: shows the rotation and when a new pair takes over.",
       details(f"Table: {DIST_U} by shoe and type of run", table(["Shoe", "Runs", DIST_U] + [lab for _, lab, _ in RUN_TYPES], rows, num_cols=tuple(range(1, 3 + len(RUN_TYPES))))))}
 """
     data = {"shoesPer": per, "shoesMonth": monthly}
     script = """
-onPeriod(p=>fresh($('#c-shoes-per'),h=>barChart(h,{height:240,cats:DATA.cats[p],series:DATA.shoesPer[p],y:{fmt:'km'},ml:54,total:true})));
+if($('#c-shoes-per'))onPeriod(p=>fresh($('#c-shoes-per'),h=>barChart(h,{height:240,cats:DATA.cats[p],series:DATA.shoesPer[p],y:{fmt:'km'},ml:54,total:true})));
 barChart($('#c-shoes-month'),{height:220,cats:DATA.shoesMonth.cats,series:DATA.shoesMonth.series,y:{fmt:'km'},ml:54,total:true});
 """
     return html, data, script
+
+
+def one_period(pkeys):
+    """A single season and a single year so far: a chart per period would be one bar, its table says the same."""
+    return all(len(pkeys[m]) <= 1 for m, _ in PERIODS)
 
 
 def tab_bar(tabs):
@@ -219,8 +221,8 @@ def history():
         "intervals": "Repeated fast reps with recoveries: repeats, sprints, series, hill repeats, over-unders.",
         "race": "Named “&lt;dist&gt;K …” or tagged Race on Strava.",
     }
-    type_table = table(["Type", "What it means"], [[f'<span class="legend"><span><i class="sq" style="background:{col}"></i>{lab}</span></span>', type_def[t]]
-                                                   for t, lab, col in RUN_TYPES])
+    type_rows = [[f'<span class="legend"><span><i class="sq" style="background:{col}"></i>{lab}</span></span>', type_def[t]] for t, lab, col in RUN_TYPES]
+    type_table = table(["Type", "What it means"], type_rows)
     by_key = {mode: defaultdict(list) for mode, _ in PERIODS}
     for r in RUNS:
         for mode, _ in PERIODS:
@@ -242,12 +244,8 @@ def history():
     mk = defaultdict(float)
     for r in RUNS:
         mk[r["start_local"][:7]] += (r.get("distance") or 0) / 1000
-    first = date(years[0], 1, 1)
-    mseries, cur = [], first
-    while cur <= end:
-        key = cur.strftime("%Y-%m")
-        mseries.append({"x": ms(cur.isoformat()), "y": round(mk.get(key, 0), 1), "title": cur.strftime("%B %Y")})
-        cur = date(cur.year + (cur.month == 12), cur.month % 12 + 1, 1)
+    mseries = [{"x": ms(m.isoformat()), "y": round(mk.get(m.strftime("%Y-%m"), 0), 1), "title": m.strftime("%B %Y")}
+               for m in month_starts(axis_start(None, day(RUNS[0]), end, months=SPAN_MONTHS), end)]
 
     brk_rows = []
     for a, b, n in breaks(21):  # newest first after reverse(); rows before recent_from go in a collapsible
@@ -268,6 +266,7 @@ def history():
         brk_html = f'<h2>Breaks</h2><p class="sub">No break of 3+ weeks since your first run ({day(RUNS[0]).strftime("%-d %b %Y")}).</p>'
     else:
         brk_html = ""
+    totals_html = by_period(lambda m: table([m.capitalize(), "Runs", DIST_U, "Hours", f"{DIST_U} per active week", f"Longest ({DIST_U})"], totals[m], num_cols=(1, 2, 3, 4, 5)))
     tot_km = sum((r.get("distance") or 0) for r in RUNS) / 1000
     longest_run = max(RUNS, key=lambda r: r.get("distance") or 0)
     def so_far(mode):
@@ -302,10 +301,16 @@ Races, PRs and build-ups are on <a href="races.html">Races</a>.{sports_lede(s_ta
 {tabs}
 <section data-tab="volume">
 <h2>Volume</h2>
-{card("c-cal", "Weekly distance", "Each square is a week (Monday start); one row per " + by_period(lambda m: "season, starting in September" if m == "season" else "calendar year", "span") + f". Darker = more {DIST_U}.")}
+{section("history.html", card("c-cal", "Weekly distance", "Each square is a week (Monday start); one row per " + by_period(lambda m: "season, starting in September" if m == "season" else "calendar year", "span") + f". Darker = more {DIST_U}."),
+          (end - day(RUNS[0])).days >= 7 * SPAN_WEEKS, "Weekly distance", f"once your runs span {SPAN_WEEKS} weeks (the last weeks are on the overview until then)")}
 {card("c-years", "Distance by type of run, per season or year", f"Type from the run name plus a few hand overrides; easy vs steady from heart rate. Seasons run 1 Sep → 31 Aug; switch to calendar years at the top. Hover a segment for {DIST_U}.",
-      type_table + details("Table: totals", by_period(lambda m: table([m.capitalize(), "Runs", DIST_U, "Hours", f"{DIST_U} per active week", f"Longest ({DIST_U})"], totals[m], num_cols=(1, 2, 3, 4, 5)))))}
-{card("c-monthly", "Monthly distance", "Shaded = breaks of 8+ weeks without running.")}
+      type_table + details("Table: totals", totals_html)) if not one_period(pkeys) else
+ f"""<div class="card"><h3>Distance by type of run</h3><p class="desc">Type from the run name plus a few hand overrides; easy vs steady from heart rate. A chart per season or year starts with your second one.</p>
+{table(["Type", "What it means", "Runs", DIST_U], [row + [str(sum(1 for r in RUNS if r["type"] == t)), dist_txt(sum((r.get("distance") or 0) for r in RUNS if r["type"] == t) / 1000, ".0f", False)]
+                                                for row, (t, _, _) in zip(type_rows, RUN_TYPES) if any(r["type"] == t for r in RUNS)], num_cols=(2, 3))}
+{totals_html}</div>"""}
+{section("history.html", card("c-monthly", "Monthly distance", "Shaded = breaks of 8+ weeks without running."), (end.year - day(RUNS[0]).year) * 12 + end.month - day(RUNS[0]).month + 1 >= SPAN_MONTHS,
+          "Monthly distance", f"once your runs span {SPAN_MONTHS} calendar months")}
 {brk_html}
 {all_sports_table()}
 </section>
@@ -314,7 +319,7 @@ Races, PRs and build-ups are on <a href="races.html">Races</a>.{sports_lede(s_ta
 {"".join(f'<section data-tab="{k}" hidden>{chr(10)}{h}</section>{chr(10)}' for k, _, h in s_tabs)}"""
     script = r"""
 onPeriod(p=>{fresh($('#c-cal'),h=>calendar(h,{weeks:DATA.weeks[p],thresholds:[1,10,20,30,40],lab:p==='season'?52:36}));
-  fresh($('#c-years'),h=>barChart(h,{height:260,cats:DATA.cats[p],series:DATA.perType[p],y:{fmt:'km'},ml:54,total:true}))});
+  if($('#c-years'))fresh($('#c-years'),h=>barChart(h,{height:260,cats:DATA.cats[p],series:DATA.perType[p],y:{fmt:'km'},ml:54,total:true}))});
 lineChart($('#c-monthly'),{height:240,x:{type:'time'},y:{fmt:'km',min:0},bands:DATA.gaps,series:[{name:'km',color:'var(--s1)',points:DATA.monthly}],crosshair:true,ml:54});
 """ + shoe_script + s_script
     return page("history.html", TITLE, WHAT, body, data, script, UPDATED, periods=True)

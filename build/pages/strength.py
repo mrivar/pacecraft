@@ -9,7 +9,7 @@ from html import escape
 
 from config import BODYWEIGHT_KG, DAY_LOG_SOURCE
 
-from .common import GYM_APP, section, PHASES, RUNS_AND, TEAM, team_txt, BREAKS_FROM, BREAK_CONTEXT, DIST_U, LB_PER_KG, LEG_ROUTINES, OTHER_SPORTS, RUNS, STRENGTH, STRENGTH_PLANS, STRENGTH_REVIEWS, UPDATED, WEIGHT_U, box, by_period, card, day, details, dist_txt, dur, fdate, ms, page, period_of, period_start, points, rich, slot, table, tiles, when_txt, win_panes, win_toggle, wt_txt
+from .common import SPAN_MONTHS, SPAN_WEEKS, axis_start, month_label, month_starts, GYM_APP, section, PHASES, RUNS_AND, TEAM, team_txt, BREAKS_FROM, BREAK_CONTEXT, DIST_U, LB_PER_KG, LEG_ROUTINES, OTHER_SPORTS, RUNS, STRENGTH, STRENGTH_PLANS, STRENGTH_REVIEWS, UPDATED, WEIGHT_U, box, by_period, card, day, details, dist_txt, dur, fdate, ms, page, period_of, period_start, points, rich, slot, table, tiles, when_txt, win_panes, win_toggle, wt_txt
 from .load import load_events, load_scale
 
 
@@ -257,11 +257,11 @@ def strength_page():
     wk = defaultdict(lambda: defaultdict(int))
     for x in STRENGTH:
         wk[mon(date.fromisoformat(x["date"]))][x["focus"]] += 1
-    weeks, m = [], mon(first)
+    weeks, m = [], axis_start(None, mon(first), end, weeks=SPAN_WEEKS)
     while m <= end:
         weeks.append(m)
         m += timedelta(days=7)
-    cats = [{"key": w.isoformat(), "label": (w + timedelta(days=6)).strftime("%b %y") if any((w + timedelta(days=i)).day == 1 and (w + timedelta(days=i)).month in (1, 4, 7, 10) for i in range(7)) else "",
+    cats = [{"key": w.isoformat(), "label": (w + timedelta(days=6)).strftime("%b %y") if any((w + timedelta(days=i)).day == 1 and ((w + timedelta(days=i)).month in (1, 4, 7, 10) or len(weeks) <= 26) for i in range(7)) else "",
              "title": "Week of " + w.strftime("%-d %b %Y")} for w in weeks]
     wseries = [{"name": lab, "color": col, "values": [wk[w].get(k, 0) for w in weeks]} for k, lab, col in FOCUS]
 
@@ -312,15 +312,12 @@ def strength_page():
                           f'{bal[v]["total"]:.0f} sets and {bal[v]["sessions"]:.1f} sessions a week.</p></div><div>{bal_tables[v]}</div></div>') for v, lab, _ in wins]
 
     # leg patterns per month
-    months, mm = [], date(first.year, first.month, 1)
-    while mm <= end:
-        months.append(mm)
-        mm = date(mm.year + (mm.month == 12), mm.month % 12 + 1, 1)
+    months = month_starts(axis_start(None, first, end, months=SPAN_MONTHS), end)
     lp = defaultdict(lambda: defaultdict(int))
     for x in STRENGTH:
         for e in x["exercises"]:
             lp[x["date"][:7]][e["pattern"]] += len(e["sets"])
-    mcats = [{"key": m_.isoformat(), "label": m_.strftime("%b %y") if m_.month in (1, 4, 7, 10) else "", "title": m_.strftime("%B %Y")} for m_ in months]
+    mcats = [{"key": m_.isoformat(), "label": month_label(m_, months, quarters=True), "title": m_.strftime("%B %Y")} for m_ in months]
     pseries = [{"name": lab, "color": col, "values": [lp[m_.strftime("%Y-%m")].get(k, 0) for m_ in months]} for k, lab, col in LEG_PATTERNS]
 
     # ── main lifts: best e1RM per session

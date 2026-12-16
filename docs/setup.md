@@ -49,7 +49,7 @@ The sections below are the full reference: what each answer is for and where it 
 | Running (always): road, trail, track? | `ATHLETE.md`; trail races get `kind: trail` in `races.json` |
 | Gym / strength: logged where? which days? priorities (injury-proofing, strength, size…)? | `sources.strength` (`routes.py --gym`), `ATHLETE.md` → Strength |
 | Team sports (football, basketball…): how often, which day, recorded on the watch? Should they count in the training load? Can they replace a run that day? | `sports.load` (with `play_hr` for on-court minutes, `days` for the weekday it can replace a run), the plan's `open` weeks and `swaps`, `ATHLETE.md` → Constraints |
-| Other sports (climbing, cycling, swimming, padel…): shown on the strength page and the calendar? | `sports.strava` / `sports.coros` mapping, `sports.calendar` |
+| Other sports (climbing, cycling, swimming, padel…): shown on History (a tab per sport) and the calendar? | `sports.strava` / `sports.coros` mapping, `sports.calendar` |
 | Any sport logged only in an app (a habit tracker)? | `sports.day_logs` + a script in `config.json → refresh` |
 
 ## 3. Apps and devices

@@ -120,8 +120,8 @@ What's lost without Strava, and how it's made up:
   its own elevation map. Checked on one runner's files: recent watch FIT files land within 0.1% of Strava's distance
   and elapsed time and on the same elevation; old phone or early-GPS files (2017–2019) differed by up to a third on
   short runs, and Strava's own TCX exports carry no altitude.
-- **Other sports** in the folder are left out for now (the Strength page's watch heart rate and the other-sports
-  table need Strava or COROS); GPX files that don't say their sport are left out unless imported with `--assume-run`.
+- **Other sports** in the folder are left out for now (the gym's watch heart rate on Strength and the sport tabs on
+  History need Strava or COROS); GPX files that don't say their sport are left out unless imported with `--assume-run`.
 - **New runs:** drop new files into the folder, or let a connector bring them: intervals.icu, COROS's MCP, or a folder
   that fills itself (`folder`, [connectors.md](connectors.md)).
 
