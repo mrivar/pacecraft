@@ -186,9 +186,29 @@ file, not here.
   on six months of a COROS watch's nights the formula lands within ~0.6 ms of COROS's baseline and range on average.
   RMSSD and SDNN nights (`hrv_kind`) never share a window. HRV from different devices can't be compared, so every
   rule reads HRV only against this personal range.
-- **Readiness** (overview dots and tile): red = HRV below range today and yesterday, or resting HR 5+ bpm over the
-  previous 7 days' mean; amber = one of the two nights below range, resting HR 3+ over, or a night under
-  `short_night_h`. Before a range exists, HRV doesn't count.
+- **Readiness** (overview dots and tile; `readiness_day` in build/pages/overview.py): red = HRV below range today and
+  yesterday, or resting HR 5+ bpm over the previous 7 days' mean; amber = HRV below range today, **or its 7-day average
+  below today's range** (at least 3 nights in the 7 days), resting HR 3+ over, or a night under `short_night_h`. A low
+  night followed by a recovered one is not amber by itself. Before a range exists, HRV doesn't count.
+  **Why these HRV rules** (the evidence, so later changes can be weighed against it):
+  - *Two low nights for red.* The first HRV-guided training study (Kiviniemi et al. 2007, *Eur J Appl Physiol*
+    101:743–751, [PubMed 17849143](https://pubmed.ncbi.nlm.nih.gov/17849143/)) made the day easy or a rest day when
+    morning HRV fell below the athlete's reference (10-day mean − 1 SD) **or fell for two days running**; when HRV rose or
+    held, the day was hard. A morning that bounces back from a low night is a hard day under that rule.
+  - *The 7-day average for amber.* A single morning's HRV is noisy. Plews et al. (2012, *Eur J Appl Physiol*,
+    [PubMed 22367011](https://pubmed.ncbi.nlm.nih.gov/22367011/); 2013) found a **7-day rolling average** tracked
+    adaptation better than any single day, with at least 3 valid nights a week. Vesterinen et al. (2016, *Med Sci Sports
+    Exerc* 48:1347–1354, [PubMed 26909534](https://pubmed.ncbi.nlm.nih.gov/26909534/)) used that average to time the
+    hard sessions of 40 recreational runners (hard only while it stayed in the athlete's normal band): fewer hard
+    sessions, and their 3000 m improved (2.1%) while the fixed-plan group's didn't significantly. The Australian
+    Institute of Sport's HRV guide recommends the same ([PDF](https://www.ais.gov.au/__data/assets/pdf_file/0013/1130260/HRV-BPG_FINAL.pdf)).
+    These studies used RMSSD measured on waking; a watch's nightly average is a close cousin, not the same measure, and
+    here the band is the watch's own normal range rather than a smallest worthwhile change.
+  - *Why the rule changed (2026-12-17).* Until then amber also fired the morning **after** a single low night, even
+    when that morning was back in range. On one athlete's 190 nights with a range (26 below it), a single low night
+    followed by a normal one happened 13 times, and the next night was low again only once: a recovered morning
+    almost always means the dip is over. The yesterday-only amber was dropped; the 7-day average now catches the slow
+    slides that single nights miss.
 - **Training load ratio** (tile): short / long load as the source reports it (COROS's acute and chronic load,
   intervals.icu's ATL / CTL); left out when the source has none.
 

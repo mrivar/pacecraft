@@ -71,7 +71,9 @@ CAL_AB = _Labels({"easy": "E", "long": "L", "quality": "Q", "race": "R", "legs":
 def readiness_day(dd):
     """The overview's readiness rule on one morning: (good/warn/bad, tooltip), or None without HRV that day.
     Red: HRV below range today and yesterday, or resting HR 5+ over the previous 7 days' mean.
-    Amber: HRV below range on one of the two, resting HR 3+ over, or a night under SHORT_NIGHT_H."""
+    Amber: HRV below range today, its 7-day average below today's range (HRV_AVG_DAYS, at least HRV_AVG_MIN nights),
+    resting HR 3+ over, or a night under SHORT_NIGHT_H. A low night followed by a recovered one is not amber on its own.
+    Why these HRV rules: docs/metrics.md → Readiness."""
     hd = {d["date"]: d for d in HEALTH["days"]}
     x = hd.get(dd.isoformat())
     if not x or not x.get("hrv"):
@@ -79,13 +81,20 @@ def readiness_day(dd):
     prev_hrv = hd.get((dd - timedelta(days=1)).isoformat(), {})
     below = lambda d: bool(d.get("hrv") and d.get("hrv_lo") is not None and d["hrv"] < d["hrv_lo"])  # no range yet: not below
     low_n = below(x) + below(prev_hrv)
+    week = [hd[k]["hrv"] for k in ((dd - timedelta(days=i)).isoformat() for i in range(HRV_AVG_DAYS)) if hd.get(k, {}).get("hrv")]
+    avg = st.mean(week) if len(week) >= HRV_AVG_MIN else None
+    avg_low = avg is not None and x.get("hrv_lo") is not None and avg < x["hrv_lo"]
     prev = [hd[k]["rhr"] for k in ((dd - timedelta(days=i)).isoformat() for i in range(1, 8)) if hd.get(k, {}).get("rhr")]
     rhr_up = x.get("rhr", 0) - st.mean(prev) if prev and x.get("rhr") else 0
     short = bool(x.get("sleep_min")) and x["sleep_min"] < SHORT_NIGHT_H * 60
-    cls = "bad" if low_n == 2 or rhr_up >= 5 else "warn" if low_n or rhr_up >= 3 or short else "good"
+    cls = "bad" if low_n == 2 or rhr_up >= 5 else "warn" if below(x) or avg_low or rhr_up >= 3 or short else "good"
     sleep = f' · sleep {x["sleep_min"] / 60:.1f} h' + (" (short night)" if short else "") if x.get("sleep_min") else ""
     rng = f' (range {x["hrv_lo"]}–{x["hrv_hi"]})' if x.get("hrv_lo") is not None else ""
-    return cls, f'Readiness: HRV {x["hrv"]} ms{rng} · resting HR {x.get("rhr", "–")}{sleep}'
+    wk = f' · 7-day avg {avg:.0f} ms' + (" (below range)" if avg_low else "") if avg is not None else ""
+    return cls, f'Readiness: HRV {x["hrv"]} ms{rng}{wk} · resting HR {x.get("rhr", "–")}{sleep}'
+
+
+HRV_AVG_DAYS, HRV_AVG_MIN = 7, 3  # the rolling HRV average of readiness_day: 7 days (Plews et al.), and at least 3 nights in them (their minimum per week)
 
 
 HARD_RUNS = ("long", "tempo", "intervals", "race")  # run types (metrics.py) flagged when done on an amber/red readiness morning
@@ -269,7 +278,7 @@ def month_calendar(months, today):
             '<button type="button" class="cal-ny" aria-label="A year ahead" title="A year ahead">»</button>'
             '<button type="button" class="cal-today">Today</button></div><p class="small cal-stale" hidden></p>' + "".join(panes)
             + '<p class="small cal-key"><b>E</b> easy · <b>L</b> long · <b>Q</b> quality · <b>R</b> race · ' + "".join(f'<b>{t["abbr"]}</b> {t["label"].lower()} · ' for t in TEAM.values()) + '<b>Lg</b> legs · '
-              '<b>Up</b> upper body' + "".join(f' · <b>{ab}</b> {sp}' for sp, ab in CALENDAR_SPORTS.items()) + '. Faded = planned, ✗ = missed, ↷ = leg session done another day of the week. A green day = everything planned for it done (today too, as soon as it is), amber = part of it, red = none of it. A dot marks an amber or red readiness morning (red: HRV below range two mornings running or resting HR 5+ over its 7-day average; amber: one low HRV morning, resting HR 3+ over, or a night under 6 h); a hard run (long, tempo, intervals, race) on such a morning is underlined in that colour. Tap a day or a week for details; then the arrow keys move between days.</p></div>')
+              '<b>Up</b> upper body' + "".join(f' · <b>{ab}</b> {sp}' for sp, ab in CALENDAR_SPORTS.items()) + '. Faded = planned, ✗ = missed, ↷ = leg session done another day of the week. A green day = everything planned for it done (today too, as soon as it is), amber = part of it, red = none of it. A dot marks an amber or red readiness morning (red: HRV below range two mornings running or resting HR 5+ over its 7-day average; amber: HRV below range this morning or its 7-day average below range, resting HR 3+ over, or a night under 6 h); a hard run (long, tempo, intervals, race) on such a morning is underlined in that colour. Tap a day or a week for details; then the arrow keys move between days.</p></div>')
 
 
 # month switching and day/week details for month_calendar.
