@@ -56,6 +56,21 @@ in `schemas/`) → `build/refresh.py` does the rest. Plain HTTP APIs (Hevy, habi
   (`"60.0 lb"`, `"55s"`), weights rounded to 0.1; `unit` is a category (Volume, Steps, Time), not a unit. Exercise names
   are Strava's library, not the app's: a Hevy session sent to Strava keeps most names but some change
   ("Single-Leg Hops" → "Plyo"). No warm-up flag, RPE or notes. Activities without sets come back with an empty list.
+  A watch's strength recording sent to Strava carries its sets too (a COROS one: one lap per set and per rest).
+- **What the strength connector can't fix** (`sources/_strava_strength.py`, `strength: strava_mcp`):
+  - **No timezone.** Every call gives `start_local` only, so the session is read in config.json's timezone. A session
+    abroad in another timezone is off by the difference: it can land on the wrong day, and it isn't matched with a gym
+    app's copy of it (10 minutes apart at most), so with `["hevy", "strava_mcp"]` it shows twice.
+  - **Strava's exercise names.** One lift can have two names when sessions come from Strava and from an app, or from
+    Strava before and an app after, and its progression is then split in two.
+  - **Muscles:** the first of Strava's `muscle_groups` is taken as the main one (an assumption: Strava doesn't say), and
+    its groups are sometimes off (a Copenhagen plank: abdominals only).
+  - **Weighted bodyweight exercises:** the weight comes without saying it is added to the body's (a weighted pull-up's
+    6 kg), so the set reads as a 6 kg lift unless the name says "Weighted".
+  - **A value it can't read** (a time or distance in a form not seen yet) is reported, and the set stays without it.
+  - **Not complete:** a session deleted on Strava stays, and edits older than the 30 days re-pulled aren't seen.
+  - **Sports searched:** WeightTraining, Workout and Crossfit; a session saved as another sport isn't looked at.
+  - **The subscription:** without it nothing new comes in; what came in stays.
 
 ## Hevy API
 

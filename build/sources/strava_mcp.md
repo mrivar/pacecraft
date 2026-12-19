@@ -32,17 +32,27 @@ date: `{id, name, sport_type, start_local}`. metrics.py puts them on the watch's
 
 ## strength
 
-Gym sessions set by set → `$SPORTS_CACHE_DIR/strava_strength/<today>.json`, then a script makes the snapshot.
+Gym sessions set by set → `$SPORTS_CACHE_DIR/strava_strength/<today>.json`, then a script makes the snapshot. You copy
+Strava's answers into the file yourself, so copy them exactly and let the script check them.
 
 1. `strava.search_activities(sport_types=["WeightTraining", "Workout", "Crossfit"], start_date_min=…)`: 30 days back
    (sets get edited later, as runs get renamed); the first time, the whole history (page with `offset` while
    `has_next_page`). Keep id, name (verbatim), start_local, elapsed_time.
-2. `strava.get_strength_workout_details(activity_ids=[…])`, in batches of 20.
-3. Save `{"fetched": "<today>", "activities": [{id, name, start_local, elapsed_time, "exercise_sets": <the tool's list,
-   verbatim>}]}` to that file (merge with the file if it exists today). Don't convert anything: values stay as the
-   display text the tool gives ("60.0 lb", "55s").
-4. `cd build && python3 -m sources._strava_strength`: writes `strength_strava_mcp_<today>.json` with what changed, and
-   prints any value it couldn't read (a unit it doesn't know): report those, and add the unit to `_strava_strength.py`.
+2. `strava.get_strength_workout_details(activity_ids=[…])`, at most 20 activities a call.
+3. After each call, add its activities to the file: `{"fetched": "<today>", "activities": [{id, name, start_local,
+   elapsed_time, "exercise_sets": <the tool's list, verbatim>}]}`. Don't convert anything: values stay as the display
+   text the tool gives ("60.0 lb", "55s"). A long first pull: one call at a time, writing as you go, so no answer is
+   copied from far back in the conversation.
+4. `cd build && python3 -m sources._strava_strength --counts`. It writes `strength_strava_mcp_<today>.json` with what
+   changed and lists each activity of today's file with its number of sets: compare them with the tool's answers and
+   fix any that differ. Also act on what it prints:
+   - *skipped* (an entry it can't read): fix the entry and run it again;
+   - *sets differ between two pulls*: fetch that activity again; if Strava's answer is the new one it was an edit,
+     else correct today's file;
+   - *not read* (a weight, time or distance in a form it doesn't know): report it, and add the form to
+     `_strava_strength.py`;
+   - *the same session*: two Strava activities of one session (the watch and an app both send it); the one with more
+     sets is kept. Nothing to do.
 
 Activities with no sets are left out. Every set comes in as `working` (Strava keeps no warm-ups, RPE or notes); muscle
-groups are Strava's.
+groups are Strava's. Limits: docs/sources.md → Strava MCP.

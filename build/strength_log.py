@@ -93,14 +93,16 @@ def labels() -> list[str]:
     return sorted(n, key=lambda k: -n[k])
 
 
-def write_changes(connector: str, label: str, current: list[dict], complete: bool = True, today=None):
+def write_changes(connector: str, label: str, current: list[dict], complete: bool = True, today=None, gone: list[str] = ()):
     """A connector's pull → a snapshot of what changed since its previous ones (None when nothing did). `complete`: the
-    pull holds everything the source has (a whole export, a full API listing), so a session missing from it was deleted."""
+    pull holds everything the source has (a whole export, a full API listing), so a session missing from it was deleted.
+    `gone`: ids the connector knows are gone even when the pull isn't complete (a second copy of a session)."""
     from datetime import date
     before = {k: {x: y for x, y in v.items() if not x.startswith("_")} for k, v in by_connector(legacy=False).get(connector, {}).items()}
     now = {s["id"]: s for s in current}
     changed = [s for i, s in now.items() if before.get(i) != s]
-    gone = [{"id": i, "deleted": True} for i in before if complete and i not in now]
+    known_gone = set(gone)
+    gone = [{"id": i, "deleted": True} for i in before if i not in now and (complete or i in known_gone)]
     if not changed and not gone:
         return None
     out = snapshots.path_for("strength", (today or date.today()).isoformat(), connector)

@@ -122,7 +122,7 @@ each session's `app`.
 | `strong_csv` | Strong | the app's CSV export (Strong has no API), dropped in `strength-files/` |
 | `fitbod_csv` | Fitbod | the app's CSV export (`WorkoutExport.csv`); no session length or name in it |
 | `jefit_csv` | JEFIT | jefit.com's data export (one file, `### … ###` sections; sets packed as `weight x reps`); no unit in it: the athlete's |
-| `strava_mcp` | Strava (sessions logged there, or sent there by a gym app) | Strava's MCP (a Strava subscription): the agent saves `get_strength_workout_details`' answers, `sources/_strava_strength.py` makes the snapshot. Exercise, weight, reps, time and Strava's muscle groups; no warm-ups, drop sets, RPE or notes. Not complete: an activity it doesn't hold isn't taken as deleted |
+| `strava_mcp` | Strava (sessions logged there, or sent there by a gym app) | Strava's MCP (a Strava subscription): the agent saves `get_strength_workout_details`' answers, `sources/_strava_strength.py` makes the snapshot. Exercise, weight, reps, time and Strava's muscle groups; no warm-ups, drop sets, RPE or notes. Two Strava activities of one session are one (the fuller kept). The agent copies the answers, so the script checks them (`--counts`). Not complete: an activity it doesn't hold isn't taken as deleted. Limits (no timezone…): [sources.md](sources.md) → Strava MCP |
 | `watch_strength` | the watch's strength mode | the strength FIT files in `$SPORTS_CACHE_DIR/fit_strength/` (COROS's MCP saves them): exercise *groups* (squat, bench press, pull-up), not exact movements. For athletes with no gym app; next to one, it only fills days the app has none |
 
 The CSV connectors are read from what each format is documented to hold by the apps and tools that import it, not

@@ -8,6 +8,8 @@ What it checks:
   exercises and sets, less what its format can't hold (Fitbod: names, ends, RPE, drop sets; JEFIT: warm-ups, RPE, time
   sets; Strava: warm-ups, drop sets, RPE; LOSSES below); Strava's MCP through the pull the agent saves;
 - the snapshots pass their schema; a second pull of the same export writes nothing;
+- Strava's pull (copied by the agent): a broken entry is skipped and reported, sets that differ between two pulls are
+  reported, and a second copy of one session (the watch and an app both send it) replaces the first when it has more sets;
 - the same sessions from five sources are one each (the first connector in `sources.strength` owns them, the others' ids
   in `alt_ids`); a session deleted from one export comes back as `deleted` and another app's copy takes over.
 
@@ -72,6 +74,29 @@ def expected(fmt: str, s: dict) -> dict:
 def instant(s: str) -> datetime:
     t = datetime.fromisoformat(s)
     return t if t.tzinfo else t.replace(tzinfo=ZoneInfo(TZ))
+
+
+def strava_checks(tmp: Path, env: dict, pull, fails: list[str]):
+    """Strava's MCP: the pull file is copied by the agent, and one session can reach Strava twice (watch and app)."""
+    folder = tmp / ".cache" / "strava_strength"
+    first = json.loads((folder / "2026-11-10.json").read_text())["activities"]
+    # a second copy of the Push session (the watch's: started 2 min later, one set more): it replaces the first copy
+    copy = {**first[1], "id": "9100", "start_local": first[1]["start_local"][:14] + "32:00",
+            "exercise_sets": first[1]["exercise_sets"] + first[1]["exercise_sets"][:1]}
+    edited = {**first[2], "exercise_sets": first[2]["exercise_sets"] * 2}  # differs from the earlier pull
+    broken = {"id": "abc", "start_local": "yesterday", "exercise_sets": "none"}
+    (folder / "2026-11-11.json").write_text(json.dumps({"fetched": "2026-11-11", "activities": [copy, edited, broken]}))
+    out = pull("strava_mcp")
+    if "9100" not in out or "copy of" not in out:
+        fails.append(f"strava_mcp: a second copy of a session wasn't folded: {out}")
+    if "activity abc" not in out or "skipped" not in out:
+        fails.append(f"strava_mcp: a broken entry wasn't reported: {out}")
+    if f"activity {first[2]['id']}" not in out or "differ" not in out:
+        fails.append(f"strava_mcp: sets differing between two pulls weren't reported: {out}")
+    snap = json.loads(next((tmp / "data" / "snapshots").glob("strength_strava_mcp_*.json")).read_text())["sessions"]
+    ids = {x["id"] for x in snap if not x.get("deleted")}
+    if "9100" not in ids or first[1]["id"] in ids:
+        fails.append(f"strava_mcp: expected the fuller copy 9100 to replace {first[1]['id']}: {sorted(ids)}")
 
 
 def main():
@@ -152,6 +177,7 @@ def main():
         merged = log()
         if len(merged) != len(SESSIONS) or merged[0][0] != "strong_csv":
             fails.append(f"after deleting from Hevy, expected Strong to own the first session: {merged}")
+        strava_checks(tmp, env, pull, fails)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     for f in fails:
