@@ -332,7 +332,7 @@ def with_state(evs, now=None):
     """Adds seq and modified to each event from data/calendar_state.json, and returns (events, changes, new state).
     changes = {"new": [uid], "changed": [uid], "gone": [uid]}."""
     now = (now or datetime.now(timezone.utc)).strftime("%Y%m%dT%H%M%SZ")
-    old = json.loads(STATE.read_text()).get("events", {}) if STATE.exists() else {}
+    old = read_state().get("events", {})
     state, ch = {}, {"new": [], "changed": [], "gone": []}
     for e in evs:
         h, o = digest(e), old.get(e["uid"])
@@ -349,6 +349,15 @@ def with_state(evs, now=None):
     ch["gone"] = [u for u in old if u not in state]
     return evs, ch, {"events": state}
 
+
+def read_state() -> dict:
+    return json.loads(STATE.read_text()) if STATE.exists() else {}
+
+
+def write_state(part: dict):
+    """Updates some keys of data/calendar_state.json and keeps the rest: `events` is this file's, each push connector keeps
+    its own key (google_calendar, caldav)."""
+    STATE.write_text(json.dumps({**read_state(), **part}, indent=1, ensure_ascii=False) + "\n")
 
 # ── iCalendar (RFC 5545) ─────────────────────────────────────────────────────────
 
@@ -402,7 +411,7 @@ def main():
     evs, ch, state = with_state(evs)
     ICS.parent.mkdir(exist_ok=True)
     ICS.write_bytes(ics(evs).encode())  # bytes: CRLF line ends kept as they are on every OS
-    STATE.write_text(json.dumps(state, indent=1, ensure_ascii=False) + "\n")
+    write_state(state)
     summary = ", ".join(f"{len(v)} {k}" for k, v in ch.items() if v) or "no changes"
     print(f"wrote {ICS.relative_to(ROOT)} ({len(evs)} events; {summary})")
     if "--list" in sys.argv:

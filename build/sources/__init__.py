@@ -49,6 +49,7 @@ CAPABILITIES = {
     "wellness": "daily health: HRV, resting HR, sleep, the watch's training load",
     "strength": "gym sessions set by set",
     "workouts_out": "planned workouts sent to the watch",
+    "calendar_out": "the plan's sessions and results sent to a calendar app, after the build (docs/calendar.md)",
 }
 KINDS = ("script", "agent", "files")
 

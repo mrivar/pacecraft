@@ -22,8 +22,9 @@ from config import ISOLATED, SOURCES  # noqa: E402
 from sources import CAPABILITIES, load_all, plan  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
-# A refresh pulls every capability but these: workouts go out to the watch from the run review, after the athlete's yes
-NOT_PULLED = {"workouts_out"}
+# A refresh pulls every capability but these: workouts go out to the watch from the run review, after the athlete's yes;
+# the calendar is pushed after the build (refresh.py → push_calendars), from the events it writes
+NOT_PULLED = {"workouts_out", "calendar_out"}
 
 
 def env() -> dict:

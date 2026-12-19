@@ -10,7 +10,7 @@ every way into a calendar reads the same ones.
 |---|---|---|
 | 1 | The events (`calendar_sync.py`), `assets/plan.ics`, the download link on plan.html, `name` / `summary` / `steps` / `time` / `minutes` on plan sessions | **built** |
 | 2 | CalDAV push (iCloud, Fastmail, Nextcloud…): `build/sources/caldav.py` | planned |
-| 3 | Google Calendar push (its API, OAuth): `build/sources/google_calendar.py` | planned |
+| 3 | Google Calendar push (its API, OAuth): `build/sources/google_calendar.py` | **built**, tested on a mock of the API (not yet on a live account) |
 | 4 | A subscription feed served by `serve.py` | planned |
 | 5 | The `sports-calendar` skill (choose a route, sign in, first sync, check, remove), guide.py → ASK, AGENTS.md | planned |
 
@@ -82,8 +82,8 @@ One per session and day, from the plan's first week to its end or the last goal 
 
 ### Phase 2: CalDAV (`build/sources/caldav.py`)
 
-A script connector with `PROVIDES = {"calendar_out"}`, run by `refresh.py` after the build when `calendar_sync.targets`
-lists `caldav`. Stdlib `urllib`: find the calendar home (PROPFIND `current-user-principal` → `calendar-home-set`), make the
+A script connector with `PROVIDES = {"calendar_out"}`, run by `refresh.py` after the build when `config.json → sources →
+calendar_out` names it (as `google_calendar` below). Stdlib `urllib`: find the calendar home (PROPFIND `current-user-principal` → `calendar-home-set`), make the
 calendar once (MKCALENDAR with `displayname` and Apple's `calendar-color`), then for each changed event `PUT
 <home>/<calendar>/<uid>.ics` (a PUT to the same name replaces the event: idempotent) and `DELETE` the ones gone. The
 calendar's URL and what was sent (`{uid: hash}`) go in `data/calendar_state.json → caldav`. Keys:
@@ -92,9 +92,26 @@ from account.apple.com, never the account's own).
 
 ### Phase 3: Google Calendar (`build/sources/google_calendar.py`)
 
-Same contract, through Calendar API v3. Sign-in: OAuth for installed apps (a loopback redirect on `127.0.0.1`, PKCE),
-once, by the skill; the refresh token in `GOOGLE_CALENDAR_TOKEN`, the client in `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`.
-Scope `calendar.app.created` where it's enough (only calendars the app made), else `calendar`. `calendars.insert` makes the
+Turn it on with `"calendar_out": "google_calendar"` in `config.json → sources` (a list to push to several calendars);
+`refresh.py` then runs it after every build (`push_calendars`, also after `--rebuild`; never in an isolated project).
+
+**Setting it up, once** (the `sports-calendar` skill will walk through it):
+
+1. [console.cloud.google.com](https://console.cloud.google.com): a new project → *APIs & Services* → enable the
+   **Google Calendar API**.
+2. *OAuth consent screen*: External, the app's name, the athlete's address as support contact and as a test user; then
+   **Publish app** (In production). Unverified is fine for one's own account: Google shows a warning at the sign-in.
+3. *Credentials* → *Create credentials* → *OAuth client ID* → **Desktop app**. Its id and secret go in the environment
+   as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (never in a committed file).
+4. `cd build && python3 -m sources.google_calendar --setup`: signs in in the browser, makes the calendar and sends every
+   event. `--status` shows the sign-in, the calendar and what's waiting; `--remove --yes` deletes the calendar.
+
+How it works, through Calendar API v3. Sign-in: OAuth for installed apps (a loopback redirect on `127.0.0.1`, PKCE),
+once (`--setup`). Scope `calendar.app.created` only: calendars the app made, their events and their colour, nothing else in the account.
+The refresh token is saved in `~/.config/pacecraft/google_calendar.json` (mode 600, outside the project);
+`GOOGLE_CALENDAR_TOKEN` in the environment wins (a server's env file). The calendar's id, what was sent (`{uid: hash}`)
+and the last push are in `data/calendar_state.json → google_calendar`. An event edited by hand in Google is overwritten
+the next time its session changes. `calendars.insert` makes the
 calendar; `calendarList.patch` (`colorRgbFormat=true`) sets its colour once. Events get ids the app chooses (base32hex
 from the UID: Google allows 5–1024 characters a–v, 0–9), so a push is `events.insert` and, on 409, `events.update`; never
 a search. Deletions: `events.delete` for UIDs that left the plan. **Trap:** an OAuth app left in *Testing* gets its

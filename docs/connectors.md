@@ -24,6 +24,7 @@ In the order a refresh pulls them:
 | `wellness` | daily health: HRV, resting HR, sleep, the watch's load | `coros_<date>.json`, `wellness_<connector>_<date>.json` |
 | `strength` | gym sessions set by set | `strength_<connector>_<date>.json` |
 | `workouts_out` | planned workouts sent to the watch (from the run review, not a refresh) | the watch |
+| `calendar_out` | the plan's sessions and results sent to a calendar app, after the build ([calendar.md](calendar.md)) | a calendar of its own (Google Calendar: `google_calendar`) |
 
 ## Choosing them: `config.json → sources`
 

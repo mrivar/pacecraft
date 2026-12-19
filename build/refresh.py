@@ -14,7 +14,9 @@ this. Steps:
    (config.json → saved_answers: {connector: folder}, passed as --from-dir), never the network. One whose key isn't set, or whose pull fails, is reported; the last data is used.
 3. config.json → refresh: the athlete's own extra scripts (e.g. a habit tracker's API), paths relative to the project
    folder; a failure is reported and the refresh goes on.
-4. extract.py, metrics.py, build.py.
+4. extract.py, metrics.py, build.py (which writes the calendar events, calendar_sync.py).
+5. config.json → sources → calendar_out: each calendar connector pushes what changed (docs/calendar.md); a failure is
+   reported and the refresh still counts as done.
 Works on SPORTS_ROOT (or this engine's project folder).
 """
 
@@ -25,8 +27,9 @@ import sys
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-from config import CFG, FROM_FILES, ISOLATED, ROOT  # noqa: E402
+from config import CFG, FROM_FILES, ISOLATED, ROOT, SOURCES  # noqa: E402
 from connectors import env, refresh_steps, scripts_to_run  # noqa: E402
+from sources import load_all  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 
@@ -44,6 +47,26 @@ def run(label, cmd, must=True):
     return r.returncode == 0
 
 
+def push_calendars():
+    """After the build: the plan's events to each calendar in config.json → sources → calendar_out. Never in an isolated
+    project (the demo, test copies): it would write to the athlete's account."""
+    names = SOURCES.get("calendar_out", [])
+    if not names:
+        return
+    if ISOLATED:
+        print("── calendar: isolated project, nothing pushed")
+        return
+    connectors, _ = load_all()
+    for name in names:
+        c = connectors.get(name)
+        if c is None or "calendar_out" not in c.provides:
+            print(f"── calendar: no calendar connector named {name!r} (python3 connectors.py list)")
+        elif why := c.not_ready():
+            print(f"── {c.label}: {why}, not pushed")
+        else:
+            run(c.label, c.command(["calendar_out"]), must=False)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--against", metavar="COMMIT_OR_FOLDER", help="after building, compare the outputs with this reference")
@@ -53,6 +76,7 @@ def main():
     if args.rebuild:  # config.json changed (the Settings dialog): the streams are as they were, only what's read from them moves
         run("metrics", ["metrics.py"])
         run("build", ["build.py"])
+        push_calendars()
         return
     if FROM_FILES:  # no Strava archive: the activity-file folder stands in for it
         run("activity files", ["import_files.py"])
@@ -79,6 +103,7 @@ def main():
     run("extract", ["extract.py"])
     run("metrics", ["metrics.py"])
     run("build", ["build.py"])
+    push_calendars()
     if args.against:
         run("check", ["check_same.py", "--against", args.against], must=False)
 

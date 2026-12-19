@@ -59,8 +59,7 @@
       "additionalProperties": {"type": "string", "pattern": "^\\d{1,2}:\\d{2}$"}
      }
     },
-    "url": {"type": "string", "description": "where the pages are served (serve.py), for a link to plan.html in each event"},
-    "targets": {"type": "array", "items": {"enum": ["caldav", "google"]}, "description": "the calendars each refresh pushes to (not yet built: docs/calendar.md)"}
+    "url": {"type": "string", "description": "where the pages are served (serve.py), for a link to plan.html in each event"}
    }
   },
   "sources": {
@@ -166,6 +165,21 @@
      ]
     },
     "workouts_out": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "minItems": 1
+      }
+     ]
+    },
+    "calendar_out": {
+     "description": "the calendars each refresh pushes the plan to, after the build (docs/calendar.md): google_calendar, caldav",
      "anyOf": [
       {
        "type": "string"
