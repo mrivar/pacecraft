@@ -6,9 +6,9 @@ sessions (strength_samples.py), read back by its connector, merged by strength_l
 What it checks:
 - each CSV connector finds its own app's file among the others (by its header) and reads the sessions back: start,
   exercises and sets, less what its format can't hold (Fitbod: names, ends, RPE, drop sets; JEFIT: warm-ups, RPE, time
-  sets; LOSSES below);
+  sets; Strava: warm-ups, drop sets, RPE; LOSSES below); Strava's MCP through the pull the agent saves;
 - the snapshots pass their schema; a second pull of the same export writes nothing;
-- the same sessions from four apps are one each (the first connector in `sources.strength` owns them, the others' ids
+- the same sessions from five sources are one each (the first connector in `sources.strength` owns them, the others' ids
   in `alt_ids`); a session deleted from one export comes back as `deleted` and another app's copy takes over.
 
 Run it after changing a strength connector, _strength_csv.py, strength_log.py or exercises.py. It checks the readers
@@ -41,7 +41,9 @@ SESSIONS = [
     {"start": "2026-11-08T23:15:00", "end": "2026-11-09T00:00:00", "title": "Late pull", "exercises": [
         {"name": "Lat Pulldown (Cable)", "sets": [{"kind": "working", "kg": 55, "reps": 10, "rpe": 9}]}]},
 ]
-CONNECTORS = ("hevy_csv", "strong_csv", "fitbod_csv", "jefit_csv")  # sources.strength, in this order
+CONNECTORS = ("hevy_csv", "strong_csv", "fitbod_csv", "jefit_csv", "strava_mcp")  # sources.strength, in this order
+# strava_mcp has no export: its sample is the pull the agent saves, read by its converter
+MODULE = {"strava_mcp": "_strava_strength"}
 
 
 def expected(fmt: str, s: dict) -> dict:
@@ -54,6 +56,9 @@ def expected(fmt: str, s: dict) -> dict:
             if fmt == "fitbod_csv":  # warm-up or not, no RPE
                 st.pop("rpe", None)
                 st["kind"] = "warmup" if st["kind"] == "warmup" else "working"
+            if fmt == "strava_mcp":  # every set working, no RPE
+                st.pop("rpe", None)
+                st["kind"] = "working"
             if fmt == "jefit_csv":  # weight x reps only, no warm-ups
                 if st["kind"] == "warmup" or not st.get("reps"):
                     continue
@@ -81,12 +86,18 @@ def main():
         cfg.update({"isolated": True, "timezone": TZ, "units": "metric", "sources": {"strength": list(CONNECTORS)}})
         (tmp / "config.json").write_text(json.dumps(cfg))
         (tmp / "strength-files").mkdir()
+        (tmp / ".cache" / "strava_strength").mkdir(parents=True)
+
+        def sample(c, sessions):
+            path = tmp / ".cache" / "strava_strength" / "2026-11-10.json" if c == "strava_mcp" else tmp / "strength-files" / f"{c}.csv"
+            path.write_text(strength_samples.write(c, sessions, TZ))
+
         for c in CONNECTORS:
-            (tmp / "strength-files" / f"{c}.csv").write_text(strength_samples.write(c, SESSIONS, TZ))
+            sample(c, SESSIONS)
         env = {**os.environ, "SPORTS_ROOT": str(tmp)}
 
         def pull(c):
-            r = subprocess.run([sys.executable, "-m", f"sources.{c}", "strength"], cwd=HERE, env=env, capture_output=True, text=True)
+            r = subprocess.run([sys.executable, "-m", f"sources.{MODULE.get(c, c)}", "strength"], cwd=HERE, env=env, capture_output=True, text=True)
             if r.returncode:
                 fails.append(f"{c}: exit {r.returncode}: {r.stderr.strip()[-300:]}")
             return r.stdout.strip()
@@ -131,9 +142,9 @@ def main():
 
         merged = log()
         if [m[0] for m in merged] != ["hevy_csv"] * len(SESSIONS) or any(len(m[2]) != len(CONNECTORS) - 1 for m in merged):
-            fails.append(f"merging four apps: {merged}")
+            fails.append(f"merging five sources: {merged}")
         # the first session deleted in Hevy: a `deleted` entry, and Strong's copy (next in sources.strength) takes over
-        (tmp / "strength-files" / "hevy_csv.csv").write_text(strength_samples.write("hevy_csv", SESSIONS[1:], TZ))
+        sample("hevy_csv", SESSIONS[1:])
         pull("hevy_csv")
         hevy = json.loads(next((tmp / "data" / "snapshots").glob("strength_hevy_csv_*.json")).read_text())["sessions"]
         if sum(1 for s in hevy if s.get("deleted")) != 1:

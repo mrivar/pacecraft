@@ -104,7 +104,8 @@ relying on it, and record it in `connections`:
   the MCP servers); a new MCP server may need the agent restarted: say so, and that setup resumes where it was.
 - **COROS MCP** (COROS watches): `queryUserInfo`. Gives FIT files with heart rate, recovery, workouts on the watch.
 - **The gym** (only if they lift): where do they log it? `python3 build/routes.py --gym` lists the options (Hevy,
-  Strong, Fitbod, JEFIT, or the watch's strength mode with no app); `routes.py --gym <app> --pro <yes|no>` gives the
+  Strong, Fitbod, JEFIT, Strava with a subscription (sessions logged there or sent there by an app), or the watch's
+  strength mode with no app); `routes.py --gym <app> --pro <yes|no>` gives the
   connector (`--pro`: Hevy Pro, which lets Hevy's API bring sessions by itself; without it, the app's CSV export) and the
   steps. Record `data/setup.json → devices.gym` (the app, or `none`), write `config.json → sources.strength`, walk the
   steps, then `python3 build/strength_log.py` to show what came in. An export means re-exporting now and then: say so.

@@ -66,9 +66,10 @@ def app_of(connector: str) -> str | None:
 
 
 def gym_connector(app: str, paid: bool = False) -> str:
-    """The connector for a gym app: the first one whose paid plan (`needs`) the athlete has, else the first that needs none."""
+    """The connector for a gym app: the first one whose paid plan (`needs`) the athlete has, else the first that needs none
+    (an app whose every way in is paid, such as Strava's: its first one, which the steps say needs it)."""
     a = GYM[app]
-    return next(c for c in a["connectors"] if paid or c not in a.get("needs", {}))
+    return next((c for c in a["connectors"] if paid or c not in a.get("needs", {})), a["connectors"][0])
 
 
 def gym_steps(app: str, connector: str) -> list[dict]:
@@ -151,7 +152,8 @@ def main():
             sys.exit(f"unknown gym app {args.gym!r}: one of {', '.join(GYM)}")
         c = gym_connector(args.gym, args.pro == "yes")
         a = GYM[args.gym]
-        print(f"{a['label']} → config.json → sources: {json.dumps({'strength': c})}")
+        print(f"{a['label']} → config.json → sources: {json.dumps({'strength': c})}"
+              + (f" (needs {a['needs'][c]})" if c in a.get("needs", {}) else ""))
         others = [x for x in a["connectors"] if x != c]
         if others:
             print("   or: " + ", ".join(f"{x}" + (f" (needs {a['needs'][x]})" if x in a.get("needs", {}) else "") for x in others))

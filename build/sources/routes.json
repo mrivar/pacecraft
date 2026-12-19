@@ -811,6 +811,20 @@
     }
    ],
    "note": "A watch knows exercise groups (squat, bench press, pull-up), not exact exercises, and counts reps roughly."
+  },
+  "strava_strength": {
+   "title": "Gym sessions from Strava",
+   "steps": [
+    {
+     "who": "you",
+     "text": "Log the gym in Strava (a strength activity with its exercises), or let your gym app send its sessions to Strava with their sets."
+    },
+    {
+     "who": "agent",
+     "text": "Check it: follow build/sources/strava_mcp.md → ## strength for the last 30 days; the newest sessions should show their exercises and sets."
+    }
+   ],
+   "note": "Strava keeps the exercise, weight, reps and time of each set, not warm-ups, RPE or notes. If your app has its own connector (Hevy, Strong…), that one brings more."
   }
  },
  "apps": {
@@ -903,6 +917,23 @@
      "jefit_export",
      "strength_files"
     ]
+   }
+  },
+  "strava_gym": {
+   "label": "Strava (gym sessions)",
+   "level": "optional",
+   "gym": true,
+   "connectors": [
+    "strava_mcp"
+   ],
+   "what": "gym sessions logged on Strava, or sent there by a gym app: exercises, weights, reps and times (no warm-ups or RPE)",
+   "guides": {
+    "strava_mcp": [
+     "strava_strength"
+    ]
+   },
+   "needs": {
+    "strava_mcp": "a Strava subscription"
    }
   },
   "watch_gym": {

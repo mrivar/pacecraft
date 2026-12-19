@@ -51,6 +51,11 @@ in `schemas/`) → `build/refresh.py` does the rest. Plain HTTP APIs (Hevy, habi
   bulk. Small pulls (`streams=[distance, altitude]`, resolution 100–400) are how runs recorded without altitude get
   Strava's own elevation (`$SPORTS_CACHE_DIR/alt_strava/`).
 - A shoe with no km yet has no `total_distance` in `get_gear`: store 0.
+- `get_strength_workout_details(activity_ids)`: the sets of strength activities, one row per set (`exercise_name`,
+  `muscle_groups`, and `weight` / `reps` / `duration` when recorded). Values are display text in the athlete's units
+  (`"60.0 lb"`, `"55s"`), weights rounded to 0.1; `unit` is a category (Volume, Steps, Time), not a unit. Exercise names
+  are Strava's library, not the app's: a Hevy session sent to Strava keeps most names but some change
+  ("Single-Leg Hops" → "Plyo"). No warm-up flag, RPE or notes. Activities without sets come back with an empty list.
 
 ## Hevy API
 

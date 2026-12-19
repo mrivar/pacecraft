@@ -29,3 +29,20 @@ A shoe with no km yet has no `total_distance`: store 0. Report any active shoe p
 Names and Strava ids of the other sports' sessions → `data/snapshots/strava_other_<today>.json`.
 `strava.search_activities` for the sports in `config.json → sports.coros` (and strength) since the last `strava_other`
 date: `{id, name, sport_type, start_local}`. metrics.py puts them on the watch's records starting within 3 minutes.
+
+## strength
+
+Gym sessions set by set → `$SPORTS_CACHE_DIR/strava_strength/<today>.json`, then a script makes the snapshot.
+
+1. `strava.search_activities(sport_types=["WeightTraining", "Workout", "Crossfit"], start_date_min=…)`: 30 days back
+   (sets get edited later, as runs get renamed); the first time, the whole history (page with `offset` while
+   `has_next_page`). Keep id, name (verbatim), start_local, elapsed_time.
+2. `strava.get_strength_workout_details(activity_ids=[…])`, in batches of 20.
+3. Save `{"fetched": "<today>", "activities": [{id, name, start_local, elapsed_time, "exercise_sets": <the tool's list,
+   verbatim>}]}` to that file (merge with the file if it exists today). Don't convert anything: values stay as the
+   display text the tool gives ("60.0 lb", "55s").
+4. `cd build && python3 -m sources._strava_strength`: writes `strength_strava_mcp_<today>.json` with what changed, and
+   prints any value it couldn't read (a unit it doesn't know): report those, and add the unit to `_strava_strength.py`.
+
+Activities with no sets are left out. Every set comes in as `working` (Strava keeps no warm-ups, RPE or notes); muscle
+groups are Strava's.

@@ -20,7 +20,7 @@ So adding a source means writing one more snapshot kind or one more script; the 
 | Source | Kind | Gives | Feeds | Needs | Status |
 |---|---|---|---|---|---|
 | **Strava archive** | archive | every activity: name, type, date, distance, time, elevation, heart rate, shoe, and its FIT / GPX / TCX file | all running pages | a Strava account (the export is free) | supported |
-| **Strava MCP** | MCP | new runs since the archive, renames, tags, shoes (`get_gear`), other sports' names | keeps the pages current | a Strava subscription | supported |
+| **Strava MCP** | MCP | new runs since the archive, renames, tags, shoes (`get_gear`), other sports' names, gym sets (`get_strength_workout_details`) | keeps the pages current | a Strava subscription | supported |
 | **COROS MCP** | MCP | the run list, HRV, resting HR, sleep, training load, training effect per activity, original FIT files (laps, gym sets), workouts pushed to the watch | new runs without Strava, Recovery page, Load comparison, Strength heart rate, workouts on the watch | a COROS watch | supported (the run list: new) |
 | **Hevy API** | API | gym sessions set by set | Strength page | Hevy Pro (API key) | supported |
 | **Day logs** | script | days with a sport logged in an app (e.g. a habit tracker) | calendar, Strength → other sports | a script of yours in `config.json → refresh` writing `data/snapshots/<sport>_*.json` | supported |

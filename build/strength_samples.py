@@ -8,13 +8,18 @@ checks the readers against what they expect, not against the apps themselves, wh
 Stdlib only, and no config: make_demo.py imports it before any project is set up.
 
     write("hevy_csv", sessions, tz)    # → the file's text; sessions' start/end are local times ("2026-11-02T18:00:00")
+
+strava_mcp isn't an export: it is the pull the agent saves from Strava's MCP (sources/_strava_strength.py), with the
+values as the display text the MCP gives ("40.0 kg", "55s"). Times over a minute are written "5m 30s": the form of
+those hasn't been seen in a real answer yet.
 """
 import csv
 import io
+import json
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
-FORMATS = ("hevy_csv", "strong_csv", "fitbod_csv", "jefit_csv")
+FORMATS = ("hevy_csv", "strong_csv", "fitbod_csv", "jefit_csv", "strava_mcp")
 HEVY_KIND = {"warmup": "warmup", "working": "normal", "drop": "dropset", "failure": "failure"}
 STRONG_KIND = {"warmup": "W", "drop": "D", "failure": "F"}
 
@@ -90,4 +95,27 @@ def write(fmt: str, sessions: list[dict], tz: str | ZoneInfo = "UTC") -> str:
                 logs.append([len(logs) + 1, i, e["name"], a.strftime("%Y-%m-%d"), packed])
         return ("### WORKOUT SESSIONS ###\n" + _csv(["_id", "starttime", "total_time", "mydate"], sess)
                 + "### EXERCISE LOGS ###\n" + _csv(["_id", "belongsession", "ename", "mydate", "logs"], logs))
+    if fmt == "strava_mcp":
+        def dur(sec):
+            m, x = divmod(int(sec), 60)
+            return f"{x}s" if not m else f"{m}m {x}s" if x else f"{m}m"
+        acts = []
+        for i, s in enumerate(sessions, 1):
+            a = _local(s["start"], tz)
+            sets = []
+            for e in s["exercises"]:
+                for st in e["sets"]:
+                    x = {"exercise_name": e["name"], "muscle_groups": []}
+                    if st.get("kg") is not None:
+                        x["weight"] = {"value": f"{st['kg']:.1f} kg", "unit": "Volume"}
+                    if st.get("reps") is not None:
+                        x["reps"] = {"value": str(st["reps"]), "unit": "Steps"}
+                    if st.get("seconds") is not None:
+                        x["duration"] = {"value": dur(st["seconds"]), "unit": "Time"}
+                    if st.get("meters") is not None:
+                        x["distance"] = {"value": f"{st['meters'] / 1000:.2f} km", "unit": "Distance"}
+                    sets.append(x)
+            acts.append({"id": str(9000 + i), "name": s["title"], "start_local": a.strftime("%Y-%m-%dT%H:%M:%S"),
+                         "elapsed_time": _minutes(s, tz) * 60, "exercise_sets": sets})
+        return json.dumps({"fetched": "sample", "activities": acts}, ensure_ascii=False)
     raise ValueError(f"no sample writer for {fmt}: one of {', '.join(FORMATS)}")
