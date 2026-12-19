@@ -94,6 +94,10 @@ today"), create the replacement, and tell the user which ones to delete in the a
 and gym sessions in the description of that day's run. Dates within 90 days. Push only what's been reviewed; anything unusual
 (bulk rewrites, past dates) is confirmed with the user first.
 
+Write each pushed run's name and steps into its plan.json session too (`name`: the workout's name without the 🏃, `steps`:
+its lines, e.g. `15' warm-up`, `3×2 km at 4:20`, `3×2'30'' jog`, `10' cool down`), so the athlete's calendar shows the
+same workout as the watch (docs/calendar.md).
+
 ## 8. Report and record
 
 Lead with the verdict in a sentence, then what happened (planned vs actual), flags, what changed and why, what's on

@@ -57,6 +57,30 @@
          },
          "km": {
           "type": "number"
+         },
+         "name": {
+          "type": "string",
+          "description": "The session's name as the athlete writes it on Strava and the watch (CV 3x2km, Long Easy 13km); the calendar's event title. Without it, it's derived from txt (docs/calendar.md)"
+         },
+         "summary": {
+          "type": "string",
+          "description": "The calendar description's first line (Quality Critical Velocity Run); derived from the name without it"
+         },
+         "steps": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "The workout's lines as on the watch (15' warm-up, 3×2 km at 4:20, 3×2'30'' jog, 10' cool down); the calendar shows them between rules. Without it, txt split on ' · '"
+         },
+         "time": {
+          "type": "string",
+          "pattern": "^\\d{1,2}:\\d{2}$",
+          "description": "Local start time: a timed calendar event instead of an all-day one"
+         },
+         "minutes": {
+          "type": "number",
+          "description": "A timed event's length; estimated from km without it"
          }
         }
        }

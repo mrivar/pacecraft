@@ -57,6 +57,11 @@ def main():
             PLUGIN_PROBLEMS.append((who, pg, f'the slot "{nm}" no longer exists (build.py --slots lists them)'))
     import guide  # guide.html: setup checklist while setting up, the athlete's guide after (linked from every header)
     guide.main()
+    try:  # the plan as calendar events (assets/plan.ics, docs/calendar.md); never stops the build
+        import calendar_sync
+        calendar_sync.main()
+    except Exception as e:  # noqa: BLE001
+        print(f"calendar: not written ({type(e).__name__}: {e})")
     if PLUGIN_PROBLEMS:  # the pages were built, with a warning box where each plugin's content should be
         print(f"\nPLUGIN PROBLEMS ({len(PLUGIN_PROBLEMS)}): the pages were built without this content (docs/plugins.md)")
         for plugin, page_name, msg in PLUGIN_PROBLEMS:

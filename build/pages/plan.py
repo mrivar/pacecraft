@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from html import escape
 from pathlib import Path
 
-from config import EASY_SHARE, LT1
+from config import CFG, EASY_SHARE, LT1
 from config import REF_HR
 from phases import COLOURS
 from .common import RUNS_PLUS, DAYS, DAY_NAMES, DIST_U, TEAM, team_txt, HEALTH, LEG_ROUTINES, OTHER, PHASES, PLAN, RACES_DOC, REVIEWS, RUNS, TODAY, UPDATED, box, card, day, dist_txt, fdate, ms, page, score_badge, slot, table, v150_txt, v150_weekly, weekly_km
@@ -254,6 +254,7 @@ def plan_page():
 <h1>Training plan · {date.fromisoformat(weeks[0]["start"]).strftime("%b %Y")} – {date.fromisoformat(weeks[-1]["start"]).strftime("%b %Y")}</h1>
 {f'<p class="lede">{PLAN["intro"]}</p>' if PLAN.get("intro") else ""}
 <div class="goals">{goals}</div>
+<p class="small">📅 <a href="assets/plan.ics" download="{escape(CFG.get("calendar_sync", {}).get("name", "Pacecraft"))}.ics">Download the plan for your calendar app</a> (.ics): a one-off copy. To keep a calendar of its own in step with the plan, results included, ask the agent to connect your Google or iCloud calendar.</p>
 
 <div class="toggle tabs" role="tablist"><button data-tab="weeks" class="on">Weeks</button>{'<button data-tab="gym">Gym</button>' if has_gym() else ""}<button data-tab="how">How it works</button></div>
 <section data-tab="weeks">

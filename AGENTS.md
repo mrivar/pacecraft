@@ -34,6 +34,7 @@ wins. Then use the docs below as needed.
 | [docs/coaching.md](docs/coaching.md) | the coaching method the review skills follow: evidence first, principles with their research, injury-prevention strength, adjustment rules |
 | [docs/setup.md](docs/setup.md) | the setup interview: what a new athlete is asked (the essentials first, the rest with defaults) and where each answer goes |
 | [docs/server.md](docs/server.md) | server mode: the pages on a server, opened from anywhere, with a Refresh button (scripts, or the agent) |
+| [docs/calendar.md](docs/calendar.md) | the plan in the athlete's calendar app: the events, a calendar of its own, results, the ways in (download now; CalDAV, Google and a feed planned) |
 
 ## Principles
 
@@ -108,6 +109,7 @@ build/
   extract.py         Strava export + watch FIT files → per-run streams in $SPORTS_CACHE_DIR
   metrics.py         streams + snapshots → data/runs.json, activities.json, strength.json
   build.py           data/ → the pages (runs the modules in build/pages/), data/load.json, health.json
+  calendar_sync.py   the plan as calendar events → assets/plan.ics (+ data/calendar_state.json), docs/calendar.md
   pages/             common (data, helpers, slots, plugins), weeks, no_runs (before the first run), one module per page
   config.py          config.json → constants          template.py  header, CSS, chart library
   fit_lite.py        stdlib FIT decoder

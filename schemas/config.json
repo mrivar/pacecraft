@@ -42,6 +42,27 @@
    "type": "string",
    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
   },
+  "calendar_sync": {
+   "type": "object",
+   "description": "The plan in the athlete's calendar app, in a calendar of its own (docs/calendar.md)",
+   "additionalProperties": false,
+   "properties": {
+    "name": {"type": "string", "description": "the calendar pacecraft makes and manages (default Pacecraft)"},
+    "color": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "description": "its colour when it's made (default #e8710a)"},
+    "include": {"type": "array", "items": {"type": "string"}, "description": "runs, races, gym, and any team or other sport by name (default: runs, races, gym)"},
+    "times": {
+     "type": "object",
+     "description": "{group: {weekday: HH:MM}}: timed events for that group on that weekday; all-day otherwise",
+     "additionalProperties": {
+      "type": "object",
+      "propertyNames": {"enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]},
+      "additionalProperties": {"type": "string", "pattern": "^\\d{1,2}:\\d{2}$"}
+     }
+    },
+    "url": {"type": "string", "description": "where the pages are served (serve.py), for a link to plan.html in each event"},
+    "targets": {"type": "array", "items": {"enum": ["caldav", "google"]}, "description": "the calendars each refresh pushes to (not yet built: docs/calendar.md)"}
+   }
+  },
   "sources": {
    "type": "object",
    "description": "which connector feeds each capability: {capability: connector name, or a list in order}. Connectors: python3 build/connectors.py list (docs/connectors.md). Missing = off. Replaces modules; history is never set (the Strava archive if present, else activity-files/).",

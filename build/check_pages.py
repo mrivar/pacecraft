@@ -66,6 +66,34 @@ def links_ok(b: Built):
             for t in sorted(set(re.findall(r'href="([a-z_]+\.html)', (b.root / f"{p}.html").read_text()))) if not (b.root / t).exists()]
 
 
+def calendar_ok(b: Built):
+    """On every page of every scenario: with a plan, assets/plan.ics is there and well formed (RFC 5545: CRLF, lines of at most 75
+    octets, every event closed, unique UIDs); without one, there is none (calendar_sync.py)."""
+    f, plan = b.root / "assets" / "plan.ics", b.root / "data" / "plan.json"
+    has_plan = plan.exists() and json.loads(plan.read_text()).get("weeks")
+    if not has_plan:
+        return need(not f.exists(), "assets/plan.ics is written without a plan")
+    if not f.exists():
+        return ["assets/plan.ics isn't written"]
+    raw = f.read_bytes()
+    lines = raw.split(b"\r\n")
+    uids = [x for x in lines if x.startswith(b"UID:")]
+    return (need(raw.endswith(b"\r\n") and b"\n" not in raw.replace(b"\r\n", b""), "assets/plan.ics has lines not ended by CRLF")
+            + need(max(map(len, lines)) <= 75, "assets/plan.ics has a line over 75 octets")
+            + need(raw.count(b"BEGIN:VEVENT") == raw.count(b"END:VEVENT") == len(uids) > 0, "assets/plan.ics has no events, or one not closed")
+            + need(len(set(uids)) == len(uids), "assets/plan.ics has the same UID twice"))
+
+
+def calendar_says(*titles):
+    """Event titles in assets/plan.ics (unfolded)."""
+    def check(b: Built):
+        f = b.root / "assets" / "plan.ics"
+        txt = f.read_bytes().replace(b"\r\n ", b"").replace(b"\r\n", b"\n").decode() if f.exists() else ""
+        got = re.findall(r"^SUMMARY:(.*)$", txt, re.M)
+        return [f"assets/plan.ics has no event titled like {t!r}" for t in titles if not any(re.search(t, g) for g in got)]
+    return check
+
+
 def no_empty_tables(b: Built):
     """On every page of every scenario: no table with only its header row (a section with nothing yet waits: common.section)."""
     out = []
@@ -263,7 +291,9 @@ GROUPS = [
         Scenario("demo", "The full demo", "", options="", checks=(all_weeks, says_not("load", ASSUMED), says("plan", "Routines · since", "What you did in the gym"),
                                                                  says("strength", "Plan → Gym"), says_not("strength", "Priorities, in order", "Leg days"),
                                                                  later("races", "Trail races"), later("strength", "Heart rate, rest and load per session"),
-                                                                 says("history", "No break of 3+ weeks since your first run"), says("strength", "No break of 21+ days since"))),
+                                                                 says("history", "No break of 3+ weeks since your first run"), says("strength", "No break of 21+ days since"),
+                                                                 calendar_says(r"^✓ ⚡ CV 6x800m · \d+\.\d km · \d:\d\d/km$", r"^✗ 🏃 Easy \d+'$", r"^🏃 Long Easy \d+km$",
+                                                                               r"^🏁 Winter 10K$", r"^✓ 🏋 "), says("plan", "Download the plan for your calendar app"))),
         Scenario("load_just_outside", "Easy running just under target", "Within the margin: said, but no warning.", (easy_target(3),), (easy_is("near_short"), says("load", "Close to target, low aerobic a little low", "nothing to change"), says("index", "28 days · close to target"), says_not("load", "Balanced for", "Too little easy running"))),
         Scenario("load_well_outside", "Easy running well under target", "The load advice shows.", (easy_target(10),), (easy_is("short"), says("load", "Too little easy running"), says_not("index", "close to target"))),
         Scenario("load_taper", "Taper week", "The load mix isn't judged.", options="plan=taper", checks=(mix_shown_not_judged, says("load", "This is a taper week"), says("index", "taper week: not judged"))),
@@ -308,7 +338,7 @@ def check(s: Scenario, root: Path):
         return [str(e)]
     fails = [] if s.warns is None else need(("⚠" in said) == bool(s.warns) and s.warns in said, f"validate.py should warn about {s.warns!r}, said: {said.strip()}")
     built = Built(root)
-    return fails + [f for c in (sane, links_ok, no_empty_tables, *s.checks) for f in c(built)]
+    return fails + [f for c in (sane, links_ok, no_empty_tables, calendar_ok, *s.checks) for f in c(built)]
 
 
 def custom(words, start: str | None):
