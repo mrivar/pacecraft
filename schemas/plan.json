@@ -98,6 +98,28 @@
        null
       ]
      },
+     "gym": {
+      "type": "object",
+      "description": "This week's changes to the strength plan's schedule (strength_plans.json → schedule): {weekday: routine key, or null to drop that day's session}.",
+      "propertyNames": {
+       "enum": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+       ]
+      },
+      "additionalProperties": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "pattern": "^[a-z0-9-]+$"
+      }
+     },
      "deload": {
       "type": "boolean"
      },

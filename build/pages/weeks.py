@@ -5,7 +5,8 @@ from functools import cache
 from html import escape
 
 
-from .common import DAYS, LEG_ROUTINES, TEAM, OTHER, PHASES, PLAN, RACES_DOC, RUNS, STRENGTH, UPDATED, day, dist_txt
+from .common import DAYS, LEG_ROUTINES, TEAM, OTHER, PHASES, PLAN, RACES_DOC, RUNS, STRENGTH, UPDATED, day, dist_txt, routine_key, \
+    strength_plan_for
 
 
 def week_days(w):
@@ -23,7 +24,45 @@ def week_days(w):
                             + (", half the jumps" if merged else ""), "km": 0, "rx": bool(rx and LEG_ROUTINES), "variant": "A + B" if merged else "A"})
     if w.get("legs_b") and not merged:
         days[w["legs_b"]].append({"t": "legs", "txt": "B: short, 15–20'" + (", light" if w["deload"] else ""), "km": 0, "variant": "B"})
+    days_gym(w, days)
     return days
+
+
+def week_gym(w):
+    """The strength plan's sessions in plan week w: {day: routine key}, from the plan in force that week (strength_plans.json →
+    schedule) with the week's own changes on top (plan.json → weeks[].gym; null drops a day)."""
+    sp = strength_plan_for(w["start"])
+    sched = {**(sp or {}).get("schedule", {}), **w.get("gym", {})}
+    return sp, {d: k for d, k in sched.items() if k}
+
+
+@cache
+def gym_planned():
+    """Does any plan week hold strength-plan sessions? The pages' keys then name gym sessions next to leg sessions."""
+    return any(week_gym(w)[1] for w in PLAN["weeks"])
+
+
+def days_gym(w, days):
+    """Adds the strength plan's sessions to a week's days as {t: gym, routine, legs}. A routine tagged heavy legs (strength_plans.json
+    → legs) shows the phase's leg prescription, as leg session A does; in easier, taper and race weeks heavy legs become light."""
+    sp, sched = week_gym(w)
+    if not sched:
+        return
+    names = {routine_key(n): n.split(" · ")[0] for n, _, _ in sp.get("routines", [])}
+    rx = PHASES.get(w["phase"]).leg_rx
+    for d in DAYS:
+        if not (k := sched.get(d)):
+            continue
+        legs = sp.get("legs", {}).get(k, "none")
+        if legs == "heavy" and (w["deload"] or w.get("label") == "taper" or w["tag"] == "race"):
+            legs = "light"
+        txt = names.get(k, k)
+        if legs != "none":
+            txt += f" · legs {legs}"
+            if rx:
+                sets, reps, rir = rx
+                txt += f" · 2 × {reps} @ 3+ RIR" if legs == "light" else f" · {sets} × {reps} @ {rir} RIR"
+        days[d].append({"t": "gym", "txt": txt, "km": 0, "routine": k, "legs": legs, "rx": bool(rx and legs != "none")})
 
 
 RUN_SESSIONS = ("easy", "long", "quality", "race")
@@ -110,6 +149,26 @@ def plan_week(monday: date):
     return next((w for w in PLAN["weeks"] if w["start"] == monday.isoformat()), None)
 
 
+def gym_week(dd):
+    """(planned gym sessions before dd's day, logged gym sessions in dd's week) for matching strength-plan sessions as leg sessions
+    are matched: any day of the week counts, in order."""
+    monday = dd - timedelta(days=dd.weekday())
+    w = plan_week(monday)
+    before = sum(1 for d in DAYS[:dd.weekday()] for x in week_days(w)[d] if x["t"] == "gym") if w else 0
+    n_week = sum(1 for x in STRENGTH if monday.isoformat() <= x["date"] <= (monday + timedelta(days=6)).isoformat())
+    return before, n_week
+
+
+def gym_missed(dd, planned, today):
+    """How many of dd's planned gym sessions went undone, once its week is over (0 before that)."""
+    monday = dd - timedelta(days=dd.weekday())
+    n = sum(1 for x in planned if x["t"] == "gym")
+    if not n or monday + timedelta(days=6) >= today:
+        return 0
+    before, n_week = gym_week(dd)
+    return sum(1 for k in range(n) if before + k >= n_week)
+
+
 def day_done(dd, planned, today):
     """What was actually done on a plan day: ✓ km · median HR per run, ✓ a team sport (config.json → sports.load) · minutes
     played, ✓ leg session (Hevy). ✗ for a missed run or team-sport session once the day is over, and for a planned leg session once its week is over
@@ -124,6 +183,12 @@ def day_done(dd, planned, today):
                if a.get("played") else "")
         out += f'<span class="done"{tip}>{t["label"]}{played}</span>'
     out += "".join(f'<span class="done" title="{escape(x["title"])}">Legs · {x["leg_sets"]} sets</span>' for x in STRENGTH if x["leg"] and x["date"] == dd.isoformat())
+    monday = dd - timedelta(days=dd.weekday())
+    w = plan_week(monday)
+    if w and week_gym(w)[1]:  # a week with strength-plan sessions: the gym sessions without legs count too
+        out += "".join(f'<span class="done" title="{escape(x["title"])}">Gym · {x["sets"]} sets</span>' for x in STRENGTH
+                       if not x["leg"] and x["date"] == dd.isoformat())
+        out += '<span class="miss">no gym session</span>' * gym_missed(dd, planned, today)
     if dd < today and not done and any(x["t"] in RUN_SESSIONS for x in planned):
         out += '<span class="miss">not run</span>'
     for sp in dict.fromkeys(x["t"] for x in planned if x["t"] in TEAM):  # a planned team sport with no session that day

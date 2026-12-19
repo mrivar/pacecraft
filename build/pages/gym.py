@@ -7,7 +7,7 @@ from datetime import date
 from html import escape
 
 from .common import LEG_ROUTINES, PHASES, PLAN, STRENGTH, STRENGTH_ORDER, STRENGTH_PLANS, STRENGTH_REVIEWS, box, details, plugin_result, \
-    plugin_routine, shown, table
+    plugin_routine, routine_key, shown, table
 
 
 def has_gym():
@@ -19,7 +19,7 @@ def routine_items(p=None):
     """Every routine on the Gym tab as {key, short, name, when, ex, intro, after}: the strength plan's (p, default the current
     one) and the plan's leg routines, in the athlete's order (strength_plans.json → order)."""
     p = p if p is not None else (STRENGTH_PLANS[-1] if STRENGTH_PLANS else {})
-    items = [{"key": re.sub(r"[^a-z0-9]+", "-", name.split(" · ")[0].lower()).strip("-"), "short": name.split(" · ")[0],
+    items = [{"key": routine_key(name), "short": name.split(" · ")[0],
               "name": name, "when": when, "ex": ex, "intro": "", "after": ""} for name, when, ex in p.get("routines", [])] + LEG_ROUTINES
     order = STRENGTH_ORDER
     return sorted(items, key=lambda r: order.index(r["key"]) if r["key"] in order else len(order))

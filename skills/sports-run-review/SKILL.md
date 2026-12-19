@@ -57,7 +57,11 @@ in a taper or recovery week go by volume, the fast work kept and easy runs being
 target pace, HR in range); **long run** drift (≥ 55'); **spikes** (`data/load.json → spikes`: a run more than 10%
 longer than the longest of the previous 30 days, done or planned; for planned ones in the next weeks, propose a gentler
 step where the plan allows it, docs/coaching.md → Principles); **readiness** (HRV below range 2+ nights, resting HR +5,
-short sleep, illness signs); other sports and gym vs the plan.
+short sleep, illness signs); other sports and **gym vs the plan**: the planned leg and gym sessions (plan.html ✓ / ✗;
+gym sessions come from `strength_plans.json → schedule`) done or not, and whether the sessions that load the legs
+(`legs`: heavy / light) kept the running rules (quality day, 48 h+ before the long run). A week that needs a session
+moved, dropped or lighter (a race, a cold, a match): `plan.json → weeks[].gym` (`{"thu": null}`, or another routine);
+the strength plan itself changes only in `sports-strength-review`.
 
 Then adjust with `docs/coaching.md` → Adjustment rules and *What to cut first*: suggest the cut with its reason and
 decide it with the athlete. Prefer small changes over rewriting blocks. Edit `data/plan.json` (recompute `km` per
@@ -87,7 +91,7 @@ Read `references/coros-workouts.md` for the workout templates. Always read the s
 (`queryTrainingSchedule`); never duplicate; change an existing workout with `queryScheduledWorkoutDetails` →
 `updateScheduledWorkout` (full replacement). The MCP can't delete or move: rename a dropped workout ("… no run
 today"), create the replacement, and tell the user which ones to delete in the app. Strength can't be created: put leg
-sessions in the description of that day's run. Dates within 90 days. Push only what's been reviewed; anything unusual
+and gym sessions in the description of that day's run. Dates within 90 days. Push only what's been reviewed; anything unusual
 (bulk rewrites, past dates) is confirmed with the user first.
 
 ## 8. Report and record

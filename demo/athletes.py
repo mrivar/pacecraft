@@ -201,6 +201,45 @@ def leg_programme(p):
                       "phases": [["Base", "3 × 6–8", "Calves and hops", "Learn the lifts"], ["10K block", "4 × 4–6", "Jumps", "Nothing heavy in race week"]]}
 
 
+def strength_plan(kind):
+    """A new strength plan six weeks ago, from sports-plan's layout rule (docs/coaching.md → Strength plans), scheduled on the
+    plan's weeks: "full" = 2 × full body (no gym days said), "upper_lower" = 4 days. The demo's quality day is Tuesday, the
+    long run Sunday."""
+    full = {"routines": [
+        ["Full body A · heavy legs", "Tue PM, after the quality run, ~55'", [
+            ["Squat (Barbell)", "3 × 4–6", "the phase's leg prescription"], ["Romanian Deadlift (Barbell)", "3 × 6–8", ""],
+            ["Bench Press (Barbell)", "3 × 6–10", "1–3 in reserve"], ["Bent Over Row (Barbell)", "3 × 8–10", ""],
+            ["Standing Calf Raise", "3 × 8–12", "slow, 3\" down"]]],
+        ["Full body B · light legs", "Thu PM, ~45'", [
+            ["Bulgarian Split Squat (Dumbbell)", "2 × 6–8", "3+ in reserve"], ["Overhead Press (Barbell)", "3 × 6–10", ""],
+            ["Pull Up", "3 × 5–8", "at least as many sets as the presses"], ["Side Plank", "2 × 30\"", ""]]]],
+        "schedule": {"tue": "full-body-a", "thu": "full-body-b"}, "legs": {"full-body-a": "heavy", "full-body-b": "light"},
+        "week": ["Tue PM: full body A, heavy legs, after the quality run", "Thu PM: full body B, light legs (48 h+ before Sunday's long run)"],
+        "summary": "2 × full body: no gym days given, so the default"}
+    ul = {"routines": [
+        ["Upper A", "Mon, ~45'", [["Bench Press (Barbell)", "3 × 6–10", ""], ["Bent Over Row (Barbell)", "3 × 8–10", ""], ["Lateral Raise (Dumbbell)", "2 × 12–15", ""]]],
+        ["Lower A · heavy", "Tue PM, after the quality run", [["Squat (Barbell)", "3 × 4–6", ""], ["Romanian Deadlift (Barbell)", "3 × 6–8", ""], ["Standing Calf Raise", "3 × 8–12", ""]]],
+        ["Lower B · light", "Thu PM", [["Bulgarian Split Squat (Dumbbell)", "2 × 6–8", ""], ["Nordic Hamstring Curl", "2 × 5", ""]]],
+        ["Upper B", "Sat, ~45'", [["Overhead Press (Barbell)", "3 × 6–10", ""], ["Pull Up", "3 × 5–8", ""], ["Incline Bench Press (Dumbbell)", "2 × 8–12", ""]]]],
+        "schedule": {"mon": "upper-a", "tue": "lower-a", "thu": "lower-b", "sat": "upper-b"}, "legs": {"lower-a": "heavy", "lower-b": "light"},
+        "week": ["Mon: upper A", "Tue PM: lower A, heavy", "Thu PM: lower B, light", "Sat: upper B"],
+        "summary": "Upper / lower, 4 days: the athlete has four gym days"}
+    entry = {"full": full, "upper_lower": ul}[kind]
+
+    def change(root: Path):
+        def fn(sp):
+            sp["plans"].append({"date": (date.today() - timedelta(weeks=6)).isoformat(), "priorities": ["injury-proofing", "health", "muscle"],
+                                "rules": ["Leg work on the quality day (6 h+ after the run) or 48 h+ before the long run."],
+                                "changes": ["New plan from the running plan's layout rule."], **entry})
+            sp["order"] = [routine_key(r[0]) for r in entry["routines"]]
+        edit_json(root / "data" / "strength_plans.json", fn)
+    return change
+
+
+def routine_key(name):  # as build/pages/common.py → routine_key
+    return re.sub(r"[^a-z0-9]+", "-", name.split(" · ")[0].lower()).strip("-")
+
+
 def many(p):
     p["phases"] = {f"p{i}": {"name": f"Phase number {i}", "desc": ""} for i in range(8)}
     for i, w in enumerate(p["weeks"]):
@@ -270,6 +309,10 @@ OPTIONS = {
         "on": ("logged", ()),
         "empty": ("connected, no session yet", (no_gym,)),
         "off": ("no gym app", (no_gym_app,))}),
+    "strength": ("Strength plan", {
+        "own": ("push, legs and handstand, not scheduled", ()),
+        "full": ("2 × full body on the plan's weeks", (strength_plan("full"),)),
+        "upper_lower": ("upper / lower, 4 days", (strength_plan("upper_lower"),))}),
     "plan": ("Plan", {
         "now": ("under way", ()),
         "none": ("no plan, no goal race", (no_plan,)),

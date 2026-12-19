@@ -218,7 +218,7 @@ details summary{cursor:pointer;color:var(--ink-3);font-size:12.5px}
 .chip{display:block;border-left:3px solid var(--ink-3);padding:1px 0 1px 6px;margin:3px 0;line-height:1.35}
 .chip b{font-weight:650;font-size:11.5px;display:block;color:var(--ink-2)}
 .chip.easy{border-color:var(--s1)} .chip.long{border-color:var(--s3)} .chip.quality{border-color:var(--s2)}
-.chip.race{border-color:var(--s4)} .chip.legs{border-color:var(--s5)} .chip.team{border-color:var(--s2)} .chip.rest{border-color:var(--rule);color:var(--ink-3)}
+.chip.race{border-color:var(--s4)} .chip.legs,.chip.gym{border-color:var(--s5)} .chip.team{border-color:var(--s2)} .chip.rest{border-color:var(--rule);color:var(--ink-3)}
 tr.now td{background:var(--soft)} tr.now td:first-child{box-shadow:inset 3px 0 var(--s2)}
 .plan{table-layout:fixed;min-width:860px} .plan td{font-size:12.5px} .plan th:first-child{width:9%} .plan th:nth-child(3){width:19%}
 @media (max-width:760px){.wk{grid-template-columns:1fr 1fr}.wk .d{min-height:0}}
@@ -272,7 +272,7 @@ tr.now td{background:var(--soft)} tr.now td:first-child{box-shadow:inset 3px 0 v
 .ci{display:block;border-left:3px solid var(--ink-3);padding-left:4px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink-2)}
 .ci b{display:none;font-weight:650} .ci i{font-style:normal}
 .ci.easy{border-color:var(--s1)} .ci.long{border-color:var(--s3)} .ci.quality,.ci.team{border-color:var(--s2)} .ci.race{border-color:var(--s4)}
-.ci.legs{border-color:var(--s5)} .ci.upper{border-color:var(--s5)} .ci.other{border-color:var(--s4)} .ci.run{border-color:var(--s1)}
+.ci.legs,.ci.gym{border-color:var(--s5)} .ci.upper{border-color:var(--s5)} .ci.other{border-color:var(--s4)} .ci.run{border-color:var(--s1)}
 .ci.todo{opacity:.55;border-left-style:dashed}
 .cal-d .ci.hot{padding-bottom:3px}.cal-d .ci.hot i,.cal-det .done.hot{text-decoration:underline wavy;text-underline-offset:2px;text-decoration-thickness:1px}.cal-d:has(.rd.warn) .ci.hot i,.cal-det .done.hot{text-decoration-color:var(--warn)} .cal-d:has(.rd.bad) .ci.hot i{text-decoration-color:var(--bad)}
 @media (max-width:760px){.cal-d .ci.hot b{text-decoration:underline wavy;text-underline-offset:2px;text-decoration-thickness:1px;text-decoration-color:var(--warn)}.cal-d:has(.rd.bad) .ci.hot b{text-decoration-color:var(--bad)}} .ci.moved{color:var(--ink-3)} .ci.done:before{content:"✓";color:var(--good);font-weight:700;margin-right:2px}

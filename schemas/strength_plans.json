@@ -42,6 +42,39 @@
        "type": "string"
       }
      },
+     "schedule": {
+      "type": "object",
+      "description": "Which routine on which weekday: {mon…sun: routine key (the routine's name before ' · ', lower case, dashes: 'Full body A' → 'full-body-a')}. The plan's weeks show these as gym sessions from this entry's date; plan.json → weeks[].gym changes single weeks.",
+      "propertyNames": {
+       "enum": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+       ]
+      },
+      "additionalProperties": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "pattern": "^[a-z0-9-]+$"
+      }
+     },
+     "legs": {
+      "type": "object",
+      "description": "How hard each routine loads the legs, by routine key: heavy (the phase's leg prescription, plan.json → leg_rx; light in easier and taper weeks), light, none (the default). Tells the running rules and the weekly check which sessions are leg days.",
+      "additionalProperties": {
+       "enum": [
+        "heavy",
+        "light",
+        "none"
+       ]
+      }
+     },
      "rules": {
       "type": "array",
       "items": {

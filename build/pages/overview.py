@@ -16,7 +16,7 @@ from .no_runs import ARCHIVE_WAITING, GYM_ONLY, next_run, no_runs_box, pace_wait
 from .races import race_plan_box
 from .strength import focus_label
 from .gym import routine_link, routine_of
-from .weeks import RACE_RUNS, RUN_SESSIONS, day_done, plan_week, run_spikes, spike_txt, spike_week_txt, week_days
+from .weeks import RACE_RUNS, RUN_SESSIONS, day_done, gym_planned, gym_week, plan_week, run_spikes, spike_txt, spike_week_txt, week_days
 from .reviews import easy_runs
 from .plan import TYPE_LABEL, WEEK_LABELS, _Labels, chip, race_link, team_open, week_note
 
@@ -63,7 +63,7 @@ def week_block(label, w, today, grid=True):
 
 
 # ── month calendar (overview): plan weeks as rows, compact day cells, details of a day or week on click
-CAL_AB = _Labels({"easy": "E", "long": "L", "quality": "Q", "race": "R", "legs": "Lg", "upper": "Up", "run": "Run",
+CAL_AB = _Labels({"easy": "E", "long": "L", "quality": "Q", "race": "R", "legs": "Lg", "gym": "Gy", "upper": "Up", "run": "Run",
                   **{n: t["abbr"] for n, t in TEAM.items()},  # team sports (config.json → sports.load → abbr)
                   **{f"other {sp}": ab for sp, ab in CALENDAR_SPORTS.items()}})  # other sports (config.json → sports.calendar): class "ci other <sport>"
 
@@ -136,6 +136,9 @@ def day_items(dd, planned, today, ready=None):
     gym_url = lambda x: sv((x.get("hr") or {}).get("strava_id"))
     leg_line = lambda lab, x: f'{focus_label(x) if x.get("parts") else lab} · {x["title"]} · {x["leg_sets"]} leg sets, {x["minutes"]}\''
     out, ri, li, k = [], 0, 0, 0
+    used = []  # gym sessions already matched to a planned one (leg or strength-plan session): not extras
+    g_before, g_week = gym_week(dd)
+    gk = 0
     flag = {"warn": "amber", "bad": "red"}.get(ready)
     def hot(r, item):  # mark a hard run done on an off morning
         if not flag or r.get("type") not in HARD_RUNS:
@@ -170,7 +173,10 @@ def day_items(dd, planned, today, ready=None):
         elif t == "legs":
             ab = "Legs A+B" if x["txt"].startswith("A + B") else "Legs A" if x["txt"].startswith("A") else "Legs B"
             tt, line, url = x["txt"], None, None
+            while li < len(legs_done) and any(legs_done[li] is u for u in used):
+                li += 1
             if li < len(legs_done):
+                used.append(legs_done[li])
                 st_, line, url = "done", leg_line(ab, legs_done[li]), gym_url(legs_done[li])
                 tt = f"{line} (planned: {tt})"
                 ab = legs_done[li].get("parts") or ab  # legs inside a mixed workout: "Legs B + Back"
@@ -183,6 +189,22 @@ def day_items(dd, planned, today, ready=None):
                 line = f"{ab} · no leg session this week" if week_over else None
             k += 1
             out.append(("legs", ab, st_, tt, line, url, routine_of(session=legs_done[li - 1]) if st_ == "done" else routine_of(x.get("variant"))))
+        elif t == "gym":  # a strength-plan session: any gym session that day does it; else one done another day this week
+            ab, tt, line, url = x["txt"].split(" · ")[0], x["txt"], None, None
+            g0 = next((g for g in gym if not any(g is u for u in used)), None)
+            if g0:
+                used.append(g0)
+                st_, url = "done", gym_url(g0)
+                line = f'{focus_label(g0)} · {g0["title"]} · {g0["sets"]} sets' + (f', {g0["leg_sets"]} for the legs' if g0["leg"] else "") + f', {g0["minutes"]}\''
+                tt = f"{line} (planned: {tt})"
+            elif g_before + gk < g_week:
+                st_, line, tt = "moved", f"{ab} · done another day this week", tt + " → done another day this week"
+                ab += " ↷"
+            else:
+                st_ = "miss" if week_over else "todo"
+                line = f"{ab} · no gym session this week" if week_over else None
+            gk += 1
+            out.append(("gym", ab, st_, tt, line, url, x["routine"]))
     for r in runs[ri:]:
         if (rc := RACE_RUNS.get(r["id"])):  # a past race: "Race 10K", with the official time
             line = f'Race · {r.get("name") or "Race"}' + (f' · official {rc["official_time"]}' if rc.get("official_time") and rc["official_time"] not in (r.get("name") or "") else "") + f' · {dist_txt(km_(r), ".1f")} · {dur_(r, "elapsed_time")}{hr_(r)}'
@@ -193,12 +215,12 @@ def day_items(dd, planned, today, ready=None):
         lab = TEAM[a["sport"]]["label"]
         line = f"{lab} · {a['played'] / 60:.0f}' played" if a.get("played") else lab
         out.append((a["sport"], lab, "extra", line, line, sv(a.get("strava_id"))))
-    for x in legs_done[li:]:  # an unplanned leg day: its variant from the Hevy title ("Leg A · Light", "Leg Day A+B • Light")
+    for x in [x for x in legs_done[li:] if not any(x is u for u in used)]:  # an unplanned leg day: its variant from the Hevy title ("Leg A · Light", "Leg Day A+B • Light")
         v = re.search(r"\bLegs?(?: Day)? (A ?\+ ?B|A|B)\b", x["title"])
         ab = x.get("parts") or (f'Legs {v.group(1).replace(" ", "")}' if v else "Legs")
         out.append(("legs", ab, "extra", leg_line(ab, x), leg_line(ab, x), gym_url(x), routine_of(session=x)))
     for x in gym:
-        if not x["leg"]:
+        if not x["leg"] and not any(x is u for u in used):
             line = f'{focus_label(x)} · {x["title"]} · {x["sets"]} sets, {x["minutes"]}\''
             out.append(("upper", x.get("parts") or line.split(" · ")[0], "extra", line, line, gym_url(x), routine_of(session=x)))
     for a in OTHER_SPORTS:
@@ -277,8 +299,8 @@ def month_calendar(months, today):
             '<b class="cal-t"></b><button type="button" class="cal-next" aria-label="Next month">›</button>'
             '<button type="button" class="cal-ny" aria-label="A year ahead" title="A year ahead">»</button>'
             '<button type="button" class="cal-today">Today</button></div><p class="small cal-stale" hidden></p>' + "".join(panes)
-            + '<p class="small cal-key"><b>E</b> easy · <b>L</b> long · <b>Q</b> quality · <b>R</b> race · ' + "".join(f'<b>{t["abbr"]}</b> {t["label"].lower()} · ' for t in TEAM.values()) + '<b>Lg</b> legs · '
-              '<b>Up</b> upper body' + "".join(f' · <b>{ab}</b> {sp}' for sp, ab in CALENDAR_SPORTS.items()) + '. Faded = planned, ✗ = missed, ↷ = leg session done another day of the week. A green day = everything planned for it done (today too, as soon as it is), amber = part of it, red = none of it. A dot marks an amber or red readiness morning (red: HRV below range two mornings running or resting HR 5+ over its 7-day average; amber: HRV below range this morning or its 7-day average below range, resting HR 3+ over, or a night under 6 h); a hard run (long, tempo, intervals, race) on such a morning is underlined in that colour. Tap a day or a week for details; then the arrow keys move between days.</p></div>')
+            + '<p class="small cal-key"><b>E</b> easy · <b>L</b> long · <b>Q</b> quality · <b>R</b> race · ' + "".join(f'<b>{t["abbr"]}</b> {t["label"].lower()} · ' for t in TEAM.values()) + '<b>Lg</b> legs · ' + ('<b>Gy</b> gym (the strength plan) · ' if gym_planned() else '') +
+              '<b>Up</b> upper body' + "".join(f' · <b>{ab}</b> {sp}' for sp, ab in CALENDAR_SPORTS.items()) + '. Faded = planned, ✗ = missed, ↷ = ' + ('gym or leg' if gym_planned() else 'leg') + ' session done another day of the week. A green day = everything planned for it done (today too, as soon as it is), amber = part of it, red = none of it. A dot marks an amber or red readiness morning (red: HRV below range two mornings running or resting HR 5+ over its 7-day average; amber: HRV below range this morning or its 7-day average below range, resting HR 3+ over, or a night under 6 h); a hard run (long, tempo, intervals, race) on such a morning is underlined in that colour. Tap a day or a week for details; then the arrow keys move between days.</p></div>')
 
 
 # month switching and day/week details for month_calendar.

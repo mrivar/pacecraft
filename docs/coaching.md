@@ -102,14 +102,68 @@ Name the evidence level when recommending.
 | Tendons and running economy | plyometrics (pogo jumps, skipping, bounding, drop jumps later) | low volume, build up over weeks; never with tendon pain above the pain rule | *solid for economy* (Spurrs et al. 2003; Saunders et al. 2006; Llanos-Lagos et al. 2024); no injury-prevention trial |
 
 **How the coach uses it:**
-- **First plan (or no strength work yet):** propose two short sessions a week, picked from the table by the
-  athlete's history, other sports and terrain. They go in the leg programme (`plan.json → leg_routines`), or in the
-  strength plan when the strength module is on. Set them next to the quality days (Principles).
+- **First plan (or no strength work yet):** ask first whether they want it (next section → The questions). If yes,
+  pick from the table by the athlete's history, other sports and terrain. For a runner who only wants this, two short
+  sessions a week in the leg programme (`plan.json → leg_routines`); for one who also lifts for other reasons, these
+  exercises go into the lower-body part of the strength plan instead of extra sessions. Set the leg work next to the
+  quality days (Principles).
 - **Pain at a review:** besides the pain rule, check whether that area is covered. If it isn't, suggest the matching
   exercise from the table. A pain that keeps coming back, or anything beyond the rule, goes to a physio, and their
   advice wins.
 - **Progression and adherence matter more than the exact choice of exercise.** Check at each strength review that
   the sessions are actually being done (`skills/sports-strength-review`).
+
+## Strength plans: the whole body, by the athlete's priorities
+
+Leg work for runners (above) is one reason to lift; most people who lift have others. A strength plan starts from
+what the athlete wants out of the gym, covers the whole body unless they ask for less, and fits around the running.
+
+**The questions** (`sports-plan` asks them when building a plan, skipping what the athlete file already says):
+1. **Priorities, ranked:** injury-proofing for running · general strength · muscle / looks · health / longevity.
+   Default with a running plan: injury-proofing, then health; without one: health.
+2. **Days and equipment:** how many gym days, which ones, and where (gym, home with some weights, bodyweight only).
+3. **With a running plan only:** "Do you want leg work to protect you from running injuries?" Default yes. Yes →
+   the table above, inside the plan's leg work (not extra sessions); no → the lower body is trained for the other
+   priorities only, still under the running rules below.
+
+**The dose by priority.** The top priority sets the rep range and effort; the others add exercises, not sessions.
+
+| Priority | Sets per muscle a week | Reps · effort | Sessions | Evidence |
+|---|---|---|---|---|
+| Injury-proofing for running | as in the table above | heavy, slow; 4–8 reps for economy | 2 a week with legs | see the section above |
+| General strength | ~4–10 hard sets of the main lifts; more helps less and less | 3–8 reps at ~2–3 reps in reserve; heavier as it gets easy | 2–3 per muscle | *solid:* heavier loads give more strength than light ones (Lopez et al. 2021, network meta-analysis); strength rises with volume with diminishing returns, and frequency helps strength a little (Pelland et al. 2026, meta-regressions); stopping well short of failure costs no strength (Robinson et al. 2024, meta-regressions). Progression model: ACSM 2009 (position stand) |
+| Muscle / looks | ~10+ hard sets, more for lagging muscles | 6–15 reps (any load from ~6 to ~30 reps works if close to failure), 0–2 reps in reserve | 2 per muscle | *solid:* ≥ 10 sets a week grew more than fewer (Schoenfeld et al. 2017, meta-analysis); growth is similar across loads when sets are hard (Lopez et al. 2021); closer to failure grows more (Robinson et al. 2024; failure itself adds little: Refalo et al. 2023) |
+| Health / longevity | ≥ 4 hard sets, every major group | 6–15 reps, 1–3 reps in reserve | 2 a week, 30–60' in all | *solid for the guideline:* all major muscle groups on 2+ days a week (WHO 2020, Bull et al.); 30–60' a week of muscle-strengthening was linked to 10–17% lower mortality, with no clear extra benefit beyond (Momma et al. 2022, meta-analysis of cohorts, *observational*). Bone: heavy, low-rep lifting raised bone density in women with low bone mass (Watson et al. 2018, LIFTMOR, randomised trial) |
+
+- **Frequency is a way to fit the volume, not a goal:** with the same weekly sets, training a muscle 1, 2 or 3 times
+  a week grows it about the same (Schoenfeld et al. 2019, meta-analysis), and a time-efficient plan reaches enough
+  weekly sets with multi-joint lifts (Iversen et al. 2021, narrative review). Twice a week per muscle is the default:
+  it keeps each session short and meets the health guideline. *Solid.*
+- **Running alongside doesn't cost much muscle or maximal strength:** concurrent training didn't blunt hypertrophy or
+  maximal strength, but did blunt explosive strength, mostly when both were in the same session (Schumann et al.
+  2022, meta-analysis of 43 studies; Wilson et al. 2012 found more interference, especially with running). *Mixed,
+  leaning solid.* So the upper body needs no special care; leg work follows the running rules (Principles → Hard days
+  hard: quality day, 6 h+ after the run, 48 h+ before the long run), and race and taper weeks cut it (`leg_rx`).
+- **Muscle first and a running plan:** say plainly what it costs: the leg sessions stay near the runner dose
+  (heavy, low reps, reps in reserve), so the legs grow less than the upper body, and a big leg session on a quality
+  day adds fatigue. Upper-body volume is free to follow the hypertrophy row. *Indirect*, from the rows above.
+
+**The week, by days available** (*rule of thumb*: every layout gives each muscle ~2 sessions a week):
+
+| Gym days | Layout | With a running plan |
+|---|---|---|
+| not said | 2 × full body | full body A on the quality day (PM), B 2–3 days later, 48 h+ before the long run |
+| 1 | 1 × full body; say it's below the 2-day minimum | on the quality day |
+| 2 | 2 × full body (A / B: different exercises per pattern) | as for "not said" |
+| 3 | lower / upper / full body | lower on the quality day, full body's legs light |
+| 4 | upper / lower / upper / lower | the two lower days: the quality day and one 48 h+ before the long run; never the day before the long run |
+
+**Building the routines:** one exercise per movement pattern, with swaps for their equipment: squat (or leg press),
+hinge (Romanian deadlift, hip thrust), single-leg (split squat, step-up), calves, horizontal and vertical push,
+horizontal and vertical pull, core; then the runner table's extras if they said yes. Pull at least matches push
+(`BALANCE_REF`, docs/metrics.md → Strength). Each routine gets a `legs` tag (heavy / light / none) so the running
+rules and the weekly check know which sessions load the legs. New lifters start at the low end of the sets, with
+technique first; the strength review raises the dose from their log.
 
 ## Adjustment rules
 
@@ -219,6 +273,8 @@ line per topic, short citations (authors, year, journal).
 - **Strength training and injuries:** Lauersen et al. 2014 and 2018 (Br J Sports Med, meta-analyses: about a third of the injuries; stretching no effect); in runners: Wu et al. 2024 (Sports Med, meta-analysis: no clear effect, supervised maybe); Toresdahl et al. 2020 (Sports Health: a 10-minute home programme didn't help); Yeung et al. 2011 (Cochrane: stretching no effect in runners).
 - **Specific injuries:** Nordic hamstring curls: van Dyk et al. 2019 (Br J Sports Med, meta-analysis); Copenhagen adduction: Harøy et al. 2019 (Br J Sports Med); balance training after an ankle sprain: Hupperets et al. 2009 (BMJ); Achilles loading: Beyer et al. 2015 (Am J Sports Med); patellofemoral pain: Crossley et al. 2016 and Collins et al. 2018 (Br J Sports Med, consensus); Ramskov et al. 2015 (J Orthop Sports Phys Ther).
 - **Pain-monitoring model:** Silbernagel et al. 2007 (Am J Sports Med).
-- **Concurrent training:** Wilson et al. 2012 (J Strength Cond Res, meta-analysis); Robineau et al. 2016 (J Strength Cond Res: 6 h+ between sessions).
+- **Concurrent training:** Wilson et al. 2012 (J Strength Cond Res, meta-analysis); Schumann et al. 2022 (Sports Med, meta-analysis: no cost to hypertrophy or maximal strength, some to explosive strength); Robineau et al. 2016 (J Strength Cond Res: 6 h+ between sessions).
+- **Strength plan dose (volume, load, frequency, effort):** Schoenfeld et al. 2017 (J Sports Sci, meta-analysis: weekly sets and hypertrophy); Schoenfeld et al. 2019 (J Sports Sci, meta-analysis: frequency with equal volume); Lopez et al. 2021 (Med Sci Sports Exerc, network meta-analysis: load); Pelland et al. 2026 (Sports Med, meta-regressions: volume and frequency); Robinson et al. 2024 (Sports Med, meta-regressions: proximity to failure); Refalo et al. 2023 (Sports Med, meta-analysis: failure vs non-failure); Iversen et al. 2021 (Sports Med, narrative review: time-efficient programmes); ACSM 2009 (Med Sci Sports Exerc, position stand: progression models).
+- **Strength for health:** Bull et al. 2020 (Br J Sports Med: WHO guidelines); Momma et al. 2022 (Br J Sports Med, meta-analysis of cohorts: 30–60' a week); Watson et al. 2018 (J Bone Miner Res: LIFTMOR, heavy lifting and bone density).
 - **Reps in reserve:** Zourdos et al. 2016 (J Strength Cond Res); Helms et al. 2016 (Strength Cond J).
 - **Tapering:** Bosquet et al. 2007 (Med Sci Sports Exerc, meta-analysis).

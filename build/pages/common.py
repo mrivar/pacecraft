@@ -77,6 +77,18 @@ OTHER_SPORTS = STRENGTH_DOC.get("other_sports", [])
 _sp = load_data("strength_plans.json", {"plans": []})
 STRENGTH_PLANS = _sp["plans"]  # oldest first; the last is the current plan
 STRENGTH_ORDER = _sp.get("order", [])  # routine keys in the order of the routine buttons (plan.html → Gym); others after
+
+
+def routine_key(name):
+    """A strength-plan routine's key from its name ("Full body A · Heavy" → "full-body-a"): the picker's buttons, #r-<key>
+    links and strength_plans.json → schedule / legs use it."""
+    return re.sub(r"[^a-z0-9]+", "-", name.split(" · ")[0].lower()).strip("-")
+
+
+def strength_plan_for(monday):
+    """The strength plan in force in the week starting `monday` (ISO date): the latest entry set on or before its Sunday, or None."""
+    sunday = (date.fromisoformat(monday) + timedelta(days=6)).isoformat()
+    return next((p for p in reversed(STRENGTH_PLANS) if p["date"] <= sunday), None)
 _breaks = load_data("breaks.json", {})
 BREAK_CONTEXT = _breaks.get("notes", {})  # {date inside a break: what happened}
 BREAKS_FROM = date.fromisoformat(_breaks.get("from", "2000-01-01"))  # the breaks strip starts here

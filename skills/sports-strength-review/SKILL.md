@@ -1,6 +1,6 @@
 ---
 name: sports-strength-review
-description: pacecraft skill. Say "How's the gym going?" - Review the strength training (Hevy) and adjust the strength plan - adherence, muscle balance, progression of the main lifts, effort (RPE, rests) and how the gym fits with the running. Writes a review on strength.html and, if something changes, a new entry in data/strength_plans.json; Hevy routine changes are only proposed. Use at the end of each running block, or whenever the user asks how the gym / strength / lifting is going or wants to change the strength plan. Needs the strength module.
+description: pacecraft skill. Say "How's the gym going?" - Review the strength training (Hevy) and adjust the strength plan - adherence, muscle balance, progression of the main lifts, effort (RPE, rests) and how the gym fits with the running. Writes a review on strength.html and, if something changes, a new entry in data/strength_plans.json; Hevy routine changes are only proposed. Use at the end of each running block, or whenever the user asks how the gym / strength / lifting is going or wants to change the strength plan. Fullest with a gym log (Hevy); without one it reviews from what the athlete says.
 ---
 
 **No `config.json` yet** (or `data/setup.json` not done): run `sports-setup` instead, with this request as where it
@@ -15,7 +15,12 @@ API. Then the current plan (the last entry of `data/strength_plans.json`, shown 
 earlier review, this one sets the reference numbers: say so. Advice follows `docs/coaching.md` → Evidence first
 (cite it, say how strong it is, look up what the doc doesn't cover) and → Injury-prevention strength for runners
 (check that the athlete's injury history, open pains and other sports are covered, and that the sessions are being
-done: adherence is what the failed runner trials lacked).
+done: adherence is what the failed runner trials lacked) and → Strength plans (the dose of their top priority: sets
+per muscle a week, reps, reps in reserve; whether the layout still fits their gym days).
+
+**No gym log** (`config.json → sources.strength` not set): the strength plan still shows on plan.html → Gym, but there
+is nothing to measure. Ask how it's going (sessions a week, what felt hard, pain) and change the plan only from what
+they say; suggest logging (`python3 build/routes.py --gym`) if they want reviews with numbers.
 
 **When:** at the end of each running block (the week `plan.json → phase` changes), or when asked. The weekly run
 review only checks leg sessions done vs planned; everything else about strength lives here.
@@ -33,7 +38,8 @@ review only checks leg sessions done vs planned; everything else about strength 
 
 Quote numbers; name sessions by date and routine.
 
-1. **Adherence:** sessions a week vs the plan, the routine rotation (did one get skipped?), leg sessions vs plan.html,
+1. **Adherence:** sessions a week vs the plan (with a `schedule`: the gym sessions' ✓ / ✗ on plan.html), the routine
+   rotation (did one get skipped?), leg sessions vs plan.html,
    any muscle group untrained for 10+ days, breaks and why.
 2. **Balance** (strength.html → Balance, `BALANCE_REF`): pull : push ≥ 1, posterior : quads ≥ 1, single-leg ≥ ⅓ of
    knee/hip sets, calves ≥ 3 and legs ≥ 12 sets a week; trend vs the last review. Rules of thumb: a ratio slightly
@@ -53,8 +59,8 @@ Quote numbers; name sessions by date and routine.
 Use the athlete's priority order (the athlete file). Prefer one or two small changes (a set more or less, an exercise swap,
 rest times, a rep range) over rewriting the plan. Anything touching the legs must fit the running block.
 
-- **Plan changes** go into a **new** entry in `data/strength_plans.json` (copy the last one, change what changed, fill
-  `summary` and `changes`; never edit an older entry). Leg programme changes go into `data/plan.json → leg_rx` /
+- **Plan changes** go into a **new** entry in `data/strength_plans.json` (copy the last one, `schedule` and `legs`
+  included, change what changed, fill `summary` and `changes`; never edit an older entry). Leg programme changes go into `data/plan.json → leg_rx` /
   `leg_routines`. Routine rows are `[exercise as in Hevy, sets × reps, note]`; a note holding a link is `{"html": …}`.
 - **Hevy routines: never create or update a routine or exercise without asking first.** Propose the exact change,
   discuss it, and only after a yes `PUT /v1/routines/{id}`. Routine notes are write-only (resend them in full; ask the

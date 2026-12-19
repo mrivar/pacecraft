@@ -12,7 +12,7 @@ from phases import COLOURS
 from .common import RUNS_PLUS, DAYS, DAY_NAMES, DIST_U, TEAM, team_txt, HEALTH, LEG_ROUTINES, OTHER, PHASES, PLAN, RACES_DOC, REVIEWS, RUNS, TODAY, UPDATED, box, card, day, dist_txt, fdate, ms, page, score_badge, slot, table, v150_txt, v150_weekly, weekly_km
 from .load import load_events, mix_bars
 from .gym import ROUTINE_JS, gym_tab, has_gym, routine_link, routine_of
-from .weeks import SPIKE_DAYS, SPIKE_OVER, RUN_SESSIONS, day_done, planned_spikes, spike_pct, spike_txt, week_days
+from .weeks import SPIKE_DAYS, SPIKE_OVER, RUN_SESSIONS, day_done, gym_planned, planned_spikes, spike_pct, spike_txt, week_days
 from .reviews import review_score
 
 
@@ -21,12 +21,13 @@ class _Labels(dict):
         return key.capitalize()
 
 
-TYPE_LABEL = _Labels({"easy": "Easy", "long": "Long", "quality": "Quality", "race": "Race", "legs": "Legs", "rest": "Rest",
+TYPE_LABEL = _Labels({"easy": "Easy", "long": "Long", "quality": "Quality", "race": "Race", "legs": "Legs", "gym": "Gym", "rest": "Rest",
                       **{n: t["label"] for n, t in TEAM.items()}})  # team sports (config.json → sports.load) are session types too
 
 
 def chip(sess):
     link = (f' {routine_link(routine_of(sess["variant"]))}' if sess.get("variant") and routine_of(sess["variant"]) else "")
+    link += f' {routine_link(sess["routine"])}' if sess.get("routine") else ""  # a strength-plan session (t: gym)
     link += ' <a class="small" href="plan.html#leg-rx">RIR table →</a>' if sess.get("rx") else ""
     return f'<span class="chip {sess["t"]}{" team" if sess["t"] in TEAM else ""}"><b>{TYPE_LABEL[sess["t"]]}</b>{escape(sess["txt"])}{link}</span>'
 
@@ -264,7 +265,7 @@ def plan_page():
 </div>
 
 <h2>Week by week</h2>
-<p class="sub">The highlighted row is the current week; ✓ marks what you did (runs: {DIST_U} · median HR); ✗ a missed run{' or ' + team_txt() if TEAM else ''}, or a leg session not done that week; and the week's {DIST_U} read done / planned. "Easier" weeks are deloads.{fb_note}</p>
+<p class="sub">The highlighted row is the current week; ✓ marks what you did (runs: {DIST_U} · median HR); ✗ a missed run{' or ' + team_txt() if TEAM else ''}, or a {'gym or leg' if gym_planned() else 'leg'} session not done that week; and the week's {DIST_U} read done / planned. "Easier" weeks are deloads.{fb_note}</p>
 {phase_html}
 <h2>How the blocks went</h2>
 <p class="sub">Each block so far against its plan: {DIST_U} and runs, quality sessions, easy runs that stayed easy (≥ {round(EASY_SHARE * 100)}% of the time ≤ {LT1}),
