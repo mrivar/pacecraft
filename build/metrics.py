@@ -85,7 +85,7 @@ from strava_export import ExportFiles
 import struct
 
 import snapshots
-from config import (ROOT, REF_HR, REF_BAND, TRIMP_A, TRIMP_B, CACHE_DIR, EXPORT_DIR, require_export, DAY_STARTS_H, MODULES, EASY_SHARE, HR_MAX, HR_REST, LOCAL_TZ, LT1, LTHR, REF_PACES, REP_TRACE_FROM,  # ../config.json
+from config import (ROOT, REF_HR, REF_BAND, V150_NEED_MIN, TRIMP_A, TRIMP_B, CACHE_DIR, EXPORT_DIR, require_export, DAY_STARTS_H, MODULES, EASY_SHARE, HR_MAX, HR_REST, LOCAL_TZ, LT1, LTHR, REF_PACES, REP_TRACE_FROM,  # ../config.json
                     RUN_NAME_RULES, SPORTS, THRESHOLD_SPEED, ZONES)
 from config import ZONES_COMPARE as STRAVA_ZONES
 
@@ -823,6 +823,26 @@ def steady_pairs(g, d, hr, alt, v, moving):
     return pairs
 
 
+LONG_S, LONG_MIN_N, LONG_GRADE = 300, 2, 0.015  # v150_est: section length (s), sections needed, steepest net grade
+
+
+def long_sections(g, d, hr, alt, ok):
+    """(m/s, bpm) of back-to-back LONG_S sections after the 8-min warm-up without a stop or stride. GPS noise that makes
+    the pace too uneven for steady_pairs mostly averages out over 5 min; so does real unevenness, hence only an estimate."""
+    out, w, i = [], LONG_S // STEP, 480 // STEP
+    while i + w < len(g):
+        bad = [j for j in range(i, i + w + 1) if not ok[j] or hr[j] is None or d[j] is None]
+        if bad:
+            i = bad[-1] + 1
+            continue
+        dist = d[i + w] - d[i]
+        flat = alt[i] is None or alt[i + w] is None or dist <= 0 or abs(alt[i + w] - alt[i]) / dist <= LONG_GRADE
+        if flat:
+            out.append((dist / LONG_S, st.mean(hr[i:i + w + 1])))
+        i += w
+    return out
+
+
 def best_efforts(stream):
     ts, ds = stream["t"], stream.get("d")
     if not ds:
@@ -947,6 +967,7 @@ def analyse(run, stream):
 
     pairs = steady_pairs(g, d, hr, alt, v, moving)
     out["_pairs"] = pairs
+    out["_long"] = long_sections(g, d, hr, alt, [m and not k for m, k in zip(moving, mask)])
     out["steady_n"] = len(pairs)
     if pairs:
         out["steady_v"] = round(st.median(p[0] for p in pairs), 3)
@@ -1168,11 +1189,17 @@ def v150_minutes(pairs):
 
 def v_at_150(pairs, slope):
     band = [p for p in pairs if REF_HR - REF_BAND <= p[1] <= REF_HR + REF_BAND]
-    if len(band) < 12 or not slope:
+    if v150_minutes(pairs) < V150_NEED_MIN or not slope:
         return None
     v = st.median(p[0] for p in band)
     h = st.median(p[1] for p in band)
     return round(v + (REF_HR - h) / slope, 3)
+
+
+def v150_estimate(sections, slope):
+    """Pace at REF_HR from long_sections, for runs without a v150: median of the sections within REF_BAND, each shifted to REF_HR."""
+    near = [v + (REF_HR - h) / slope for v, h in sections if abs(h - REF_HR) <= REF_BAND] if slope else []
+    return round(st.median(near), 3) if len(near) >= LONG_MIN_N else None
 
 
 def v150_pair_paces(pairs, slope):
@@ -1348,7 +1375,12 @@ def main():
     v150_pairs = {}
     for run in runs:
         pairs = run.pop("_pairs", [])
+        sections = run.pop("_long", [])
         run["v150"] = v_at_150(pairs, slope)
+        if not run["v150"] and (est := v150_estimate(sections, slope)):
+            run["v150_est"] = est
+        if not run["v150"] and run.get("hr_med"):
+            run["v150_min"] = round(v150_minutes(pairs), 1)  # why there's no value: v150_why() in build/pages/common.py
         if run["v150"]:
             run["v150_min"] = round(v150_minutes(pairs))
             run["v150_rough"] = v150_minutes(pairs) < V150_ROUGH_MIN

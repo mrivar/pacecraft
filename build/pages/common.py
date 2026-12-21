@@ -11,7 +11,7 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 from html import escape
 
-from config import ATHLETE_FILE, CFG, EFF_U, REF_HR, DRIFT_FROM, MODULES, RECENT_FROM, ROOT, TRIMP_A, TRIMP_B, DIST_U, EASY_SHARE, ELEV_U, FT_PER_M, IMPERIAL, KM_PER_UNIT, LB_PER_KG, LT1, LTHR, PACE_U, SEASON_START, SHOE_LIMIT_KM, SHOE_WARN_KM, WEIGHT_U, ZONES, ZONES_COMPARE
+from config import ATHLETE_FILE, CFG, EFF_U, REF_BAND, REF_HR, V150_NEED_MIN, DRIFT_FROM, MODULES, RECENT_FROM, ROOT, TRIMP_A, TRIMP_B, DIST_U, EASY_SHARE, ELEV_U, FT_PER_M, IMPERIAL, KM_PER_UNIT, LB_PER_KG, LT1, LTHR, PACE_U, SEASON_START, SHOE_LIMIT_KM, SHOE_WARN_KM, WEIGHT_U, ZONES, ZONES_COMPARE
 from phases import Phases
 import template
 
@@ -778,6 +778,31 @@ def v150_points():
     """(ms, sec/km, run) of pace at the reference HR on easy, steady and long runs, from config.json → recent_from."""
     return [(ms(r["start_local"]), 1000 / r["v150"], r) for r in RUNS if r.get("v150") and r["type"] in V150_TYPES and 2.0 < r["v150"] < 5
             and r["start_local"] >= RECENT]
+
+
+def v150_est_points():
+    """Like v150_points(), for the runs without a value that have a long-section estimate (metrics.py → v150_estimate).
+    Only for the switch on fitness.html: never in "now", the weekly values or the aim."""
+    return [(ms(r["start_local"]), 1000 / r["v150_est"], r) for r in RUNS if r.get("v150_est") and not r.get("v150") and r["type"] in V150_TYPES
+            and 2.0 < r["v150_est"] < 5 and r["start_local"] >= RECENT]
+
+
+def v150_why(r) -> str:
+    """Why a run has no pace at the reference HR, for tooltips; "" when it has one or the reason isn't known."""
+    if r["type"] not in V150_TYPES:
+        return "only easy, steady and long runs get one"
+    if r.get("v150"):
+        return ""
+    if not r.get("hr_med"):
+        return "no heart rate for this run"
+    near = r.get("v150_min")
+    if near is None or near >= V150_NEED_MIN:
+        return ""
+    steady = r.get("steady_n", 0) * 15 / 60
+    why = f"only {near:g} min of steady running at {REF_HR - REF_BAND}–{REF_HR + REF_BAND} bpm, needs {V150_NEED_MIN}"
+    if steady >= V150_NEED_MIN and r.get("steady_hr") and abs(r["steady_hr"] - REF_HR) > REF_BAND:
+        return why + f" (its steady running was at about {r['steady_hr']:.0f} bpm)"
+    return why + " (steady = flat, no stops, even pace for 2 min)"
 
 
 def when_txt(d) -> str:

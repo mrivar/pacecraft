@@ -75,6 +75,7 @@ LT1, LTHR = _hr["lt1"], _hr["lthr"]
 # under LT1 (default: LT1 − 5, rounded down to 5), so easy runs give plenty of steady minutes near it. Pick it once.
 REF_HR = _hr.get("ref") or 5 * ((LT1 - 5) // 5)
 REF_BAND = 15
+V150_NEED_MIN = 3  # minutes of steady running in that band a run needs to get a pace at REF_HR at all
 ZONES = [tuple(z) for z in _hr["zones"]]
 _cmp = _hr.get("zones_compare") or {}
 ZONES_COMPARE = [tuple(z) for z in _cmp.get("zones", [])]

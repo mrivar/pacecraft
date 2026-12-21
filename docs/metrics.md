@@ -39,6 +39,11 @@ file, not here.
   older phone / optical HR is noisy). **Which runs:** easy, steady and long only (`V150_TYPES` in build/pages/common.py): in interval and tempo
   sessions the steady points are jogs right after hard reps, where HR is still high, so they read too slow. Under
   10 min of steady running near the reference HR a run's value is marked rough (≈, `v150_rough`).
+  A run needs 3 min of it (`V150_NEED_MIN`) to get a value; without one, the tooltip on its "–" in reviews.html says why (`v150_why()`).
+  **Estimates** (`v150_est`): a run without a value gets the median of its 5-min sections (`long_sections()`: no stop or
+  stride, net grade ≤ 1.5%, mean HR within `REF_BAND`, at least 2), shifted the same way. Noisy GPS mostly averages out over
+  5 min, but so does a really uneven run, so they appear only behind the *With estimates* switch on fitness.html, as hollow
+  dots; never in "now", the weekly values or the models.
   **"Now"** (`v150_at()`): the plain median of the last 60 days' runs, at least 4 (`V150_MIN`); with only 3
   (`V150_ROUGH`) it is still shown, marked ≈. One run's value scatters ~±30 s/km, so week-to-week changes of a few
   seconds are noise. `data/v150_weekly.json` freezes the value at the end of each week once the data reaches the next

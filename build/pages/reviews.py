@@ -11,7 +11,7 @@ from html import escape
 from config import EASY_SHARE, LT1, LTHR
 from config import REF_HR
 from phases import THRESHOLD_FOCUS
-from .common import shown, CLIMB_GRADE, CLIMB_SEG, DATA, DAYS, DIST_U, TEAM, team_txt, OBS, OBS_BODY_TAGS, OTHER, PHASES, PLAN, REVIEWS, RUNS, UPDATED, V150_AIM, V150_BY, V150_DAYS, V150_MIN, V150_ROUGH, V150_TYPES, V150_WARN, box, day, dist_txt, fdate, pace, page, parts_txt, points, rich, score_badge, score_cls, table, v150_cls, v150_delta, v150_review, v150_txt, v150_weekly, weekly_km
+from .common import shown, CLIMB_GRADE, CLIMB_SEG, DATA, DAYS, DIST_U, TEAM, team_txt, OBS, OBS_BODY_TAGS, OTHER, PHASES, PLAN, REVIEWS, RUNS, UPDATED, V150_AIM, V150_BY, V150_DAYS, V150_MIN, V150_ROUGH, V150_TYPES, v150_why, V150_WARN, box, day, dist_txt, fdate, pace, page, parts_txt, points, rich, score_badge, score_cls, table, v150_cls, v150_delta, v150_review, v150_txt, v150_weekly, weekly_km
 from .load import BUCKETS, BUCKET_I, BUCKET_NAME, lb_bullet, mix_cell
 from .fitness import rep_hrr_cell
 from .races import QUAL_FAST_ZERO, QUAL_HR_ZERO, QUAL_SLOW_ZERO, QUAL_TOL, race_execution, race_rating, rating_badge
@@ -36,7 +36,8 @@ def run_v150_cell(x):
     """A run's own pace at the reference HR for the runs table; ≈ and a tooltip when it rests on little steady running near it."""
     v = x.get("v150") if x["type"] in V150_TYPES and 2.0 < (x.get("v150") or 0) < 5 else None
     if not v:
-        return "–"
+        why = v150_why(x)
+        return f'<span class="rough" title="No value: {escape(why)}">–</span>' if why else "–"
     if x.get("v150_rough"):
         return (f'<span class="rough" title="Rough: only {x.get("v150_min", "?")} min of steady running near {REF_HR} bpm '
                 f'(10+ is reliable), so this can be noise">≈ {pace(1000 / v)}</span>')

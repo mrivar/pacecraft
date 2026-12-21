@@ -9,7 +9,7 @@ from config import LT1, RECENT_FROM, SEASON_START
 from metrics import HRR_S, REP_HRR_SKIP
 from config import REF_HR
 from .no_runs import no_runs_box
-from .common import DRIFT, HAS_HR, HEALTH, PACE_U, PERIODS, RUNS, RUNS_DOC, SERIES, UPDATED, V150_AIM, V150_BY, box, breaks, by_period, card, day, details, dist_txt, dur, fdate, ms, pace, page, period_keys, period_of, period_start, RECENT_D, RECENT_TXT, rolling_median, run_sub, since_txt, slot, table, tiles, v150_hlines, v150_now, v150_point, v150_points, v150_weekly, no_hr_box
+from .common import DRIFT, HAS_HR, HEALTH, PACE_U, PERIODS, RUNS, RUNS_DOC, SERIES, UPDATED, V150_AIM, V150_BY, V150_NEED_MIN, box, breaks, by_period, card, day, details, dist_txt, dur, fdate, ms, pace, page, period_keys, period_of, period_start, RECENT_D, RECENT_TXT, rolling_median, run_sub, since_txt, slot, table, tiles, v150_est_points, v150_hlines, v150_now, v150_point, v150_points, v150_weekly, no_hr_box
 
 
 # ══ fitness.html ═════════════════════════════════════════════════════════════
@@ -149,6 +149,11 @@ def fitness():
     v150 = v150_points()
     v150_pts = [v150_point(x, y, r) for x, y, r in v150]
     roll = [{"x": x, "y": y} for x, y in rolling_median([(x, y) for x, y, _ in v150], days=120, min_n=4)]
+    # the switch: runs too uneven for a steady value, estimated from 5-min sections (only this chart uses them)
+    est = v150_est_points()
+    est_pts = [{**v150_point(x, y, r), "label": f"pace at {REF_HR} bpm, estimated",
+                "extra": [{"value": f'{r["v150_min"]:g} min', "label": f"steady near {REF_HR} bpm ({V150_NEED_MIN}+ needed)"}]} for x, y, r in est]
+    roll_est = [{"x": x, "y": y} for x, y in rolling_median(sorted((x, y) for x, y, _ in v150 + est), days=120, min_n=4)] if est else []
     roll_now = v150_now(v150_weekly())
     gaps = [{"x0": ms(a.isoformat()), "x1": ms(b.isoformat()), "text": f"{n} d off" if n >= 60 else ""} for a, b, n in breaks(35) if b >= RECENT_D]
     def period_median(lo, hi):
@@ -191,13 +196,13 @@ def fitness():
             "extra": [{"value": dur(r["moving_time"]), "label": "moving"}, {"value": f"{r.get('hr_med') or '–'} bpm", "label": "median HR"}]} for r in dec_runs]
     last_dec = dec_runs[-1] if dec_runs else None
 
-    data = {"v150": v150_pts, "roll": roll, "gaps": gaps, "curves": curves, "dec": dec, "hrr": rep_hrr_series()}
+    data = {"v150": v150_pts, "roll": roll, "est": est_pts, "rollEst": roll_est, "gaps": gaps, "curves": curves, "dec": dec, "hrr": rep_hrr_series()}
     slope = RUNS_DOC["hr_speed_slope"]
     if slope:
         trend = f"""<h2 id="v150">Pace at {REF_HR} bpm</h2>
 <p class="sub">Pace you run at {REF_HR} bpm, estimated from steady segments of every easy or long run (flat, constant pace, after an 8-min warm-up), adjusted along your HR/speed slope of {slope:.0f} bpm per m/s.
 Faster pace at the same HR = better aerobic fitness.{slot("fitness.html", "v150-sub")}</p>
-{card("c-v150", f"Pace at {REF_HR} bpm over time", f"Since {RECENT_TXT}" + (" (earlier years have too few steady segments)" if RECENT_FROM else "") + ". Each dot is one easy or long run (intervals and tempo runs read too slow: their steady minutes are jogs after hard reps); the line is a 4-month rolling median, centred on each date" + (f" (last 60 days: <b>{pace(roll_now)}</b>)" if roll_now else "") + ". Shaded = breaks of 5+ weeks without running. Faster is up.")}
+{card("c-v150", f"Pace at {REF_HR} bpm over time", f"Since {RECENT_TXT}" + (" (earlier years have too few steady segments)" if RECENT_FROM else "") + ". Each dot is one easy or long run (intervals and tempo runs read too slow: their steady minutes are jogs after hard reps); the line is a 4-month rolling median, centred on each date" + (f" (last 60 days: <b>{pace(roll_now)}</b>)" if roll_now else "") + ". Shaded = breaks of 5+ weeks without running. Faster is up." + (f" <b>With estimates</b> adds {len(est)} runs whose pace was too uneven for a steady value (noisy GPS or a really uneven run), read from 5-min sections: hollow dots, and only in this chart." if est else ""))}
 {box("note", "Reading it", f'''<p>{by_period(best_txt, "span")} {f"Over the last 12 months it's ≈ {pace(pnow)}{PACE_U}." if pnow else ""}</p>{slot("fitness.html", "v150-reading")}''')}
 
 <h2>Heart rate at fixed paces</h2>
@@ -231,9 +236,16 @@ These move slowly, so read the trend over weeks, not single runs. Race times, PR
 {rep_hrr_section()}
 """
     script = r"""
-if($('#c-v150'))lineChart($('#c-v150'),{height:300,x:{type:'time'},y:{fmt:'pace',invert:true,title:'min/km at $REF bpm'},bands:DATA.gaps,hlines:$AIM,
-  series:[{name:'Run',color:'var(--s1)',points:DATA.v150,line:false,dots:true,r:3.5,dotOpacity:.55},
-          {name:'Rolling median',color:'var(--s2)',points:DATA.roll,gap:120*86400000,noTip:true}]});
+if($('#c-v150'))(function(){const root=$('#c-v150'),gap=120*86400000,run={name:'Run',color:'var(--s1)',points:DATA.v150,line:false,dots:true,r:3.5,dotOpacity:.55},
+    med={name:'Rolling median',color:'var(--s2)',points:DATA.roll,gap,noTip:true};
+  const o={height:300,x:{type:'time'},y:{fmt:'pace',invert:true,title:'min/km at $REF bpm'},bands:DATA.gaps,hlines:$AIM,series:[run,med]};
+  if(DATA.est.length){  // same axes in both views, so the switch shows only what the estimates change
+    const all=DATA.v150.concat(DATA.est),xs=all.map(p=>p.x),ys=all.map(p=>p.y).concat(o.hlines.map(h=>h.y)),pad=(Math.max(...ys)-Math.min(...ys))*.06||1;
+    o.x.min=Math.min(...xs);o.x.max=Math.max(...xs);o.y.min=Math.min(...ys)-pad;o.y.max=Math.max(...ys)+pad}
+  lineChart(root,o);
+  if(DATA.est.length)toggle(root,[{label:'Measured runs',value:0,on:true},{label:'With estimates',value:1}],on=>{
+    o.series=on?[run,{name:'Estimated run',color:'var(--s1)',points:DATA.est,line:false,dots:true,r:3.5,hollow:true},
+      {name:'Rolling median, with estimates',color:'var(--s2)',points:DATA.rollEst,gap,noTip:true},{...med,name:'Measured runs only',opacity:.35,back:true}]:[run,med];root._redraw()})})();
 if($('#c-curves'))onPeriod(p=>fresh($('#c-curves'),h=>lineChart(h,{height:280,x:{fmt:'pace',ticks:[420,390,360,330,300,270,240],min:425,max:235},y:{fmt:'bpm',title:'bpm'},
   series:DATA.curves[p],mr:56,hlines:[{y:$LT1,text:'LT1 ≈ $LT1'}]})));
 lineChart($('#c-dec'),{height:240,x:{type:'time'},y:{fmt:'pct1',title:'drift'},series:[{name:'Steady run',color:'var(--s1)',points:DATA.dec,line:false,dots:true}],
