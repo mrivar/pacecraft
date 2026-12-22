@@ -22,13 +22,13 @@ import shutil
 import sys
 import tempfile
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "demo"))
 from athletes import (SHOWN, DemoError, comes_back, drop_phases, easy_target, first_page, just_installed, keep_hr, leg_programme, legs, like, make, many, other_sports,  # noqa: E402
-                      no_history, no_observations, no_streams, options_help, picked, plan, rename, run, setup, unused, v_changes)
+                      no_history, no_observations, no_streams, options_help, picked, plan, rename, run, runs_stop, setup, unused, v_changes)
 
 PAGES = ("index", "plan", "strength", "reviews", "load", "recovery", "fitness", "races", "history")
 
@@ -220,6 +220,18 @@ def tiles(waiting=(), shown=TILES):
     return check
 
 
+def v150_line_ends_now(b: Built):
+    """On every page of every scenario: the overview's pace-at-the-reference-HR line ends on the tile's value (also with no run on the last day)."""
+    line, raw = page_data(b, "index").get("vr") or [], (b.root / "index.html").read_text() if (b.root / "index.html").exists() else ""
+    tile = re.search(r'>Pace at \d+ bpm(?:</span>)?</div><div class="value">(\d+:\d\d)', raw)
+    if not line or not tile:
+        return []
+    if max(b.data("v150_weekly.json")) > datetime.fromtimestamp(line[-1]["x"] / 1000).date().isoformat():
+        return []  # a kept history that goes on after the data (runs taken away from the demo): the tile shows its last week
+    s = round(line[-1]["y"])  # half to even, as pace() does
+    return need(f"{s // 60}:{s % 60:02d}" == tile.group(1), f"index.html: the pace tile says {tile.group(1)}, its line ends at {s // 60}:{s % 60:02d}")
+
+
 def only_guide(b: Built):
     return [f"{p}.html exists before setup" for p in PAGES if (b.root / f"{p}.html").exists()]
 
@@ -294,6 +306,8 @@ GROUPS = [
                                                                  says("history", "No break of 3+ weeks since your first run"), says("strength", "No break of 21+ days since"),
                                                                  calendar_says(r"^✓ ⚡ CV 6x800m · \d+\.\d km · \d:\d\d/km$", r"^✗ 🏃 Easy \d+'$", r"^🏃 Long Easy \d+km$",
                                                                                r"^🏁 Winter 10K$", r"^✓ 🏋 "), says("plan", "Download the plan for your calendar app"))),
+        Scenario("runs_paused", "No run for 10 days", "The watch still syncs: the pace line runs on to today.", (runs_stop(10),),
+                 (lambda b: need(page_data(b, "index")["vr"][-1]["x"] > page_data(b, "index")["v"][-1]["x"], "index.html: the pace line stops at the last run"),)),
         Scenario("load_just_outside", "Easy running just under target", "Within the margin: said, but no warning.", (easy_target(3),), (easy_is("near_short"), says("load", "Close to target, low aerobic a little low", "nothing to change"), says("index", "28 days · close to target"), says_not("load", "Balanced for", "Too little easy running"))),
         Scenario("load_well_outside", "Easy running well under target", "The load advice shows.", (easy_target(10),), (easy_is("short"), says("load", "Too little easy running"), says_not("index", "close to target"))),
         Scenario("load_taper", "Taper week", "The load mix isn't judged.", options="plan=taper", checks=(mix_shown_not_judged, says("load", "This is a taper week"), says("index", "taper week: not judged"))),
@@ -338,7 +352,7 @@ def check(s: Scenario, root: Path):
         return [str(e)]
     fails = [] if s.warns is None else need(("⚠" in said) == bool(s.warns) and s.warns in said, f"validate.py should warn about {s.warns!r}, said: {said.strip()}")
     built = Built(root)
-    return fails + [f for c in (sane, links_ok, no_empty_tables, calendar_ok, *s.checks) for f in c(built)]
+    return fails + [f for c in (sane, links_ok, no_empty_tables, calendar_ok, v150_line_ends_now, *s.checks) for f in c(built)]
 
 
 def custom(words, start: str | None):

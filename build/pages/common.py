@@ -880,9 +880,14 @@ def v150_weekly():
 
 
 def v150_trailing():
-    """[(ms, sec/km)] at each run: the 60-day median (v150_at) up to and including its day, as known that day."""
+    """[(ms, sec/km)] at each run: the 60-day median (v150_at) up to and including its day, as known that day; then one point on
+    the data's last day, so the line ends on the tile's value (without a run it still moves, as old runs leave the window)."""
     pts = v150_points()
-    return [(x, y) for x, _, r in pts if (y := v150_at(pts, day(r))) is not None]
+    line = [(x, round(y, 1)) for x, _, r in pts if (y := v150_at(pts, day(r))) is not None]  # rounded as v150_weekly(), so both read the same second
+    upd = date.fromisoformat(UPDATED)
+    if pts and max(day(r) for _, _, r in pts) < upd and (now := v150_at(pts, upd)) is not None:
+        line.append((ms(UPDATED), round(now, 1)))
+    return line
 
 
 def v150_review(hist, weeks):

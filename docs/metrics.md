@@ -48,7 +48,7 @@ file, not here.
   (`V150_ROUGH`) it is still shown, marked ≈. One run's value scatters ~±30 s/km, so week-to-week changes of a few
   seconds are noise. `data/v150_weekly.json` freezes the value at the end of each week once the data reaches the next
   Monday (delete an entry to recompute it): that is "pace at the reference HR now" everywhere (overview, Fitness, reviews).
-  The overview line uses the same definition with one point per run (`v150_trailing()`); the Fitness line is a
+  The overview line uses the same definition with one point per run and one on the data's last day, so it ends on "now" (`v150_trailing()`); the Fitness line is a
   centred 4-month rolling median (history without lag).
 - **Pace at the reference HR, models:** `python3 build/v150_compare.py [--since DATE]` scores every model in its `MODELS` on
   the history: forecast error (each run vs the model's value the day before), weekly jump, distance to the hindsight

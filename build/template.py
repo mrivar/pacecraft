@@ -221,6 +221,7 @@ details summary{cursor:pointer;color:var(--ink-3);font-size:12.5px}
 .chip.race{border-color:var(--s4)} .chip.legs,.chip.gym{border-color:var(--s5)} .chip.team{border-color:var(--s2)} .chip.rest{border-color:var(--rule);color:var(--ink-3)}
 tr.now td{background:var(--soft)} tr.now td:first-child{box-shadow:inset 3px 0 var(--s2)}
 .plan{table-layout:fixed;min-width:860px} .plan td{font-size:12.5px} .plan th:first-child{width:9%} .plan th:nth-child(3){width:19%}
+.plan td:first-child .pill{display:block;width:fit-content;margin:2px 0}  /* under the date: beside it, a long label ran into Monday */
 @media (max-width:760px){.wk{grid-template-columns:1fr 1fr}.wk .d{min-height:0}}
 .bullets{display:grid;gap:12px;margin:6px 0 8px}
 .bullet{display:grid;grid-template-columns:120px 1fr 78px;gap:10px;align-items:center;font-size:13px}

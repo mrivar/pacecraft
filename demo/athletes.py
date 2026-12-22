@@ -60,10 +60,14 @@ def no_history(root: Path):
 
 
 def runs_kept(keep):
-    """Only the newest `keep` runs (0: none yet), and no past races, reviews or kept history that would know of others."""
+    """Only the newest `keep` runs (0: none yet), and no past races, reviews or kept history that would know of others.
+    A single one is the newest easy run under 55 min: the newest of all is a 20 km long run or intervals on some weekdays."""
     def change(root: Path):
         snaps = sorted((root / "data" / "snapshots").glob("runs_*.json"))
-        newest = {r["id"] for r in sorted((r for f in snaps for r in json.loads(f.read_text())["runs"]), key=lambda r: r["start_local"])[-keep:]} if keep else set()
+        runs = sorted((r for f in snaps for r in json.loads(f.read_text())["runs"]), key=lambda r: r["start_local"])
+        if keep == 1:
+            runs = [r for r in runs if "Easy" in r["name"] and r["moving_time"] < 55 * 60]
+        newest = {r["id"] for r in runs[-keep:]} if keep else set()
         for f in snaps:
             edit_json(f, lambda d: d.update(runs=[r for r in d["runs"] if r["id"] in newest]))
         edit_json(root / "data" / "races.json", lambda r: r.update(races=[]))

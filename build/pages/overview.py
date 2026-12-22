@@ -497,7 +497,7 @@ def overview():
     v_pts = [v150_point(x, y, r) for x, y, r in v150_points()]
     # faint context: the centred 4-month rolling median, as on Fitness (uses later runs, so its newest 60 days still move)
     v_cen = [{"x": x, "y": y} for x, y in rolling_median(v, days=120, min_n=4) if y]
-    # one point per run: the 60-day median as known that day (the last one is the tile's value)
+    # one point per run, plus the data's last day: the 60-day median as known that day (the last one is the tile's value)
     v_roll = [{"x": x, "y": y} for x, y in v150_trailing()]
     v_win = [{"label": f"Season {season0.year % 100}/{season0.year % 100 + 1}", "value": cut, "on": True},
              {"label": "3 months", "value": ms((today - timedelta(days=91)).isoformat())},
@@ -526,7 +526,7 @@ def overview():
 
     has_data = RUNS or HEALTH["days"] or STRENGTH or OTHER
     trends = mix + ('<div class="grid two">\n' + (card("c-km", f"Weekly {DIST_U}, last 12 weeks", "Line = what you ran" + (f"; dots = the plan (from {date.fromisoformat(PLAN['weeks'][0]['start']).strftime('%-d %b')})" if PLAN["weeks"] else "") + ".")
-        + "\n" + ("" if not v_pts else card("c-v150", f"Pace at {REF_HR} bpm", "Each dot is an easy or long run; the line is the median of the previous 60 days, updated at each run" + (f" (<b>now {pace(v_roll[-1]['y'])}</b>)" if v_roll else "") + ". Faint: the rolling median from <a href=\"fitness.html\">Fitness</a>. Faster is up."))) + "\n</div>" if RUNS else "")
+        + "\n" + ("" if not v_pts else card("c-v150", f"Pace at {REF_HR} bpm", "Each dot is an easy or long run; the line is the median of the previous 60 days, up to the latest data" + (f" (<b>now {pace(v_roll[-1]['y'])}</b>)" if v_roll else "") + ". Faint: the rolling median from <a href=\"fitness.html\">Fitness</a>. Faster is up."))) + "\n</div>" if RUNS else "")
     body = f"""
 <h1>How training is going</h1>
 <p class="lede">{escape(head)}{" · " if head else ""}{f"{'data' if head else 'Data'} to {fdate(UPDATED, True)}. " if has_data else "No data yet. "}A summary of the other pages; dots are green / amber / red against the plan's own rules.</p>
