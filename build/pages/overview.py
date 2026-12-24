@@ -16,7 +16,7 @@ from .no_runs import ARCHIVE_WAITING, GYM_ONLY, next_run, no_runs_box, pace_wait
 from .races import race_plan_box
 from .strength import focus_label
 from .gym import routine_link, routine_of
-from .weeks import RACE_RUNS, RUN_SESSIONS, day_done, gym_planned, gym_week, plan_week, run_spikes, spike_txt, spike_week_txt, week_days
+from .weeks import RACE_RUNS, RUN_SESSIONS, day_done, gym_planned, gym_week, legs_elsewhere, plan_week, run_spikes, spike_txt, spike_week_txt, week_days
 from .reviews import easy_runs
 from .plan import TYPE_LABEL, WEEK_LABELS, _Labels, chip, race_link, team_open, week_note
 
@@ -120,11 +120,9 @@ def day_items(dd, planned, today, ready=None):
     gym = [x for x in STRENGTH if x["date"] == dd.isoformat()]
     legs_done = [x for x in gym if x["leg"]]
     past = dd < today
-    # leg sessions count anywhere in their week (as in day_done): the week's planned ones are matched in order with Hevy's
+    # a leg session counts for its own day first, a spare one for another day of its week (legs_elsewhere, as in day_done)
     monday = dd - timedelta(days=dd.weekday())
-    w = plan_week(monday)
-    before = sum(1 for d in DAYS[:dd.weekday()] for x in week_days(w)[d] if x["t"] == "legs") if w else 0
-    n_week = sum(1 for x in STRENGTH if x["leg"] and monday.isoformat() <= x["date"] <= (monday + timedelta(days=6)).isoformat())
+    elsewhere = legs_elsewhere(dd)
     week_over = monday + timedelta(days=6) < today
     km_ = lambda r: (r.get("distance") or 0) / 1000
     # run time for the details: whole minutes of moving time, as the plan writes sessions (45'); races: elapsed h:mm:ss (closer to the official time)
@@ -135,7 +133,7 @@ def day_items(dd, planned, today, ready=None):
     sv = activity_url  # imported files: no page
     gym_url = lambda x: sv((x.get("hr") or {}).get("strava_id"))
     leg_line = lambda lab, x: f'{focus_label(x) if x.get("parts") else lab} · {x["title"]} · {x["leg_sets"]} leg sets, {x["minutes"]}\''
-    out, ri, li, k = [], 0, 0, 0
+    out, ri, li = [], 0, 0
     used = []  # gym sessions already matched to a planned one (leg or strength-plan session): not extras
     g_before, g_week = gym_week(dd)
     gk = 0
@@ -181,13 +179,13 @@ def day_items(dd, planned, today, ready=None):
                 tt = f"{line} (planned: {tt})"
                 ab = legs_done[li].get("parts") or ab  # legs inside a mixed workout: "Legs B + Back"
                 li += 1
-            elif before + k < n_week:
+            elif elsewhere > 0:
+                elsewhere -= 1
                 st_, line, tt = "moved", f"{ab} · done another day this week", tt + " → done another day this week"
                 ab += " ↷"
             else:
                 st_ = "miss" if week_over else "todo"
                 line = f"{ab} · no leg session this week" if week_over else None
-            k += 1
             out.append(("legs", ab, st_, tt, line, url, routine_of(session=legs_done[li - 1]) if st_ == "done" else routine_of(x.get("variant"))))
         elif t == "gym":  # a strength-plan session: any gym session that day does it; else one done another day this week
             ab, tt, line, url = x["txt"].split(" · ")[0], x["txt"], None, None

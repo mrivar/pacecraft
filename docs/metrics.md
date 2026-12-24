@@ -124,7 +124,8 @@ file, not here.
   ≥ 50% have Hevy primary muscle *shoulders*, else the region with ≥ 50% (an exact tie is mixed), else mixed.
   `focus_share` = the focus area's share of those sets; the session log marks a named day under 50% with ⚠.
 - **Leg session** (`is_leg_session`, what ticks off the plan's leg days): ≥ 50% of the working sets on leg muscles,
-  or the title names legs and there are ≥ 8 leg sets (`LEG_MIN_SETS`). **Mixed sessions say their parts**
+  or the title names legs and there are ≥ 6 leg sets (`LEG_MIN_SETS`; a light leg day is about 6). It counts for
+  its own day first; a spare one makes up for another day of the week (`legs_elsewhere`). **Mixed sessions say their parts**
   (`mixed_parts`): the areas in the title, else the regions with ≥ 15% of the sets.
 - **HR:** the watch's strength recording overlapping the Hevy workout by ≥ 50% of the shorter span, or starting
   within 20 min. Hevy wins for exercises and weights.

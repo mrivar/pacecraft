@@ -149,9 +149,26 @@ def plan_week(monday: date):
     return next((w for w in PLAN["weeks"] if w["start"] == monday.isoformat()), None)
 
 
+def legs_elsewhere(dd):
+    """How many of dd's planned leg sessions were done another day of the week. A session counts for its own day first; only the
+    spare ones (more than that day planned) make up for days left without, in the week's order."""
+    monday = dd - timedelta(days=dd.weekday())
+    w = plan_week(monday)
+    if not w:
+        return 0
+    days = week_days(w)
+    left, spare = [], 0
+    for i, d in enumerate(DAYS):
+        n_plan = sum(1 for x in days[d] if x["t"] == "legs")
+        n_done = sum(1 for x in STRENGTH if x["leg"] and x["date"] == (monday + timedelta(days=i)).isoformat())
+        left.append(max(n_plan - n_done, 0))
+        spare += max(n_done - n_plan, 0)
+    return min(left[dd.weekday()], max(spare - sum(left[:dd.weekday()]), 0))
+
+
 def gym_week(dd):
-    """(planned gym sessions before dd's day, logged gym sessions in dd's week) for matching strength-plan sessions as leg sessions
-    are matched: any day of the week counts, in order."""
+    """(planned gym sessions before dd's day, logged gym sessions in dd's week) for matching strength-plan sessions:
+    any day of the week counts, in order."""
     monday = dd - timedelta(days=dd.weekday())
     w = plan_week(monday)
     before = sum(1 for d in DAYS[:dd.weekday()] for x in week_days(w)[d] if x["t"] == "gym") if w else 0
@@ -195,12 +212,9 @@ def day_done(dd, planned, today):
         if dd < today and not any(a["sport"] == sp for a in team):
             out += f'<span class="miss">no {TEAM[sp]["label"].lower()}</span>'
     monday = dd - timedelta(days=dd.weekday())
-    if any(x["t"] == "legs" for x in planned) and monday + timedelta(days=6) < today and (w := plan_week(monday)):
-        days = week_days(w)
-        before = sum(1 for d in DAYS[:dd.weekday()] for x in days[d] if x["t"] == "legs")
-        n_done = sum(1 for x in STRENGTH if x["leg"] and monday.isoformat() <= x["date"] <= (monday + timedelta(days=6)).isoformat())
-        missed = sum(1 for k, _ in enumerate(y for y in planned if y["t"] == "legs") if before + k >= n_done)
-        out += '<span class="miss">no leg session</span>' * missed
+    if any(x["t"] == "legs" for x in planned) and monday + timedelta(days=6) < today:
+        n_done = sum(1 for x in STRENGTH if x["leg"] and x["date"] == dd.isoformat())
+        out += '<span class="miss">no leg session</span>' * (sum(1 for x in planned if x["t"] == "legs") - n_done - legs_elsewhere(dd))
     return out
 
 

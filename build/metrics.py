@@ -109,7 +109,7 @@ DRIFT_SPEED = 0.90 * THRESHOLD_SPEED
 
 LEG_MUSCLES = {"quadriceps", "hamstrings", "glutes", "calves", "abductors", "adductors"}
 LEG_SHARE = 0.5  # share of a session's working sets on leg exercises for it to count as a leg session
-LEG_MIN_SETS = 8  # or, when the title names legs ("Legs B + Back"), this many leg sets whatever the share (2026-12-04)
+LEG_MIN_SETS = 6  # or, when the title names legs ("Legs B + Back"), this many leg sets whatever the share: a light leg day is about 6 (8 until 2026-12-24)
 
 RACE_NAME, LONG_NAME, EASY_NAME, INTERVAL_NAME, TEMPO_NAME = (RUN_NAME_RULES[k] for k in ("race", "long", "easy", "intervals", "tempo"))
 

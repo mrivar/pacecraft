@@ -94,6 +94,43 @@ def no_gym_app(root: Path):
     no_gym(root)
 
 
+def light_leg_day(root: Path):
+    """Today's gym session: a light "Leg B + Shoulders", 6 of its 14 sets on legs, so its name decides that it's a leg session."""
+    f = max((root / "data" / "snapshots").glob("strength_*.json"))
+    ex = lambda name, muscle, n: {"name": name, "muscle": muscle, "secondary": [], "equipment": "dumbbell", "type": "weight_reps",  # noqa: E731
+                                  "sets": [{"kind": "working", "kg": 15, "reps": 12}] * n}
+    day = date.today().isoformat()
+    edit_json(f, lambda d: d["sessions"].append(
+        {"id": "light-leg-b", "start": f"{day}T10:00:00+00:00", "end": f"{day}T10:50:00+00:00", "title": "Leg B + Shoulders",
+         "exercises": [ex("Lateral Raise (Dumbbell)", "shoulders", 8), ex("Standing Calf Raise", "calves", 6)]}))
+
+
+def first_leg_day_skipped(root: Path):
+    """Last week's plan: legs on Tuesday and Thursday. Tuesday's skipped, Thursday's done, no other leg session that week."""
+    light_leg_day(root)
+    monday = date.today() - timedelta(days=date.today().weekday() + 7)
+    week = {(monday + timedelta(days=i)).isoformat() for i in range(7)}
+    thu = (monday + timedelta(days=3)).isoformat()
+
+    def log(d):
+        d["sessions"] = [x for x in d["sessions"] if x["start"][:10] not in week]
+        for x in d["sessions"]:
+            if x["id"] == "light-leg-b":
+                x.update(start=f"{thu}T10:00:00+00:00", end=f"{thu}T10:50:00+00:00")
+    for f in (root / "data" / "snapshots").glob("strength_*.json"):
+        edit_json(f, log)
+
+    def days(p):
+        for w in p["weeks"]:
+            if w["start"] == monday.isoformat():
+                w.pop("legs", None)
+                for d in w["days"]:
+                    w["days"][d] = [x for x in w["days"][d] if x["t"] != "legs"]
+                w["days"]["tue"].append({"t": "legs", "txt": "A: heavy"})
+                w["days"]["thu"].append({"t": "legs", "txt": "B: short"})
+    edit_json(root / "data" / "plan.json", days)
+
+
 def other_sports(root: Path):
     """Climbing every week (8 sessions), padel (5) and one swim in the Strava archive: History gets a tab for climbing and
     padel, the swim goes to Other."""

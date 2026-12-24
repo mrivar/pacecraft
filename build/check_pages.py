@@ -27,7 +27,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "demo"))
-from athletes import (SHOWN, DemoError, comes_back, drop_phases, easy_target, first_page, just_installed, keep_hr, leg_programme, legs, like, make, many, other_sports,  # noqa: E402
+from athletes import (SHOWN, DemoError, comes_back, drop_phases, easy_target, first_leg_day_skipped, first_page, just_installed, keep_hr, leg_programme, legs, light_leg_day, like, make, many, other_sports,  # noqa: E402
                       no_history, no_observations, no_streams, options_help, picked, plan, rename, run, runs_stop, setup, unused, v_changes)
 
 PAGES = ("index", "plan", "strength", "reviews", "load", "recovery", "fitness", "races", "history")
@@ -194,6 +194,25 @@ def mix_shown_not_judged(b: Built):
             + says("load", "Load mix vs. the 10k block target", "target 50–65%", "No verdict for the last 28 days")(b) + says_not("load", "Too little easy running")(b))
 
 
+def light_legs_count(b: Built):
+    """A light leg day inside a longer workout still ticks off the plan's leg day."""
+    s = [x for x in b.data("strength.json")["sessions"] if x["id"] == "light-leg-b"]
+    return need(s and s[0]["leg"], f"the light Leg B isn't a leg session: {s and (s[0]['leg_sets'], s[0]['sets'])}")
+
+
+def legs_on_their_day(b: Built):
+    """The leg session done on its planned day is that day's; the one skipped before it is the missed one."""
+    monday = date.today() - timedelta(days=date.today().weekday() + 7)
+    page, out = (b.root / "index.html").read_text(), []
+    for i, want in ((1, "miss"), (3, "done")):
+        k = (monday + timedelta(days=i)).isoformat()
+        cell = re.search(rf'data-k="{k}">.*?</button>', page, re.S)
+        got = re.findall(r'class="ci legs (\w+)', cell.group(0)) if cell else None
+        out += need(got == [want], f"index.html: the leg day of {k} is {got}, not {want}")
+    return out + need(not re.search(r"Legs · 6 sets</span><span class=\"miss\">no leg session", (b.root / "plan.html").read_text()),
+                      "plan.html: the day the legs were done says no leg session")
+
+
 def calendar_to_today(b: Built):
     """The calendar has every month from its first to the one after today's."""
     page = (b.root / "index.html").read_text()
@@ -335,6 +354,10 @@ GROUPS = [
         Scenario("plan_renamed", "Own phase names", "", (plan(rename),), (all_weeks, says("load", ASSUMED)), warns="Race prep"),
         Scenario("plan_renamed_no_phases", "Own phase names, not described", "", (plan(rename), plan(drop_phases)), (all_weeks,), warns="Race prep"),
         Scenario("plan_like", "Own phase names based on ours", "They take our load targets.", (plan(rename), plan(like)), (all_weeks, says("load", "50–65%"), says_not("load", ASSUMED))),
+        Scenario("plan_legs_light", "A light leg day in a longer workout", "Leg B + Shoulders with 6 leg sets ticks off the leg day.", (plan(legs), light_leg_day),
+                 (all_weeks, light_legs_count)),
+        Scenario("plan_legs_first_skipped", "The week's first leg day skipped", "Thursday's session is Thursday's; Tuesday's is the missed one.",
+                 (first_leg_day_skipped,), (all_weeks, legs_on_their_day)),
         Scenario("plan_legs_renamed", "Own phase names and leg days", "", (plan(rename), plan(legs)), (all_weeks, says("plan", "A (PM): heavy")), warns="Race prep"),
         Scenario("no_hr_custom_plan", "Own phase names, no heart rate", "", (keep_hr(lambda i, n: False), no_history, plan(rename)), (no_load_verdict, no_hr_left_out, all_weeks, says("plan", "Race preparation"), says_not("plan", "– bpm")), warns="Race prep"),
         Scenario("plan_phase_comes_back", "The same phases twice", "", (plan(comes_back),), (all_weeks, says("plan", "Base (1 of 2)", "Base (2 of 2)", "10K block (2 of 2)"))),
