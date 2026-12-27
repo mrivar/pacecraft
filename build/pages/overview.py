@@ -18,7 +18,7 @@ from .strength import focus_label
 from .gym import routine_link, routine_of
 from .weeks import RACE_RUNS, RUN_SESSIONS, day_done, gym_planned, gym_week, legs_elsewhere, plan_week, run_spikes, spike_txt, spike_week_txt, week_days
 from .reviews import easy_runs
-from .plan import TYPE_LABEL, WEEK_LABELS, _Labels, chip, race_link, team_open, week_note
+from .plan import CAL_AB, TYPE_LABEL, WEEK_LABELS, chip, race_link, team_open, week_note
 
 
 def week_grid(w, today):
@@ -63,9 +63,6 @@ def week_block(label, w, today, grid=True):
 
 
 # ── month calendar (overview): plan weeks as rows, compact day cells, details of a day or week on click
-CAL_AB = _Labels({"easy": "E", "long": "L", "quality": "Q", "race": "R", "legs": "Lg", "gym": "Gy", "upper": "Up", "run": "Run",
-                  **{n: t["abbr"] for n, t in TEAM.items()},  # team sports (config.json → sports.load → abbr)
-                  **{f"other {sp}": ab for sp, ab in CALENDAR_SPORTS.items()}})  # other sports (config.json → sports.calendar): class "ci other <sport>"
 
 
 def readiness_day(dd):

@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from html import escape
 from pathlib import Path
 
-from config import CFG, EASY_SHARE, LT1
+from config import CALENDAR_SPORTS, CFG, EASY_SHARE, LT1
 from config import REF_HR
 from phases import COLOURS
 from .common import RUNS_PLUS, DAYS, DAY_NAMES, DIST_U, TEAM, team_txt, HEALTH, LEG_ROUTINES, OTHER, PHASES, PLAN, RACES_DOC, REVIEWS, RUNS, TODAY, UPDATED, box, card, day, dist_txt, fdate, ms, page, score_badge, slot, table, v150_txt, v150_weekly, weekly_km
@@ -23,6 +23,11 @@ class _Labels(dict):
 
 TYPE_LABEL = _Labels({"easy": "Easy", "long": "Long", "quality": "Quality", "race": "Race", "legs": "Legs", "gym": "Gym", "rest": "Rest",
                       **{n: t["label"] for n, t in TEAM.items()}})  # team sports (config.json → sports.load) are session types too
+
+# the short form, in the overview's calendar and the phone weeks' day strip
+CAL_AB = _Labels({"easy": "E", "long": "L", "quality": "Q", "race": "R", "legs": "Lg", "gym": "Gy", "upper": "Up", "run": "Run",
+                  **{n: t["abbr"] for n, t in TEAM.items()},  # team sports (config.json → sports.load → abbr)
+                  **{f"other {sp}": ab for sp, ab in CALENDAR_SPORTS.items()}})  # other sports (config.json → sports.calendar): class "ci other <sport>"
 
 
 def chip(sess):
@@ -47,6 +52,88 @@ def week_note(w):
     body = lambda v: md(v) if isinstance(v, str) else "<ul>" + "".join(f"<li>{md(x)}</li>" for x in v) + "</ul>"
     items = "".join(f'<li><b>{escape(p["k"])}</b>{" · " if isinstance(p["v"], str) else ""}{body(p["v"])}</li>' for p in n)
     return f'<ul class="wnote">{items}</ul>' + (f'<span class="wnote-rv">{link.strip()}</span>' if link else "")
+
+
+NOTE_SHORT = 160  # a plain-text week note up to this many characters stays in view on every week
+
+
+def note_body(w, now):
+    """A week's note: in full with `now` (the current week's row), else behind a fold named after its points (a short
+    plain-text note is always in view)."""
+    if not w["note"]:
+        return ""
+    n = w["note"]
+    body = f'<div class="wnote-wrap">{week_note(w)}</div>'
+    if not now and not (isinstance(n, str) and len(n) <= NOTE_SHORT):
+        about = "" if isinstance(n, str) else ": " + escape(" · ".join(dict.fromkeys(p["k"] for p in n)))
+        body = f'<details class="wnote-fold"><summary>Notes{about}</summary>{body}</details>'
+    return body
+
+
+def note_row(w, now):
+    """The row under a week in the desktop table, with its note."""
+    body = note_body(w, now)
+    return body and f'<tr{" class=\"now\"" if now else ""}><td></td><td colspan="7" class="small">{body}</td></tr>'
+
+
+def phone_week(w, block, days, cells, km, pills, score):
+    """A week for phones (PHONE_JS shows one at a time): a strip of its days, then a row per day with a session or something done.
+    `cells` are the desktop table's day cells, so both views say the same."""
+    s0 = date.fromisoformat(w["start"])
+    strip = rows = ""
+    for i, (d, cell) in enumerate(zip(DAYS, cells)):
+        dd = s0 + timedelta(days=i)
+        planned = [x for x in days[d] if x["t"] != "rest"]
+        done, miss = 'class="done"' in cell, 'class="miss"' in cell
+        strip += (f'<div class="c{" miss" if miss else " ok" if done else ""}" data-d="{dd}"><i>{DAY_NAMES[i][0]}</i>'
+                  + "".join(f'<span class="{x["t"]}{" team" if x["t"] in TEAM else ""}">{CAL_AB[x["t"]]}</span>' for x in planned) + "</div>")
+        if planned or done:
+            rows += (f'<div class="row" data-d="{dd}"><div class="dy">{DAY_NAMES[i]}<span>{dd.day}</span></div>'
+                     f'<div>{cell if planned else cell.replace(NO_SESSION, "")}</div></div>')
+    note = note_body(w, False)
+    return (f'<div class="pw" data-start="{w["start"]}" data-blk="{block.slug}"><div class="hd"><b>{s0.strftime("%-d %b")} – {(s0 + timedelta(days=6)).strftime("%-d %b")}</b>{pills}'
+            f'<span class="km">{km}</span></div><div class="small blkn">{escape(block.name)} · week {block.weeks.index(w) + 1} of {len(block.weeks)}{score}</div>'
+            f'<div class="strip" aria-hidden="true">{strip}</div>{rows}{f"<div class=\"nt small\">{note}</div>" if note else ""}</div>')
+
+
+NO_SESSION = '<span class="small">–</span>'
+
+# One week at a time on phones. The week shown first is today's by the browser's date, whatever day the page was built.
+PHONE_JS = r"""
+(function(){const box=document.querySelector('.phone-weeks');if(!box)return;
+  const ws=[...box.querySelectorAll('.pw')],[prev,next]=box.querySelectorAll('.nav'),lab=box.querySelector('.lab'),back=box.querySelector('.back');
+  const p=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());
+  const now=new Date(),mon=new Date(now);mon.setDate(now.getDate()-(now.getDay()+6)%7);
+  const today=iso(now),off=w=>Math.round((new Date(w.dataset.start+'T12:00')-new Date(iso(mon)+'T12:00'))/6048e5);
+  const here=ws.findIndex(w=>off(w)===0),home=here>=0?here:off(ws[0])>0?0:ws.length-1;
+  if(here>=0)ws[here].classList.add('now');
+  box.querySelectorAll('[data-d="'+today+'"]').forEach(e=>e.classList.add('today'));
+  let i=home;const show=k=>{i=Math.max(0,Math.min(ws.length-1,k));ws.forEach((w,j)=>w.hidden=j!==i);const n=off(ws[i]);
+    lab.textContent=n===0?'This week':n===1?'Next week':n===-1?'Last week':n>0?'In '+n+' weeks':-n+' weeks ago';
+    prev.disabled=!i;next.disabled=i===ws.length-1;back.hidden=here<0||i===here};
+  prev.onclick=()=>show(i-1);next.onclick=()=>show(i+1);back.onclick=()=>show(home);show(home);
+  // a link to a block (its table is hidden on a phone) opens the block's first week here
+  document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#blk-"]');if(!a||!box.offsetParent)return;
+    const k=ws.findIndex(w=>'#blk-'+w.dataset.blk===a.getAttribute('href'));if(k<0)return;e.preventDefault();show(k);box.scrollIntoView({block:'center'})})})();
+"""
+
+
+GOALS_PHONE = 2  # upcoming races shown on a phone; the rest behind a "+N more" link to races.html
+
+
+def goal_chips():
+    """The goal races still to come (today's included), nearest first, as on the overview."""
+    ahead = sorted((g for g in RACES_DOC["goals"] if date.fromisoformat(g["date"]) >= TODAY), key=lambda g: g["date"])
+    if not ahead:
+        return ""
+    chips = ""
+    for i, g in enumerate(ahead):
+        n = (date.fromisoformat(g["date"]) - TODAY).days
+        when = "today" if n == 0 else f'{n} day{"s" if n > 1 else ""}'
+        chips += (f'<span class="goal{" extra" if i >= GOALS_PHONE else ""}"><b>{escape(g["race"])}</b> · {when}'
+                  f' · target {escape(g.get("target", "–"))}</span>')
+    more = len(ahead) - GOALS_PHONE
+    return f'<div class="goals">{chips}' + (f'<a class="goal more" href="races.html">+{more} more</a>' if more > 0 else "") + "</div>"
 
 
 def race_link(dd):
@@ -146,10 +233,9 @@ def plan_page():
         km = max(((r.get("distance") or 0) / 1000 for r in RUNS if s0 <= day(r) < s0 + timedelta(days=7)), default=0)
         long_done.append({"x": ms(w["start"]), "y": round(km, 1), "title": f"Week of {w['start']}", "label": "longest run"})
 
-    row_html = {}
+    row_html, phone_weeks = {}, ""
     this_monday = (end - timedelta(days=end.weekday())).isoformat()
     now_monday = (TODAY - timedelta(days=TODAY.weekday())).isoformat()  # the real week, however old the last data is
-    last_monday = (date.fromisoformat(this_monday) - timedelta(days=7)).isoformat()
     reviewed = {wk: r for r in reversed(REVIEWS) for wk in r["weeks"]}  # newest review wins
     for w in weeks:
         days = week_days(w)
@@ -157,7 +243,7 @@ def plan_page():
         cells = []
         for i, d in enumerate(DAYS):
             planned = [x for x in days[d] if x["t"] != "rest"]
-            cell = "".join(chip(x) for x in planned) or '<span class="small">–</span>'
+            cell = "".join(chip(x) for x in planned) or NO_SESSION
             dd = s0 + timedelta(days=i)
             for d_, x_, km_, ref_ in planned_spikes():  # a planned run longer than recent runs (Frandsen et al. 2025)
                 if d_ == dd and x_ in planned:
@@ -180,12 +266,14 @@ def plan_page():
         rv = reviewed.get(w["start"])
         score = (f' <a class="nolink" href="reviews.html#r-{rv["date"]}" title="the {fdate(rv["date"])} review">{score_badge(review_score([w["start"]], end))}</a>'
                  if rv else "")
+        km = f"{done_km}{dist_txt(w['km'])}"
+        phone_weeks += phone_week(w, PHASES.block_of(w), days, cells, km, pills, score)
         row_html[w["start"]] = (
-            (f'<tr class="now" id="this-week" data-toc="This week · {s0.strftime("%-d %b")}" data-toc-first>' if now else "<tr>") + f'<td>{s0.strftime("%-d %b")}{pills}<div class="small">{done_km}{dist_txt(w["km"])}</div>{score}</td>'
+            (f'<tr class="now" id="this-week" data-toc="This week · {s0.strftime("%-d %b")}" data-toc-first>' if now else "<tr>") + f'<td>{s0.strftime("%-d %b")}{pills}<div class="small">{km}</div>{score}</td>'
             + "".join(f"<td>{c}</td>" for c in cells) + "</tr>"
-            + (f'<tr{now}><td></td><td colspan="7" class="small"><div class="wnote-wrap">{week_note(w)}</div></td></tr>' if w["note"] else "")
+            + note_row(w, bool(now))
             )
-    # Last week, this week and everything after are open; earlier weeks fold away per block.
+    # This week and everything after are open; past weeks fold away per block.
     head = "<tr><th>Week</th>" + "".join(f"<th>{d}</th>" for d in DAY_NAMES) + "</tr>"
 
     def plan_table(ws):
@@ -206,7 +294,7 @@ def plan_page():
                 + (f' <a href="#went-{block.slug}">How it went →</a>' if started else ""))
         if started:
             went_html += block_went(block, rng, this_monday, end)
-        past, open_ = [w for w in ws if w["start"] < last_monday], [w for w in ws if w["start"] >= last_monday]
+        past, open_ = [w for w in ws if w["start"] < now_monday], [w for w in ws if w["start"] >= now_monday]
         if not open_:
             done, planned = km_so_far(ws)
             phase_html += (f'<details class="card blk" id="blk-{block.slug}" data-toc="{escape(label)}"><summary><b>{escape(label)} · {rng}</b> <span class="small">{len(ws)} week{"s" if len(ws) > 1 else ""} · {done:.0f} / {dist_txt(planned, "g")}</span></summary>'
@@ -222,7 +310,7 @@ def plan_page():
 
     # where you are: phase, week in phase, block km so far, what comes next
     cur = next((w for w in weeks if w["start"] == now_monday), None)
-    where = ""
+    where = spikes = ""
     if cur:
         block = PHASES.block_of(cur)
         ph = block.weeks
@@ -232,7 +320,7 @@ def plan_page():
                  + (next_phase(nxt) if nxt else "")
                  + "</p>")
     if (n_sp := len(planned_spikes())):  # docs/metrics.md → Spikes
-        where += (f'<p class="small"><span class="pill tag-body">+% vs 30 d</span> marks {n_sp} planned run{"s" if n_sp > 1 else ""} more than '
+        spikes = (f'<p class="small"><span class="pill tag-body">+% vs 30 d</span> marks {n_sp} planned run{"s" if n_sp > 1 else ""} more than '
                   f'{SPIKE_OVER:.0%} longer than the longest run of the previous {SPIKE_DAYS} days. Such runs went with ~1.6× the injury rate, '
                   'more than double the distance with ~2.3× (Frandsen et al. 2025, 5,205 runners): step long runs up gradually, and take '
                   'it easy around the spikes you keep, such as races.</p>')
@@ -246,19 +334,16 @@ def plan_page():
                       + "\n".join(f'<div class="card"{f" id=\"{w["id"]}\"" if w.get("id") else ""}><h3>{escape(w["title"])}</h3><p class="desc">{w["desc"]}</p>{template_week(w["days"])}</div>'
                                    for w in tp.get("weeks", [])) + ("\n" if tp.get("weeks") else ""))
     fit = HEALTH["fitness"] or {}
-    goals = "".join(f'<span class="goal"><b>{escape(g["race"])}</b> · {escape(g["date"])} · target {escape(g.get("target", "–"))}</span>' for g in RACES_DOC["goals"])
     pace_rows = PLAN.get("paces", {}).get("rows", [])
     data = {"cats": cats, "phases": phase_series, "actual": actual, "long": long_pts, "longDone": long_done}
     fb_note = "".join(" " + PLAN["swaps"][sp]["note"] for sp in TEAM if PLAN.get("swaps", {}).get(sp, {}).get("note"))  # plan.json → swaps → <sport> → note
+    how_to = f""" what you did (runs: {DIST_U} · median HR); ✗ a missed run{' or ' + team_txt() if TEAM else ''}, or a {'gym or leg' if gym_planned() else 'leg'} session not done that week; and the week's {DIST_U} read done / planned. "Easier" weeks are deloads.{fb_note}"""
     body = f"""
 <h1>Training plan · {date.fromisoformat(weeks[0]["start"]).strftime("%b %Y")} – {date.fromisoformat(weeks[-1]["start"]).strftime("%b %Y")}</h1>
-{f'<p class="lede">{PLAN["intro"]}</p>' if PLAN.get("intro") else ""}
-<div class="goals">{goals}</div>
-<p class="small">📅 <a href="assets/plan.ics" download="{escape(CFG.get("calendar_sync", {}).get("name", "Pacecraft"))}.ics">Download the plan for your calendar app</a> (.ics): a one-off copy. To keep a calendar of its own in step with the plan, results included, ask the agent to connect your Google or iCloud calendar.</p>
-
 <div class="toggle tabs" role="tablist"><button data-tab="weeks" class="on">Weeks</button>{'<button data-tab="gym">Gym</button>' if has_gym() else ""}<button data-tab="how">How it works</button></div>
 <section data-tab="weeks">
 {where}
+{goal_chips()}
 <h2>Volume</h2>
 <div class="grid two">
 {card("c-plan", f"Planned {DIST_U} per week, by phase", "Bars are the plan; black dots are what you actually ran (filled in at each refresh).")}
@@ -266,8 +351,15 @@ def plan_page():
 </div>
 
 <h2>Week by week</h2>
-<p class="sub">The highlighted row is the current week; ✓ marks what you did (runs: {DIST_U} · median HR); ✗ a missed run{' or ' + team_txt() if TEAM else ''}, or a {'gym or leg' if gym_planned() else 'leg'} session not done that week; and the week's {DIST_U} read done / planned. "Easier" weeks are deloads.{fb_note}</p>
-{phase_html}
+<div class="on-desk">
+<p class="sub">The highlighted row is the current week; ✓ marks{how_to}</p>
+{spikes}
+{phase_html}</div>
+<div class="on-phone">
+<details class="howto"><summary>How to read this</summary><p class="sub">✓ marks{how_to}</p>{spikes}</details>
+<div class="phone-weeks"><div class="pg"><button class="nav" aria-label="Previous week">‹</button><div class="mid"><span class="lab" aria-live="polite"></span><button class="back" hidden>↩ This week</button></div><button class="nav" aria-label="Next week">›</button></div>
+{phone_weeks}</div>
+</div>
 <h2>How the blocks went</h2>
 <p class="sub">Each block so far against its plan: {DIST_U} and runs, quality sessions, easy runs that stayed easy (≥ {round(EASY_SHARE * 100)}% of the time ≤ {LT1}),
 the block's load mix against its targets ({RUNS_PLUS}), pace at {REF_HR} bpm from the first to the last week, and the reviews that covered it.</p>
@@ -275,6 +367,8 @@ the block's load mix against its targets ({RUNS_PLUS}), pace at {REF_HR} bpm fro
 </section>
 {f'<section data-tab="gym" hidden>{chr(10)}{gym_tab()}{chr(10)}</section>' if has_gym() else ""}
 <section data-tab="how" hidden>
+{f'<p class="lede">{PLAN["intro"]}</p>' if PLAN.get("intro") else ""}
+<p class="small">📅 <a href="assets/plan.ics" download="{escape(CFG.get("calendar_sync", {}).get("name", "Pacecraft"))}.ics">Download the plan for your calendar app</a> (.ics): a one-off copy. To keep a calendar of its own in step with the plan, results included, ask the agent to connect your Google or iCloud calendar.</p>
 <h2>The idea</h2>
 <div class="grid two">
 {"\n".join(box(b["kind"], b["title"], b["html"]) for b in PLAN.get("idea", []))}
@@ -316,5 +410,6 @@ barChart($('#c-plan'),{height:260,cats:DATA.cats,series:DATA.phases,y:{fmt:'km',
 lineChart($('#c-long'),{height:220,x:{type:'time'},y:{fmt:'km',min:0},series:[{name:'Planned',color:'var(--s3)',points:DATA.long,dots:true,r:3.5},
   {name:'Ran',color:'var(--ink)',points:DATA.longDone,dots:true,r:4,width:2}],crosshair:true});
 """
+    script += PHONE_JS
     script += ROUTINE_JS if has_gym() else ""
     return page("plan.html", "Training plan", PLAN.get("description", "The training plan, week by week."), body, data, script, UPDATED)

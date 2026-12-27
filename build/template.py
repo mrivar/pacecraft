@@ -212,6 +212,22 @@ details summary{cursor:pointer;color:var(--ink-3);font-size:12.5px}
 .goals{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
 .goal{border:1px solid var(--rule);border-radius:9px;padding:6px 10px;font-size:13px;background:var(--card)}
 .goal b{font-weight:650}
+.goal.more{display:none;color:var(--ink-2);text-decoration:none}
+@media (max-width:640px){.goal.extra{display:none}.goal.more{display:inline-block}}  /* plan.html: the next races, the rest on races.html */
+/* plan.html: the weeks as a table, or one at a time on phones (PHONE_JS in pages/plan.py) */
+.on-phone{display:none} @media (max-width:760px){.on-desk{display:none}.on-phone{display:block}}
+.howto{margin:0 0 14px} .howto>summary{font-size:14px;color:var(--ink-2)}
+.pg{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px}
+.pg button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:10px;cursor:pointer;min-height:44px} .pg .nav{width:44px;font-size:22px;line-height:1} .pg button:disabled{opacity:.3;cursor:default}
+.pg .mid{display:flex;align-items:center;gap:10px;font-weight:600} .pg .back{padding:0 12px;font-size:14px;font-weight:500;color:var(--s1)} .pg [hidden],.pw[hidden]{display:none}
+.pw{background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:12px 14px} .pw.now{border:2px solid var(--s2)}
+.pw .hd{display:flex;gap:6px;align-items:center;flex-wrap:wrap} .pw .km{margin-left:auto;font-size:14px;color:var(--ink-2);white-space:nowrap} .pw .blkn{display:flex;align-items:center;justify-content:space-between;min-height:24px}
+.strip{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:8px 0 10px} .strip .c{background:var(--soft);border-radius:7px;padding:4px 2px 6px;text-align:center;min-height:58px}
+.strip .c.ok{box-shadow:inset 0 -3px 0 var(--good)} .strip .c.miss{box-shadow:inset 0 -3px 0 var(--bad)} .strip i{display:block;font-style:normal;font-size:11.5px;color:var(--ink-3)} .strip .today i{color:var(--ink);font-weight:700}
+.strip span{display:block;font-size:12.5px;font-weight:650;margin:2px 4px 0;border-left:3px solid var(--ink-3)} .strip .easy{border-color:var(--s1)} .strip .long{border-color:var(--s3)} .strip .quality,.strip .team{border-color:var(--s2)} .strip .race{border-color:var(--s4)} .strip .legs,.strip .gym{border-color:var(--s5)}
+.pw .row{display:grid;grid-template-columns:40px minmax(0,1fr);gap:8px;padding:8px 0;border-top:1px solid var(--rule);font-size:14px} .pw .dy{font-weight:600} .pw .dy span{display:block;font-weight:400;font-size:13px;color:var(--ink-3)} .pw .row.today .dy{color:var(--s2)}
+.pw .chip b{display:inline;font-size:14px;color:var(--ink);margin-right:5px} .pw .done,.pw .miss{padding-left:9px} .pw .nt{border-top:1px solid var(--rule);padding-top:8px} .pw .wnote-wrap{max-width:none}
+section[data-tab]>p.lede:first-child{margin-top:16px} details.wnote-fold{margin:0} details.wnote-fold>summary{line-height:1.5}
 .wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 .wk .d{background:var(--card);border:1px solid var(--rule);border-radius:9px;padding:7px 8px;min-height:84px;font-size:12.5px}
 .wk .d .dn{font-size:11.5px;color:var(--ink-3);font-weight:600;margin-bottom:4px}
@@ -314,6 +330,11 @@ aside.toc .h{font-size:11.5px;font-weight:650;color:var(--ink-3);letter-spacing:
 aside.toc a{display:block;color:var(--ink-2);text-decoration:none;padding:4px 10px;border-left:2px solid var(--rule);line-height:1.35}
 aside.toc a:hover{color:var(--ink)}
 aside.toc a.sub{padding-left:22px;font-size:12.5px}
+/* .few: a tab with one section has no chips; .tabbed: the page's tabs have scrolled away, so the bar starts with a menu of them (TAB_JS) */
+.tocbar .tabmenu{display:none}
+@media (max-width:1279px){.tocbar.few:not(.tabbed){display:none} .tocbar.few .in{visibility:hidden}
+  .tocbar.tabbed{display:flex;align-items:center} .tocbar.tabbed .in{flex:1;min-width:0;padding-left:8px}
+  .tocbar.tabbed .tabmenu{display:block;flex:none;margin-left:16px;max-width:45vw;font:600 13px/1.4 inherit;font-family:inherit;color:var(--ink);background:var(--soft);border:1px solid var(--ink-3);border-radius:8px;padding:4px 6px}}
 aside.toc a[hidden],.tocbar a[hidden]{display:none}  /* entries of a hidden tab (TAB_JS) */
 aside.toc a.on{color:var(--ink);border-left-color:var(--s2);font-weight:600}
 /* review cards */
@@ -559,14 +580,14 @@ TOC_JS = r"""
   {const t=items.find(it=>it.e.id===decodeURIComponent(location.hash.slice(1))&&it.sub);if(t){unfold(t.e);t.e.scrollIntoView()}}
   // entries inside a hidden tab (TAB_JS) are hidden and skipped by the scroll spy
   const vis=()=>{items.forEach(it=>{it.off=!!it.e.closest('[data-tab][hidden]');it.a1.hidden=it.off;if(it.a2)it.a2.hidden=it.off});
-    bar.parentNode.style.display=items.filter(it=>!it.sub&&!it.off).length<2?'none':''};vis();  // no chip row for a tab with one section
+    bar.parentNode.classList.toggle('few',items.filter(it=>!it.sub&&!it.off).length<2)};vis();  // no chip row for a tab with one section
   let last=-1;const spy=()=>{const y=(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hh'))||0)+90;let cur=items.findIndex(it=>!it.off);
     let best=-Infinity;
     items.forEach((it,i)=>{const t=it.e.getBoundingClientRect().top;if(!it.off&&t<y&&t>=best){best=t;cur=i}});if(cur===last||cur<0)return;last=cur;
     items.forEach((it,i)=>it.a1.classList.toggle('on',i===cur));
     let top=cur;while(top>0&&items[top].sub)top--;
     items.forEach((it,i)=>{if(it.a2)it.a2.classList.toggle('on',i===top)});
-    const c=items[top].a2;if(c&&bar.scrollWidth>bar.clientWidth)bar.scrollTo({left:c.offsetLeft-bar.clientWidth/2+c.offsetWidth/2,behavior:'smooth'})};
+    const c=items[top].a2;if(c&&bar.scrollWidth>bar.clientWidth)bar.scrollTo({left:c.offsetLeft-bar.offsetLeft-bar.clientWidth/2+c.offsetWidth/2,behavior:'smooth'})};
   addEventListener('scroll',()=>requestAnimationFrame(spy),{passive:true});spy();
   window.tocRefresh=()=>{vis();last=-1;spy()}})();
 """
@@ -588,6 +609,15 @@ TAB_JS = r"""
     const e=id&&document.getElementById(id);if(!e)return;
     const s=e.closest('section[data-tab]');if(s&&s.hidden){show(s.dataset.tab);e.scrollIntoView()}};
   addEventListener('hashchange',go);
+  // once the tabs have scrolled under the sticky bar (narrow screens), the bar starts with a menu of them; picking one opens it at its start
+  const row=bs[0].closest('.tabs'),bar=document.querySelector('.tocbar');
+  if(bar){const m=document.createElement('select');m.className='tabmenu';m.setAttribute('aria-label','Tab');
+    bs.forEach(b=>m.add(new Option(b.textContent,b.dataset.tab)));bar.prepend(m);
+    const hh=()=>parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hh'))||0;
+    const sync=()=>{const on=bs.find(b=>b.classList.contains('on'));if(on)m.value=on.dataset.tab;
+      bar.classList.toggle('tabbed',row.getBoundingClientRect().bottom<hh()+8)};
+    m.onchange=()=>{bs.find(b=>b.dataset.tab===m.value).click();scrollTo({top:row.getBoundingClientRect().top+scrollY-hh()-60})};
+    addEventListener('scroll',()=>requestAnimationFrame(sync),{passive:true});addEventListener('resize',sync);sync()}
   let saved=null;try{saved=localStorage.getItem(key)}catch(e){}
   if(saved&&bs.some(b=>b.dataset.tab===saved))show(saved);go()})();
 """

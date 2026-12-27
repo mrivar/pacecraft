@@ -179,9 +179,9 @@ def few_activities(b: Built):
 def all_weeks(b: Built):
     """Every plan week has its row in the week-by-week tables, and every run of weeks in one phase its block."""
     weeks, page = b.data("plan.json")["weeks"], (b.root / "plan.html").read_text()
-    rows, blocks = len(re.findall(r"<tr[^>]*><td>\d+ \w{3}", page)), len(re.findall(r'id="blk-[^" ]+"', page))
+    rows, phone, blocks = len(re.findall(r"<tr[^>]*><td>\d+ \w{3}", page)), page.count('<div class="pw" '), len(re.findall(r'id="blk-[^" ]+"', page))
     used = sum(1 for i, w in enumerate(weeks) if not i or weeks[i - 1]["phase"] != w["phase"])
-    return need(rows == len(weeks), f"plan.html shows {rows} of {len(weeks)} weeks") + need(blocks == used, f"plan.html has {blocks} blocks (valid ids), the plan {used}")
+    return need(rows == len(weeks), f"plan.html shows {rows} of {len(weeks)} weeks") + need(phone == len(weeks), f"plan.html on a phone has {phone} of {len(weeks)} weeks") + need(blocks == used, f"plan.html has {blocks} blocks (valid ids), the plan {used}")
 
 
 def easy_is(status):
