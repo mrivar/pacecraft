@@ -383,9 +383,10 @@ def race_distance(label_km):
     return {21: 21.0975, 42: 42.195}.get(int(label_km) if label_km == int(label_km) else -1, label_km)
 
 
-def table(headers, rows, num_cols=()):
+def table(headers, rows, num_cols=(), attrs=()):
+    """`attrs`: each row's own attributes, as text ('data-x="1"')."""
     th = "".join(f'<th class="n">{escape(h)}</th>' if i in num_cols else f"<th>{escape(h)}</th>" for i, h in enumerate(headers))
-    body = "".join("<tr>" + "".join(f'<td class="n">{c}</td>' if i in num_cols else f"<td>{c}</td>" for i, c in enumerate(r)) + "</tr>" for r in rows)
+    body = "".join((f"<tr {attrs[k]}>" if attrs else "<tr>") + "".join(f'<td class="n">{c}</td>' if i in num_cols else f"<td>{c}</td>" for i, c in enumerate(r)) + "</tr>" for k, r in enumerate(rows))
     return f'<div class="tablewrap"><table><thead><tr>{th}</tr></thead><tbody>{body}</tbody></table></div>'
 
 
@@ -665,8 +666,9 @@ def win_toggle(group, panes, default=None):
 
 
 def tiles(items):
-    """(label, value, foot); all three may hold HTML (e.g. by_period spans)."""
-    out = "".join(f'<div class="tile"><div class="label">{l}</div><div class="value">{v}</div><div class="foot">{f}</div></div>' for l, v, f in items)
+    """(label, value, foot[, link]); the first three may hold HTML (e.g. by_period spans), without links when the tile is one."""
+    tag = lambda url: (f'a class="tile" href="{url}"', "a") if url else ('div class="tile"', "div")
+    out = "".join(f'<{tag(u)[0]}><div class="label">{l}</div><div class="value">{v}</div><div class="foot">{f}</div></{tag(u)[1]}>' for l, v, f, u in ((*x, None)[:4] for x in items))
     return f'<div class="grid tiles">{out}</div>'
 
 

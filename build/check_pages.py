@@ -268,6 +268,15 @@ def run_pages(b: Built):
             + need(not spans, f"assets/runs/{spans[:3]}: table rows past the end of the charts"))
 
 
+def race_filters(b: Built):
+    """All races: every filter leaves as many races as it says."""
+    f = b.root / "races.html"
+    h = f.read_text() if f.exists() else ""
+    rows = re.findall(r'<tr data-rf="([^"]*)"', h)
+    return [f"races.html: the filter {k!r} says {n}" for k, n in re.findall(r'<button [^>]*data-rf="([^"]*)"[^>]*>[^<]*<small>(\d+)<', h)
+            if int(n) != (sum(k in r.split() for r in rows) if k else len(rows))]
+
+
 RACE_RUN = ((date.today() - timedelta(weeks=9)).isoformat(), "Autumn 10K")  # the demo's last race (make_demo.py → RACES)
 
 
@@ -416,7 +425,7 @@ def check(s: Scenario, root: Path):
         return [str(e)]
     fails = [] if s.warns is None else need(("⚠" in said) == bool(s.warns) and s.warns in said, f"validate.py should warn about {s.warns!r}, said: {said.strip()}")
     built = Built(root)
-    return fails + [f for c in (sane, links_ok, no_empty_tables, calendar_ok, v150_line_ends_now, run_pages, *s.checks) for f in c(built)]
+    return fails + [f for c in (sane, links_ok, no_empty_tables, calendar_ok, v150_line_ends_now, run_pages, race_filters, *s.checks) for f in c(built)]
 
 
 def custom(words, start: str | None):

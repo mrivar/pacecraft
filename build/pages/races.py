@@ -60,6 +60,53 @@ def trail_efforts():
     return sorted(out, key=lambda e: e["date"])
 
 
+def event_name(x):
+    """A race's event, from `event` (races.json) or its name without distance, year, time, brackets and emoji."""
+    n = x.get("event") or x.get("name") or x.get("race") or ""
+    n = re.sub(r"^\s*\d+(?:[.,]\d+)?K\s+", "", n)
+    n = re.sub(r"\([^)]*\)|\d+:\d\d(:\d\d)?|\b(19|20)\d\d\b", " ", n)
+    return re.sub(r"[^\w'’.\-]+", " ", n).strip(" -.'’")
+
+
+def event_key(x):
+    return re.sub(r"[^\w]+", " ", event_name(x).lower()).strip()
+
+
+def same_event(a, b):
+    a, b = event_key(a), event_key(b)
+    return bool(a and b) and (a == b or (min(len(a.split()), len(b.split())) >= 2 and (a.startswith(b + " ") or b.startswith(a + " "))))
+
+
+DISTANCES = (5, 10, 21, 42)  # the All races filters' own buttons; the rest go under "Other"
+REPEATED, REPEATED_MAX = 2, 10  # a race run this many times gets a button; at most so many
+
+
+def race_filters(races):
+    """All races' filters, as in Main lifts: a row by distance and kind, and one with the races run more than once, most repeated
+    first. (html, each race's row attributes). One choice at a time; a choice that would leave every race in isn't offered."""
+    keys, events = [], []
+    for x in races:
+        d = next((str(d) for d in DISTANCES if x.get("label_km") and int(x["label_km"]) == d and x["label_km"] - d < 0.2), "other")
+        keys.append(["d" + d] + (["trail"] if x["kind"] == "trail" else []))
+        e = next((e for e in events if same_event(x, e[0])), None)
+        if e:
+            e.append(x)
+        else:
+            events.append([x])
+    top = sorted((e for e in events if len(e) >= REPEATED), key=lambda e: -len(e))[:REPEATED_MAX]  # newest first within the same count
+    for n, e in enumerate(top):
+        for x in e:
+            keys[races.index(x)].append(f"e{n}")
+    count = lambda k: sum(k in q for q in keys)
+    button = lambda k, name: f'<button type="button" data-rf="{k}" aria-pressed="false">{escape(name)} <small>{count(k)}</small></button>'
+    kinds = [button(k, n) for k, n in [*((f"d{d}", f"{d}K") for d in DISTANCES), ("dother", "Other"), ("trail", "Trail")] if 0 < count(k) < len(races)]
+    names = [button(f"e{n}", event_name(e[0])) for n, e in enumerate(top) if len(e) < len(races)]
+    row = lambda label, b: f'<div class="toggle wrap"><span class="lg">{label}</span>{"".join(b)}</div>'
+    every = f'<button type="button" data-rf="" class="on" aria-pressed="true">All <small>{len(races)}</small></button>'
+    html = (row("Type", [every, *kinds]) + (row("Race", names) if names else "")) if kinds or names else ""
+    return f'<div class="liftpick" id="race-filter">{html}</div>' if html else "", [f'data-rf="{" ".join(q)}"' for q in keys]
+
+
 def races_page():
     end = date.fromisoformat(UPDATED)
     fit = HEALTH["fitness"] or {}
@@ -135,6 +182,8 @@ def races_page():
         if rc["use_in_model"] and rc["label_km"] in (10, 21) and t:
             prog[int(rc["label_km"])].append({"x": ms(rc["date"]), "y": t, "title": rc["name"], "label": "finish",
                                               "sub": f"{when_txt(rc['date'])} · {pace(t / dist)}{PACE_U}"})
+    race_filter, row_keys = race_filters(RACES_DOC["races"][::-1])
+
     def pr_line(pts):
         out, best_ = [], None
         for p in sorted(pts, key=lambda p: p["x"]):
@@ -182,12 +231,12 @@ def races_page():
     # Next races: one row of short cards (link down to the plan), then each race's full plan at full width
     nxt = [g for g in RACES_DOC["goals"] if date.fromisoformat(g["date"]) >= TODAY]
     cards = "".join(
-        f'<a class="tile" href="#race-{g["date"]}"><div class="label">{date.fromisoformat(g["date"]).strftime("%a %-d %b %Y")}'
+        f'<a class="tile" href="run.html#race-{g["date"]}"><div class="label">{date.fromisoformat(g["date"]).strftime("%a %-d %b %Y")}'
         f' · {(date.fromisoformat(g["date"]) - TODAY).days} days</div><div class="value sm">{escape(g["race"])}</div>'
         f'<div class="foot"><b>{escape(g.get("target", "–"))}</b>{(" · " + escape(g["summary"])) if g.get("summary") else ""}'
-        f'{" · plan ↓" if g.get("plan") else ""}</div></a>' for g in nxt)
+        f'</div></a>' for g in nxt)
     next_plans = f'<div class="grid racecards">{cards}</div>' + "".join(race_plan_box(g) for g in nxt if g.get("plan"))
-    upcoming = "".join(f'<span class="goal"><b>{escape(g["race"])}</b> · {escape(g["date"])} · {(date.fromisoformat(g["date"]) - TODAY).days} days · target {escape(g.get("target", "–"))}</span>'
+    upcoming = "".join(f'<a class="goal" href="run.html#race-{g["date"]}"><b>{escape(g["race"])}</b> · {escape(g["date"])} · {(date.fromisoformat(g["date"]) - TODAY).days} days · target {escape(g.get("target", "–"))}</a>'
                        for g in RACES_DOC["goals"] if date.fromisoformat(g["date"]) >= TODAY)
     if not RUNS and not RACES_DOC["races"]:  # nothing run yet: the goal races, and the box for the rest
         return page("races.html", "Races", "Goal races and race plans, how pace holds up with distance, every result and PR, and build-ups before long races.",
@@ -214,7 +263,7 @@ def races_page():
 Week-by-week training is on <a href="plan.html">Plan</a>.</p>
 <div class="goals">{upcoming}</div>
 {tiles([
-    *[(label, dur(best[k][0]), best[k][1]['start_local'][:10]) if k in best else (label, "–", "not run yet")
+    *[(label, dur(best[k][0]), best[k][1]['start_local'][:10], f"run.html#{best[k][1]['id']}") if k in best else (label, "–", "not run yet")
       for k, label in (("10k", "10K best"), ("hm", "Half best"), ("m", "Marathon"))],
     *([("COROS predicts", f"{fit.get('pred_10k', '–')} · {fit.get('pred_hm', '–')}", "10K · half")] if fit else []),
     ("Races", str(len(RACES_DOC['races'])), f"{sum(1 for r in RACES_DOC['races'] if r['kind'] == 'trail')} trail"),
@@ -234,7 +283,8 @@ Week-by-week training is on <a href="plan.html">Plan</a>.</p>
 <h2>Results</h2>
 {f'<div class="grid two">{p_cards}</div>' if prog[10] and prog[21] else p_cards}
 {section("races.html", f"""<div class="card" id="all-races"><h3>All races</h3><p class="desc">Detected from the "&lt;dist&gt;K &lt;name&gt; &lt;time&gt;" naming convention. <span class="pill tag-trail">trail</span> marks trail races (left out of the endurance analysis, like the races with a grey pill, which says why). Click a rating for its summary, or a race for its page.</p>
-{table(["Date", "Race", "Rating", "Time", "Pace", "Avg HR", f"Gain ({ELEV_U})"], race_rows, num_cols=(2, 3, 4, 5, 6))}
+{race_filter}
+{table(["Date", "Race", "Rating", "Time", "Pace", "Avg HR", f"Gain ({ELEV_U})"], race_rows, num_cols=(2, 3, 4, 5, 6), attrs=row_keys)}
 <p class="small">{escape(RATING_LEGEND)} Only races with a goal and a plan (since the 2026/27 plan) are rated.</p></div>""", race_rows, "All races",
           'with your first race: name the run like "10K Valencia 44:30" (distance, name, time)', tag="races")}
 <div class="card"><h3>Best efforts by season or year</h3><p class="desc">Fastest segment of each distance inside any run (not only races).</p>
@@ -273,6 +323,10 @@ lineChart($('#c-p10'),{height:240,x:{type:'time'},y:{fmt:'dur'},series:[{name:'B
   {name:'10K race',color:'var(--s1)',points:DATA.p10,line:false,dots:true}],ml:50});
 lineChart($('#c-p21'),{height:240,x:{type:'time'},y:{fmt:'dur'},series:[{name:'Best to date',color:'var(--s2)',points:DATA.p21pr,noTip:true},
   {name:'Half marathon',color:'var(--s1)',points:DATA.p21,line:false,dots:true}],ml:60});
+// All races: one filter at a time, a second click on it shows them all again
+{const bs=[...document.querySelectorAll('#race-filter button')],rows=document.querySelectorAll('#all-races tr[data-rf]');
+bs.forEach(b=>b.addEventListener('click',()=>{const k=b.classList.contains('on')?'':b.dataset.rf;bs.forEach(x=>{const on=x.dataset.rf===k;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)});
+  rows.forEach(r=>{r.hidden=!!k&&!r.dataset.rf.split(' ').includes(k)})}))}
 const CY=['var(--s5)','var(--s1)','var(--s4)','var(--s3)','var(--s2)','var(--s6)'];
 // trail charts: one card, a toggle between the two; the hidden one is drawn on first show (a hidden chart has no width)
 const TC={drawn:{effort:true}};
@@ -292,8 +346,9 @@ lineChart($('#c-trail'),{height:280,x:{type:'time'},y:{fmt:'num',title:'$EFF_U/h
     return page("races.html", "Races", "Goal races and race plans, how pace holds up with distance, every result and PR, and build-ups before long races.", body, data, script, UPDATED, periods=True)
 
 
-def race_plan_box(g):
-    """A goal race's race-day plan as a tip box with an anchor (races.html, overview)."""
+def race_plan_box(g, own_page=False):
+    """A goal race's race-day plan as a tip box with an anchor (races.html, overview); on the race's own page, without the anchor
+    (it would scroll past the title) and the links that page already has."""
     d = date.fromisoformat(g["date"])
     title = f'{g["race"]} · {d.strftime("%a %-d %b")}' + (f', {g["start"]}' if g.get("start") else "")
     inner = f'<p>{rich(g["plan"])}</p>'
@@ -304,15 +359,16 @@ def race_plan_box(g):
                  + (f'<br><span class="small">Time estimate before the race: {dur(rt["estimate"][0])}–{dur(rt["estimate"][1])} '
                     f'({escape(rt["estimate"][2])}).</span>' if rt.get("estimate") else "")
                  + ' <a class="hint" href="races.html#all-races" title="how the race rating works">ⓘ</a></p>') + inner
-    inner += f'<p class="small"><a href="run.html#race-{g["date"]}">Race page →</a></p>'
-    if g.get("analysis"):  # optional link to a one-off analysis page (archive/)
+    if not own_page:
+        inner += f'<p class="small"><a href="run.html#race-{g["date"]}">Race page →</a></p>'
+    if g.get("analysis") and not own_page:  # optional link to a one-off analysis page (archive/)
         inner += f'<p class="small"><a href="{escape(g["analysis"])}">Course and past-years analysis →</a></p>'
     if g.get("splits"):  # optional per-km plan {head, rows}: text and table side by side on wide screens
         sp = g["splits"]
         inner = (f'<div class="planwrap"><div>{inner}</div>'
                  + table(sp["head"], [[escape(c) for c in r] for r in sp["rows"]] + [splits_total(sp)], num_cols=tuple(range(1, len(sp["head"]) - 1)))
                  + "</div>")
-    return f'<div id="race-{g["date"]}">{box("tip", title, inner)}</div>'
+    return box("tip", title, inner) if own_page else f'<div id="race-{g["date"]}">{box("tip", title, inner)}</div>'
 
 
 def splits_total(sp):

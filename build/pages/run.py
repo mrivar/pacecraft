@@ -16,7 +16,7 @@ from streets import KX, KY, area_of, areas, track_box
 from .common import (DAYS, DIST_U, HEALTH, LT1, OBS, PACE_U, PHASES, PLAN, RACES_DOC, REF_HR, REVIEWS, ROOT, RUNS, RUNS_DOC,
                      TODAY, UPDATED, V150_TYPES, activity_url, day, dist_txt, dur, elev_txt, fdate, km_in_window, pace, page, parse_time,
                      race_distance, rich, run_link, shown, table, tiles)
-from .races import official_kms, race_kms, race_rating, rating_badge, rating_html, scaled_kms, signed, split_col, splits_total
+from .races import same_event, official_kms, race_kms, race_plan_box, race_rating, rating_badge, rating_html, scaled_kms, signed, split_col, splits_total
 
 OUT, STREETS_OUT = ROOT / "assets" / "runs", ROOT / "assets" / "streets"
 STEP_S, MAX_PTS = 10, 360     # chart points: every 10 s, fewer on long runs
@@ -156,19 +156,6 @@ def hills(rc, km):
 
 
 # ── races: the same event over the years ─────────────────────────────────────
-
-def event_key(x):
-    """A race's event, from `event` (races.json) or its name without distance, year, time, brackets and emoji."""
-    n = x.get("event") or x.get("name") or x.get("race") or ""
-    n = re.sub(r"^\s*\d+(?:[.,]\d+)?K\s+", "", n)
-    n = re.sub(r"\([^)]*\)|\d+:\d\d(:\d\d)?|\b(19|20)\d\d\b", " ", n)
-    return re.sub(r"[^\w]+", " ", n.lower()).strip()
-
-
-def same_event(a, b):
-    a, b = event_key(a), event_key(b)
-    return bool(a and b) and (a == b or (min(len(a.split()), len(b.split())) >= 2 and (a.startswith(b + " ") or b.startswith(a + " "))))
-
 
 def race_secs(rc):
     """A race's time in seconds: the official one, else the recording's (h:mm names of long races count as the recording)."""
@@ -363,11 +350,8 @@ def charts(s, xy, has_plan=False, climb=False, osm=False):
 
 def pick_table(head_, rows, spans, num_cols=()):
     """A table whose rows are stretches of the run ([from, to] km each): choosing one shows it on the map and the charts."""
-    out, parts = "", table(head_, rows, num_cols).replace("<table>", '<table class="pick">', 1).split("<tbody><tr>", 1)
-    for i, x in enumerate(parts[1].split("</tr><tr>")):
-        a, b = spans[i]
-        out += f'{"</tr>" if i else "<tbody>"}<tr data-x="{a / KM_PER_UNIT:.2f},{b / KM_PER_UNIT:.2f}" tabindex="0">{x}'
-    return parts[0] + out
+    at = [f'data-x="{a / KM_PER_UNIT:.2f},{b / KM_PER_UNIT:.2f}" tabindex="0"' for a, b in spans]
+    return table(head_, rows, num_cols, at).replace("<table>", '<table class="pick">', 1)
 
 
 def duo(left, right, cls=""):
@@ -610,12 +594,13 @@ def lead_up(d):
     return f'<div class="card"><h3>The road here</h3>{out}</div>'
 
 
-def plan_fold(g, open_=False):
+def plan_fold(g):
+    """A run race's plan, folded."""
     if not g or not g.get("plan"):
         return ""
     sp = g.get("splits")
     inner = f"<p>{rich(g['plan'])}</p>" + (table(sp["head"], [[escape(c) for c in r] for r in sp["rows"]] + [splits_total(sp)], num_cols=tuple(range(1, len(sp["head"]) - 1))) if sp else "")
-    return f'<h2>Race plan</h2><div class="card">{inner}</div>' if open_ else f'<details class="card"><summary><b>The race plan</b> <span class="small">as it was on race day</span></summary>{inner}</details>'
+    return f'<details class="card"><summary><b>The race plan</b> <span class="small">as it was on race day</span></summary>{inner}</details>'
 
 
 def brief_html(ob):
@@ -727,7 +712,7 @@ def goal_doc(g):
     html = (head('<a href="races.html">Races</a>', g["race"], [d.strftime("%A %-d %B %Y"), g.get("start"), dist_txt(round(g["distance_km"], 1), ".3g") if g.get("distance_km") else None])
             + f'<div class="hero"><div class="big" data-until="{g["date"]}">{d.strftime("%-d %b")}</div><div class="win">{"<br>".join(w for w in wins if w)}</div></div>'
             + chips([("Course analysis", escape(g["analysis"]) if g.get("analysis") else None), ("The plan", "plan.html" if shown("plan.html") else None)])
-            + (f'<p>{rich(g["summary"])}</p>' if g.get("summary") else "") + plan_fold(g, True))
+            + (race_plan_box(g, own_page=True) if g.get("plan") else f'<p>{rich(g["summary"])}</p>' if g.get("summary") else ""))
     if pr := predictions(g):
         html += f'<h2>What points to it</h2><div class="card">{table(["From", "Predicts"], pr, num_cols=(1,))}</div>'
     now = (TODAY - timedelta(days=TODAY.weekday())).isoformat()

@@ -179,7 +179,7 @@ ul.wnote{margin:4px 0;padding:0;list-style:none} ul.wnote>li{margin:3px 0;line-h
 .routine details.rr{margin:6px 0 4px}.routine details.rr summary{font-size:13px;color:var(--ink-2)}.routine details.rr ul{margin:6px 0 4px;padding-left:20px;font-size:14px}
 .rpick{margin:12px 0 0}.rpick button{padding:6px 12px;font-size:14px}
 
-.liftpick{margin:0 0 8px}.liftpick .toggle{margin:0 0 4px;align-items:center}.liftpick .lg{width:74px;flex:none;font-size:12px;color:var(--ink-3)}.liftpick button.old{opacity:.6}
+.liftpick{margin:0 0 8px}.liftpick .toggle{margin:0 0 4px;align-items:center}.liftpick .lg{width:74px;flex:none;font-size:12px;color:var(--ink-3)}.liftpick button.old{opacity:.6}.liftpick small{color:var(--ink-3);font-weight:400}
 .toggle.wrap{display:flex;flex-wrap:wrap;gap:2px;border:0;overflow:visible}.toggle.wrap button{border:1px solid var(--rule);border-radius:6px}
 p.where{font-size:15px;margin:16px 0 0}
 details.blk>summary{font-size:15px;color:var(--ink)} details.blk>summary .small{margin-left:4px} details.blk[open]>summary{margin-bottom:8px}
@@ -211,7 +211,7 @@ details summary{cursor:pointer;color:var(--ink-3);font-size:12.5px}
 .two{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
 .goals{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
 .goal{border:1px solid var(--rule);border-radius:9px;padding:6px 10px;font-size:13px;background:var(--card)}
-.goal b{font-weight:650}
+.goal b{font-weight:650} a.goal{color:inherit;text-decoration:none} a.goal:hover{border-color:var(--ink-3)}
 .goal.more{display:none;color:var(--ink-2);text-decoration:none}
 @media (max-width:640px){.goal.extra{display:none}.goal.more{display:inline-block}}  /* plan.html: the next races, the rest on races.html */
 /* plan.html: the weeks as a table, or one at a time on phones (PHONE_JS in pages/plan.py) */
