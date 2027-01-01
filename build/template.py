@@ -371,7 +371,7 @@ dl.ob{margin:0;display:grid;grid-template-columns:110px 1fr;gap:8px 14px;font-si
 .zoom{position:absolute;right:8px;top:8px;display:grid;border:1px solid var(--rule);border-radius:8px;overflow:hidden;background:var(--card)} .zoom button{all:unset;cursor:pointer;width:32px;height:32px;text-align:center;font-size:18px;line-height:32px} .zoom button+button{border-top:1px solid var(--rule)} .zoom button:hover{background:var(--soft)}
 .mapf{display:flex;justify-content:space-between;gap:2px 10px;flex-wrap:wrap;margin:6px 0 2px} .mapf a{color:inherit}
 .pick td,.pick th{padding-left:6px;padding-right:6px} .pick tbody tr{cursor:pointer} .pick tbody tr:hover{background:var(--soft)} .pick tbody tr.on{background:color-mix(in srgb,var(--s1) 14%,transparent)}
-.linked{position:relative} .cur,.sel{position:absolute;pointer-events:none} .cur{width:0;border-left:1.5px solid var(--ink-2)} .sel{background:var(--s1);opacity:.12}
+.linked{position:relative} .linked>.cur,.linked>.sel{position:absolute;pointer-events:none} .linked>.cur{width:0;border-left:1.5px solid var(--ink-2)} .linked>.sel{background:var(--s1);opacity:.12}
 @media (max-width:820px){.duo,.duo.w{grid-template-columns:minmax(0,1fr)} #c-map{min-height:0;flex:none;height:clamp(400px,62vw,520px)}} @media (max-width:560px){.pick td,.pick th{padding-left:3px;padding-right:3px}}
 .zb{display:flex;gap:2px;height:12px;border-radius:6px;overflow:hidden;margin:6px 0} .two{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start;margin:14px 0} .two>.card{margin:0} @media (max-width:640px){.two{grid-template-columns:1fr}}
 .up{color:var(--good)} .dn{color:var(--caution)} .pn{display:flex;justify-content:space-between;gap:14px;font-size:13.5px;margin:26px 0 8px}
