@@ -251,6 +251,46 @@ def v150_line_ends_now(b: Built):
     return need(f"{s // 60}:{s % 60:02d}" == tile.group(1), f"index.html: the pace tile says {tile.group(1)}, its line ends at {s // 60}:{s % 60:02d}")
 
 
+def run_pages(b: Built):
+    """On every page of every scenario: each run and goal race has its data file (assets/runs/), links to runs lead to one, and
+    no Python values leak into their text."""
+    if not (b.root / "run.html").exists():
+        return []
+    files = {f.stem: json.loads(f"[{f.read_text().strip()[4:-1]}]")[1] for f in (b.root / "assets" / "runs").glob("*.js")}
+    races = b.data("races.json") if (b.root / "data" / "races.json").exists() else {}
+    want = {r["id"] for r in b.data("runs.json")["runs"]} | {f'race-{g["date"]}' for g in races.get("goals", [])}
+    docs = {i: d["html"] for i, d in files.items() if isinstance(d, dict)}
+    linked = {i for h in [*docs.values(), *((b.root / f"{p}.html").read_text() for p in PAGES if (b.root / f"{p}.html").exists())] for i in re.findall(r"run\.html#([\w-]+)", h)}
+    spans = [i for i, h in docs.items() if (files[i].get("s") and any(float(x) > files[i]["s"][-1][0] + 0.2 for x in re.findall(r'data-x="[\d.]+,([\d.]+)"', h)))]
+    leaks = [i for i, h in docs.items() if re.search(r"\bNone\b|\bnan\b", re.sub(r"<[^>]+>", " ", h))]
+    return (need(set(files) == want, f"assets/runs: missing {sorted(want - set(files))[:3]}, extra {sorted(set(files) - want)[:3]}")
+            + need(linked <= set(files), f"links to runs without a page: {sorted(linked - set(files))[:3]}") + need(not leaks, f"assets/runs/{leaks[:3]} show Python values")
+            + need(not spans, f"assets/runs/{spans[:3]}: table rows past the end of the charts"))
+
+
+RACE_RUN = ((date.today() - timedelta(weeks=9)).isoformat(), "Autumn 10K")  # the demo's last race (make_demo.py → RACES)
+
+
+def goal_raced(root: Path):
+    """The demo's last race gets the goal it had: a per-km plan with time for the crowd in km 1, run faster than that."""
+    f = root / "data" / "races.json"
+    doc = json.loads(f.read_text())
+    rows = [[str(k), "5:30" if k == 1 else "4:58", "≤ 190"] for k in range(1, 11)]
+    doc["goals"].append({"date": RACE_RUN[0], "race": RACE_RUN[1], "distance_km": 10, "status": "done", "target": "49:30–50:30 (B)", "summary": "Even pace.",
+                         "plan": "Even pace once the road clears.", "splits": {"head": ["km", "B", "HR"], "rows": rows, "allowance": {"1": "crowd at the start"}}})
+    f.write_text(json.dumps(doc, ensure_ascii=False))
+
+
+def rated_race(b: Built):
+    """A goal race that's been run, 30 s faster than planned in the km with time for the crowd: free there, and its page has the plan, the
+    rating and the result."""
+    rid = json.loads(f"[{(b.root / 'assets' / 'runs' / f'race-{RACE_RUN[0]}.js').read_text().strip()[4:-1]}]")[1]
+    if not isinstance(rid, str):
+        return ["the race that's been run still shows the page before it"]
+    h = json.loads(f"[{(b.root / 'assets' / 'runs' / f'{rid}.js').read_text().strip()[4:-1]}]")[1]["html"]
+    return [f"the race page doesn't have {t!r}" for t in ("Race rating", "Plan B", "crowd at the start", "the plan left time for it", ">free<", "Points", "Ahead or behind", "The race plan") if t not in h]
+
+
 def only_guide(b: Built):
     return [f"{p}.html exists before setup" for p in PAGES if (b.root / f"{p}.html").exists()]
 
@@ -319,6 +359,7 @@ GROUPS = [
         Scenario("calendar_no_recent_data", "Nothing for 90 days", "No runs or health data since, no plan.", options="runs=stopped health=stopped plan=none", checks=(calendar_to_today,)),
     ]),
     ("Everything in place", "A year of data and a plan under way.", [
+        Scenario("race_rated", "A goal race that has been run", "With a per-km plan that left time for the crowd in km 1.", (goal_raced,), (rated_race,), warns=None),
         Scenario("demo", "The full demo", "", options="", checks=(all_weeks, says_not("load", ASSUMED), says("plan", "Routines · since", "What you did in the gym"),
                                                                  says("strength", "Plan → Gym"), says_not("strength", "Priorities, in order", "Leg days"),
                                                                  later("races", "Trail races"), later("strength", "Heart rate, rest and load per session"),
@@ -375,7 +416,7 @@ def check(s: Scenario, root: Path):
         return [str(e)]
     fails = [] if s.warns is None else need(("⚠" in said) == bool(s.warns) and s.warns in said, f"validate.py should warn about {s.warns!r}, said: {said.strip()}")
     built = Built(root)
-    return fails + [f for c in (sane, links_ok, no_empty_tables, calendar_ok, v150_line_ends_now, *s.checks) for f in c(built)]
+    return fails + [f for c in (sane, links_ok, no_empty_tables, calendar_ok, v150_line_ends_now, run_pages, *s.checks) for f in c(built)]
 
 
 def custom(words, start: str | None):

@@ -1,5 +1,7 @@
 """races.html: goal races and race plans, endurance curve, results, build-ups, trail; race rating."""
 
+import gzip
+import json
 import math
 import re
 import statistics as st
@@ -8,9 +10,9 @@ from datetime import date, timedelta
 from html import escape
 
 
-from config import EFF_U, FT_PER_M, GRADE_K, GRADE_U, IMPERIAL, KM_PER_UNIT, REF_HR, VAM_U
+from config import CACHE_DIR, EFF_U, FT_PER_M, GRADE_K, GRADE_U, IMPERIAL, KM_PER_UNIT, REF_HR, VAM_U
 from .no_runs import no_runs_box
-from .common import section, RECENT, CLIMB_GRADE, CLIMB_SEG, DAYS, DIST_U, D_KM, ELEV_U, HEALTH, PACE_U, PERIODS, PLAN, RACES_DOC, RUNS, RUNS_DOC, TODAY, UPDATED, best_efforts, race_exponent, box, by_period, card, day, dist_txt, dur, elev_txt, km_in_window, ms, pace, page, parse_time, parts_txt, period_keys, period_of, race_distance, rich, score_badge, slot, table, tiles, when_txt
+from .common import section, RECENT, CLIMB_GRADE, CLIMB_SEG, DAYS, DIST_U, D_KM, ELEV_U, HEALTH, PACE_U, PERIODS, PLAN, RACES_DOC, RUNS, RUNS_DOC, TODAY, UPDATED, best_efforts, race_exponent, box, by_period, card, day, dist_txt, dur, elev_txt, km_in_window, ms, pace, page, parse_time, parts_txt, period_keys, period_of, race_distance, rich, run_link, score_cls, slot, table, tiles, when_txt
 
 
 # ══ races.html ═══════════════════════════════════════════════════════════════
@@ -106,7 +108,7 @@ def races_page():
         run = by_id.get(rc["id"], {})
         t = run.get("moving_time")
         dist = race_distance(rc["label_km"])
-        build_rows.append([rc["date"], escape(rc["name"]), dist_txt(km12 / 12, ".0f", False), dist_txt(km4 / 4, ".0f", False), dist_txt(longest, ".1f", False), str(n15),
+        build_rows.append([rc["date"], run_link(rc["id"], rc["name"]), dist_txt(km12 / 12, ".0f", False), dist_txt(km4 / 4, ".0f", False), dist_txt(longest, ".1f", False), str(n15),
                            dur(parse_time(rc["official_time"]) if rc["official_time"] and len(rc["official_time"].split(":")) == 3 else t),
                            pace(t / dist if t else None)])
     build_rows.reverse()
@@ -128,7 +130,7 @@ def races_page():
         flag = (' <span class="pill tag-trail">trail</span>' if rc["kind"] == "trail" else "") + \
                (f' <span class="pill">{escape(rc["note"])}</span>' if not rc["use_in_model"] and rc["kind"] != "trail" and rc["note"] else "")
         rt = race_rating(rc)
-        race_rows.append([rc["date"], escape(rc["name"]) + flag, rating_badge(rt), dur(t), pace(t / dist if t and dist else None),
+        race_rows.append([rc["date"], run_link(rc["id"], rc["name"]) + flag, rating_badge(rt), dur(t), pace(t / dist if t and dist else None),
                           f"{run.get('avg_hr'):.0f}" if run.get("avg_hr") else "–", elev_txt(run.get('elevation_gain') or 0, ".0f", False)])
         if rc["use_in_model"] and rc["label_km"] in (10, 21) and t:
             prog[int(rc["label_km"])].append({"x": ms(rc["date"]), "y": t, "title": rc["name"], "label": "finish",
@@ -163,7 +165,7 @@ def races_page():
         gap = 1000 / r["gap_speed"] if r.get("gap_speed") else None
         cv = r.get("climb_vam")  # metres per hour on the climbing stretches only (metrics.py → climb_vam)
         tag = (f' <span class="pill tag-trail">{escape(e["effort"])}</span>' if e["race"] else ' <span class="pill">training</span>')
-        trail_rows.append([e["date"], escape(e["name"]) + tag, dist_txt(km, ".1f", False), elev_txt(gain, ".0f", False), f"{gain / km * GRADE_K:.0f}", dur(mt), pace(gap),
+        trail_rows.append([e["date"], run_link(e["run"]["id"], e["name"]) + tag, dist_txt(km, ".1f", False), elev_txt(gain, ".0f", False), f"{gain / km * GRADE_K:.0f}", dur(mt), pace(gap),
                            f'<span title="{elev_txt(r["climb_m"])} gained in {r["climb_s"] / 60:.0f} min of climbing">{round(cv * FT_PER_M)}</span>' if cv else "–",
                            f"{e['eff'] / KM_PER_UNIT:.1f}", f"{e['hr']:.0f}", f"<b>{e['eff_ref'] / KM_PER_UNIT:.1f}</b>"])
         pt = {"x": ms(e["date"]), "y": round(e["eff_ref"] / KM_PER_UNIT, 2), "title": e["name"], "label": f"{EFF_U}/h at HR {TRAIL_REF_HR}",
@@ -231,7 +233,7 @@ Week-by-week training is on <a href="plan.html">Plan</a>.</p>
 
 <h2>Results</h2>
 {f'<div class="grid two">{p_cards}</div>' if prog[10] and prog[21] else p_cards}
-{section("races.html", f"""<div class="card" id="all-races"><h3>All races</h3><p class="desc">Detected from the "&lt;dist&gt;K &lt;name&gt; &lt;time&gt;" naming convention. <span class="pill tag-trail">trail</span> marks trail races (left out of the endurance analysis, like the races with a grey pill, which says why). Hover a rating for its parts.</p>
+{section("races.html", f"""<div class="card" id="all-races"><h3>All races</h3><p class="desc">Detected from the "&lt;dist&gt;K &lt;name&gt; &lt;time&gt;" naming convention. <span class="pill tag-trail">trail</span> marks trail races (left out of the endurance analysis, like the races with a grey pill, which says why). Click a rating for its summary, or a race for its page.</p>
 {table(["Date", "Race", "Rating", "Time", "Pace", "Avg HR", f"Gain ({ELEV_U})"], race_rows, num_cols=(2, 3, 4, 5, 6))}
 <p class="small">{escape(RATING_LEGEND)} Only races with a goal and a plan (since the 2026/27 plan) are rated.</p></div>""", race_rows, "All races",
           'with your first race: name the run like "10K Valencia 44:30" (distance, name, time)', tag="races")}
@@ -302,6 +304,7 @@ def race_plan_box(g):
                  + (f'<br><span class="small">Time estimate before the race: {dur(rt["estimate"][0])}–{dur(rt["estimate"][1])} '
                     f'({escape(rt["estimate"][2])}).</span>' if rt.get("estimate") else "")
                  + ' <a class="hint" href="races.html#all-races" title="how the race rating works">ⓘ</a></p>') + inner
+    inner += f'<p class="small"><a href="run.html#race-{g["date"]}">Race page →</a></p>'
     if g.get("analysis"):  # optional link to a one-off analysis page (archive/)
         inner += f'<p class="small"><a href="{escape(g["analysis"])}">Course and past-years analysis →</a></p>'
     if g.get("splits"):  # optional per-km plan {head, rows}: text and table side by side on wide screens
@@ -374,6 +377,7 @@ CTRL_MARGIN = 5      # controlled-race estimate: run at (the plan's HR cap − t
 EST_TOL = 0.05       # controlled-race estimate: ± this around the computed time
 RESULT_ZERO = 0.04   # result: finishing this much slower than the target's slow end scores 0
 FADE_ZERO = 0.05     # pacing: a second half this much slower than the first scores 0 (road races without a per-km plan)
+KM_SCALE_MAX = 0.05  # per-km splits of a race: scaled to the official distance when the GPS is within this much of it
 SPLIT_FREE = 2       # execution: in the last N km of a per-km plan, running faster than planned costs nothing (the finish)
 
 
@@ -387,35 +391,88 @@ def _target_times(g):
     return sec(m.group(1)), sec(m.group(2))
 
 
+def race_kms(run, km=None):
+    """[[seconds, avg HR], …] per km of a race, the GPS distance scaled to the official one (`km`): watches read a little long,
+    so the last splits would drift from the km signs. From the detailed recording (official_kms), else the watch's own splits."""
+    return official_kms(run, km) or run.get("splits") or []
+
+
+def official_kms(run, km):
+    """race_kms from the cached stream, or the 15 s rep_trace where the cache isn't there; None when the recording is
+    missing or its distance is more than KM_SCALE_MAX off."""
+    f = CACHE_DIR / "streams" / f'{run.get("id")}.json.gz'
+    end = run.get("elapsed_time")
+    if f.exists():
+        s = json.load(gzip.open(f))
+        n = len(s.get("t") or [])
+        tr = list(zip(s["t"], s.get("d") or [None] * n, s.get("hr") or [None] * n)) if n else []
+    else:
+        tr = run.get("rep_trace") or []
+    tr = [x for x in tr if x[1] is not None and (not end or x[0] <= end)]  # the recording can go on past the finish
+    if not km or len(tr) < 10 or abs(tr[-1][1] / 1000 / km - 1) > KM_SCALE_MAX:
+        return None
+    return scaled_kms([x[0] for x in tr], [x[1] for x in tr], [x[2] for x in tr], km, end)
+
+
+def scaled_kms(t, d, hr, km, end=None):
+    """Split a race's trace (seconds, metres, bpm) into `km` whole kilometres of equal measured length."""
+    if end and end > t[-1] and end - t[-1] <= 15:  # the trace's last step
+        t, d, hr = [*t, end], [*d, d[-1] + (d[-1] - d[-2]) / max(1, t[-1] - t[-2]) * (end - t[-1])], [*hr, hr[-1]]
+    step, cuts, j = d[-1] / km, [t[0]], 1
+    for k in range(1, int(km + 0.01) + 1):
+        x = min(k * step, d[-1])
+        while j < len(d) - 1 and d[j] < x:
+            j += 1
+        cuts.append(t[j - 1] + (t[j] - t[j - 1]) * ((x - d[j - 1]) / (d[j] - d[j - 1]) if d[j] > d[j - 1] else 1))
+    out = []
+    for a, b in zip(cuts, cuts[1:]):
+        h = [y for x, y in zip(t, hr) if a <= x < b and y]
+        out.append([b - a, round(st.mean(h)) if h else None])
+    return out
+
+
+def split_col(g):
+    """The goal's column in its per-km plan: the letter named in the target ("(B)"), else the first."""
+    letter = re.search(r"\((\w)\)", g.get("target") or "")
+    return g["splits"]["head"].index(letter.group(1)) if letter and letter.group(1) in g["splits"]["head"] else 1
+
+
 def _split_execution(g, run):
     """Per-km plan (goals[].splits, the column named in the target, e.g. "(B)"): each km's pace like a quality rep (± QUAL_TOL full,
     0 at QUAL_FAST_ZERO faster / QUAL_SLOW_ZERO slower; faster is free in the last SPLIT_FREE km), times its HR-cap factor when the
-    plan's HR column has "≤ N" for that km. (0..1, note or None) or None."""
-    sp, km = g["splits"], run.get("splits") or []
-    letter = re.search(r"\((\w)\)", g.get("target") or "")
-    col = sp["head"].index(letter.group(1)) if letter and letter.group(1) in sp["head"] else 1
+    plan's HR column has "≤ N" for that km. A km in splits.allowance ({"1": "start crowd"}) has time in its plan for something outside
+    the runner: faster than planned costs nothing there, and neither does its HR cap, which went with the slower pace.
+    (0..1, note or None, [per km: km, plan, got, kept 0..1, why, hr]) or None."""
+    sp, km = g["splits"], race_kms(run, g.get("distance_km"))
+    col, allow = split_col(g), sp.get("allowance") or {}
     hcol = sp["head"].index("HR") if "HR" in sp["head"] else None
-    scores, off = [], []
+    scores, off, rows = [], [], []
     n = len(sp["rows"])
     for i, row in enumerate(sp["rows"]):
         if i >= len(km) or not re.fullmatch(r"\d+:\d\d", row[col]):
             continue
         plan, got = parse_time(row[col]), km[i][0]
-        f = 1.0
-        if got < plan - QUAL_TOL and i < n - SPLIT_FREE:
+        f, why = 1.0, []
+        free = allow.get(str(i + 1)) if got < plan - QUAL_TOL else None
+        if free:
+            why.append(f"the plan left time for it: {free}")
+        elif got < plan - QUAL_TOL and i < n - SPLIT_FREE:
             f = max(0.0, 1 - (plan - QUAL_TOL - got) / QUAL_FAST_ZERO)
         elif got > plan + QUAL_TOL:
             f = max(0.0, 1 - (got - plan - QUAL_TOL) / QUAL_SLOW_ZERO)
         cap = re.match(r"≤ (\d+)", row[hcol]) if hcol is not None else None
-        if cap and run.get("rep_trace"):
+        if cap and run.get("rep_trace") and not free:
             sh, _ = _cap_share(run["rep_trace"], int(cap.group(1)), km=i + 1)
             f *= max(0.0, 1 - sh / QUAL_HR_ZERO)
+            if sh:
+                why.append(f"HR over {cap.group(1)} for {sh:.0%} of it")
         scores.append(f)
+        rows.append({"km": i + 1, "plan": plan, "got": got, "kept": f, "why": "; ".join(why), "free": bool(free)})
         if f < 1:
             off.append(f"km {i + 1} {pace(got)} vs {row[col]}")
     if not scores:
         return None
-    return sum(scores) / len(scores), ("per-km plan: " + ", ".join(off)) if off else None
+    return sum(scores) / len(scores), ("per-km plan: " + ", ".join(off)) if off else None, rows
 
 
 def controlled_estimate(g):
@@ -465,13 +522,14 @@ def race_rating(rc):
         parts["result"] = 1.0 if t <= hi else max(0.0, 1 - (t / hi - 1) / RESULT_ZERO)
         if parts["result"] < 1:
             notes.append(f"finish {dur(t)} vs {'estimate' if est else 'target'} {dur(lo)}–{dur(hi)}")
-    ex = []
+    ex, kms = [], []
     if (q := race_execution(f'{g.get("target", "")} {race_session_txt(rc["date"])}', run)):
         ex.append(q[0])
         notes += [q[1].split("): ", 1)[-1]] if q[1] else []  # the race is known here: drop its name and day
     if g.get("splits") and (s := _split_execution(g, run)):
         ex.append(s[0])
         notes += [s[1]] if s[1] else []
+        kms = s[2]
     if ex:
         parts["execution"] = sum(ex) / len(ex)
     km = [s[0] for s in run.get("splits") or []]
@@ -489,7 +547,10 @@ def race_rating(rc):
     # parts that can't be measured count for nothing: the rest share the 100 points (e.g. execution alone = out of 100)
     tot = sum(wt for *_, wt in have)
     score = round(sum(parts[k] * wt for k, _, wt in have) / tot * 100)
-    return {"score": score, "parts": [(n, round(parts[k] * wt * 100 / tot), round(wt * 100 / tot)) for k, n, wt in have], "notes": notes,
+    ex_pts = next((wt * 100 / tot for k, _, wt in have if k == "execution"), 0)
+    for r in kms:  # points each km cost
+        r["cost"] = ex_pts * (1 - r["kept"]) / len(kms) / len(ex)
+    return {"id": rc["id"], "kms": kms, "score": score, "parts": [(n, round(parts[k] * wt * 100 / tot), round(wt * 100 / tot)) for k, n, wt in have], "notes": notes,
             "estimate": est}
 
 
@@ -497,7 +558,8 @@ RATING_LEGEND = (f'Race rating: 0–100, how a goal race went against its own pl
                  f'Result ({RATE_PARTS[0][2]}): finish inside or faster than the target range = full, 0 at {RESULT_ZERO:.0%} slower. '
                  f'Execution ({RATE_PARTS[1][2]}): the plan\'s HR cap (0 at {QUAL_HR_ZERO:.0%} of the time above it; "on climbs" = '
                  f'{elev_txt(CLIMB_SEG, ".0f")} stretches rising ≥ {CLIMB_GRADE:.0%}) and, with a per-km plan, each km within ± {QUAL_TOL} s of it '
-                 f'(0 at {QUAL_FAST_ZERO} s faster or {QUAL_SLOW_ZERO} s slower, faster free in the last {dist_txt(SPLIT_FREE)}). '
+                 f'(0 at {QUAL_FAST_ZERO} s faster or {QUAL_SLOW_ZERO} s slower, faster free in the last {dist_txt(SPLIT_FREE)} and where the plan '
+                 f'left time for something outside you, such as the crowd at the start). '
                  f'Pacing ({RATE_PARTS[2][2]}): road races without a per-km plan, second half vs first, 0 at {FADE_ZERO:.0%} slower. '
                  f'A controlled race ("controlled" in its target) is rated on execution {RATE_CONTROLLED["execution"]} and result {RATE_CONTROLLED["result"]}, '
                  f'its result against a time computed from earlier races only: planned {EFF_U} ÷ the median {EFF_U}/h at HR {TRAIL_REF_HR} of the trail races '
@@ -506,6 +568,38 @@ RATING_LEGEND = (f'Race rating: 0–100, how a goal race went against its own pl
                  'a race rated on execution alone shows it out of 100.')
 
 
-def rating_badge(rt):
-    """Race rating pill (All races table, race plan box, reviews' runs table); hover for the parts and what cost points."""
-    return score_badge(rt) if rt else "–"
+def signed(s):
+    return f"{'+' if s > 0 else '−' if s < 0 else '±'}{abs(s)} s"
+
+
+def rating_html(rt, link=True, kms=True):
+    """The rating's summary: each part as a bar, then what cost points, km by km when the race had a per-km plan (`kms=False`: only
+    which kms, where a table next to it has them)."""
+    bars = "".join(f'<div class="rp"><span>{n.capitalize()}</span><i><u style="width:{p / w:.0%}"></u></i><b>{p}/{w}</b></div>' for n, p, w in rt["parts"])
+    out = f'<div class="rt"><div class="rh"><b>Race rating {rt["score"]}</b> <span class="small">of 100</span></div>{bars}'
+    other = [n for n in rt["notes"] if not n.startswith("per-km plan")]
+    if other:
+        out += "<ul>" + "".join(f"<li>{escape(n)}</li>" for n in other) + "</ul>"
+    off = [r for r in rt["kms"] if r["cost"] >= 0.05 or r["free"]]
+    if off and not kms:
+        worst = [str(r["km"]) for r in off if r["cost"] >= 1]
+        out += f'<p class="small">Most of it in km {", ".join(worst)}.</p>' if worst else ""
+    elif off:
+        out += ('<div class="rk"><b>Off the plan</b>' + "".join(
+            f'<div><span>{km_name(r["km"])}</span><span>{dur(round(r["got"]))} <span class="small">plan {dur(r["plan"])}</span></span>'
+            f'<b class="{"ok" if r["cost"] < 0.05 else "no"}">{"free" if r["cost"] < 0.05 else f"−{r["cost"]:.1f}"}</b>'
+            + (f'<em>{escape(r["why"])}</em>' if r["why"] else "") + "</div>" for r in off) + "</div>")
+    out += '<p class="small">' + (f'<a href="run.html#{rt["id"]}">Race page →</a> · ' if link else "") + '<a href="races.html#all-races">How it works</a></p>'
+    return out + "</div>"
+
+
+def km_name(k):
+    return f"Km {k}"
+
+
+def rating_badge(rt, link=True):
+    """Race rating pill (All races table, race plan box, reviews' runs table, race pages): a click opens rating_html (POP_JS)."""
+    if not rt:
+        return "–"
+    return (f'<button type="button" class="score st {score_cls(rt)}" aria-haspopup="dialog" aria-expanded="false" '
+            f'title="{escape(parts_txt(rt))}" data-pop="{escape(rating_html(rt, link))}">{rt["score"]}</button>')

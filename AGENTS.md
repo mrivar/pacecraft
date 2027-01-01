@@ -107,10 +107,11 @@ build/
   import_files.py    no Strava archive: activity-files/ (FIT / GPX / TCX, zips) → the archive's table
   streams.py         FIT / TCX / GPX → time streams
   extract.py         Strava export + watch FIT files → per-run streams in $SPORTS_CACHE_DIR
+  streets.py         the streets behind a race's map, from OpenStreetMap once per area (--fetch; races only) → $SPORTS_CACHE_DIR/streets/
   metrics.py         streams + snapshots → data/runs.json, activities.json, strength.json
   build.py           data/ → the pages (runs the modules in build/pages/), data/load.json, health.json
   calendar_sync.py   the plan as calendar events → assets/plan.ics (+ data/calendar_state.json), docs/calendar.md
-  pages/             common (data, helpers, slots, plugins), weeks, no_runs (before the first run), one module per page
+  pages/             common (data, helpers, slots, plugins), weeks, no_runs (before the first run), one module per page (run = run.html and its data files)
   config.py          config.json → constants          template.py  header, CSS, chart library
   fit_lite.py        stdlib FIT decoder
   strava_export.py   activity files of the Strava archive (activities.zip or the unzipped activities/ folder)

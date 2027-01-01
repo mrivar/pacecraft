@@ -152,7 +152,7 @@ def day_items(dd, planned, today, ready=None):
             if ri < len(runs):
                 r = runs[ri]
                 ri += 1
-                out.append(hot(r, (t, f'{TYPE_LABEL[t]} {km_(r):.1f}', "done", f'{run_line(TYPE_LABEL[t], r)} (planned: {x["txt"]})', run_line(TYPE_LABEL[t], r), sv(r["id"]))))
+                out.append(hot(r, (t, f'{TYPE_LABEL[t]} {km_(r):.1f}', "done", f'{run_line(TYPE_LABEL[t], r)} (planned: {x["txt"]})', run_line(TYPE_LABEL[t], r), f'run.html#{r["id"]}')))
             else:
                 out.append((t, lab, "miss" if past else "todo", x["txt"], f"{TYPE_LABEL[t]} · not run" if past else None, None))
         elif t in TEAM:
@@ -203,9 +203,9 @@ def day_items(dd, planned, today, ready=None):
     for r in runs[ri:]:
         if (rc := RACE_RUNS.get(r["id"])):  # a past race: "Race 10K", with the official time
             line = f'Race · {r.get("name") or "Race"}' + (f' · official {rc["official_time"]}' if rc.get("official_time") and rc["official_time"] not in (r.get("name") or "") else "") + f' · {dist_txt(km_(r), ".1f")} · {dur_(r, "elapsed_time")}{hr_(r)}'
-            out.append(("race", f'Race {rc["label_km"]:g}K', "extra", line, line, sv(r["id"])))
+            out.append(("race", f'Race {rc["label_km"]:g}K', "extra", line, line, f'run.html#{r["id"]}'))
         else:
-            out.append(hot(r, ("run", f'Run {km_(r):.1f}', "extra", run_line("Run", r), run_line("Run", r), sv(r["id"]))))
+            out.append(hot(r, ("run", f'Run {km_(r):.1f}', "extra", run_line("Run", r), run_line("Run", r), f'run.html#{r["id"]}')))
     for a in team:  # unplanned team-sport sessions
         lab = TEAM[a["sport"]]["label"]
         line = f"{lab} · {a['played'] / 60:.0f}' played" if a.get("played") else lab
@@ -224,6 +224,15 @@ def day_items(dd, planned, today, ready=None):
             line = f"{sp} · " + (a.get("name") or sp) + (f' · {a["minutes"]}\'' if a.get("minutes") else "")
             out.append((f'other {a["sport"]}', sp, "extra", line, line, sv(a.get("strava_id"))))
     return [o + (None,) * (7 - len(o)) for o in out]  # the 7th: the routine a gym session follows (plan.html → Gym), else None
+
+
+def day_link(url):
+    """After a done session in the day's details: a run's own page (run.html), another sport's page at its source."""
+    if not url:
+        return ""
+    if url.startswith("run.html"):
+        return f' <a class="sv" href="{url}">Open →</a>'
+    return f' <a class="sv" href="{url}" target="_blank" rel="noopener">Strava ↗</a>'
 
 
 def goal_race_items(dd, day_plan):
@@ -268,7 +277,7 @@ def month_calendar(months, today):
                 # details: the overview's day card, plus gym, climbing and readiness
                 card = "".join(chip(x) for x in planned) or ('<span class="chip rest">Rest or upper body</span>' if w else "")
                 # what was done, one line each in the same form: what · name · numbers
-                card += "".join(f'<span class="{"miss" if s_ == "miss" else "done" if s_.split()[0] in ("done", "extra") else "mv"}{" hot" if "hot" in s_ else ""}">{escape(line)}{f' <a class="sv" href="{url}" target="_blank" rel="noopener">Strava ↗</a>' if url else ""}{f" {routine_link(rk)}" if rk else ""}</span>'
+                card += "".join(f'<span class="{"miss" if s_ == "miss" else "done" if s_.split()[0] in ("done", "extra") else "mv"}{" hot" if "hot" in s_ else ""}">{escape(line)}{day_link(url)}{f" {routine_link(rk)}" if rk else ""}</span>'
                                 for _, _, s_, _, line, url, rk in items if line) + race_link(dd)
                 if rd:
                     card += f'<p class="small"><span class="st {rd[0]}">{escape(rd[1])}</span></p>'

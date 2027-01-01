@@ -58,6 +58,10 @@
      "confirmed": {
       "type": "boolean"
      },
+     "own_course": {
+      "type": "boolean",
+      "description": "run on a course of your own (a virtual race, a group run): its map gets no streets, and the event's course data isn't used"
+     },
      "effort": {
       "enum": [
        "race",
@@ -112,6 +116,31 @@
      "analysis": {
       "type": "string"
      },
+     "event": {
+      "type": "string"
+     },
+     "course": {
+      "type": "object",
+      "description": "what's known of the course, used for every edition of the event",
+      "properties": {
+       "grade": {
+        "type": "array",
+        "items": {
+         "type": "number"
+        },
+        "description": "per km, how much the gradient slows the pace (+) or speeds it up (-), in %"
+       },
+       "climb": {
+        "type": "array",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 2,
+        "maxItems": 2,
+        "description": "the climb shaded in the charts: from km, to km"
+       }
+      }
+     },
      "splits": {
       "type": "object",
       "required": [
@@ -129,6 +158,12 @@
         "type": "array",
         "items": {
          "type": "array"
+        }
+       },
+       "allowance": {
+        "type": "object",
+        "additionalProperties": {
+         "type": "string"
         }
        }
       }

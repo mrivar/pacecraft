@@ -270,7 +270,7 @@ def modes() -> dict:
 
 def page_files() -> set[Path]:
     """The only files served: the pages and their assets."""
-    return {p.resolve() for p in [*ROOT.glob("*.html"), *ROOT.glob("assets/*")] if p.is_file()}
+    return {p.resolve() for p in [*ROOT.glob("*.html"), *ROOT.glob("assets/*"), *ROOT.glob("assets/runs/*.js"), *ROOT.glob("assets/streets/*.js")] if p.is_file()}
 
 
 class Handler(BaseHTTPRequestHandler):

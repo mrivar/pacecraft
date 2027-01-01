@@ -11,7 +11,7 @@ from html import escape
 from config import EASY_SHARE, LT1, LTHR
 from config import REF_HR
 from phases import THRESHOLD_FOCUS
-from .common import shown, CLIMB_GRADE, CLIMB_SEG, DATA, DAYS, DIST_U, TEAM, team_txt, OBS, OBS_BODY_TAGS, OTHER, PHASES, PLAN, REVIEWS, RUNS, UPDATED, V150_AIM, V150_BY, V150_DAYS, V150_MIN, V150_ROUGH, V150_TYPES, v150_why, V150_WARN, box, day, dist_txt, fdate, pace, page, parts_txt, points, rich, score_badge, score_cls, table, v150_cls, v150_delta, v150_review, v150_txt, v150_weekly, weekly_km
+from .common import shown, CLIMB_GRADE, CLIMB_SEG, DATA, DAYS, DIST_U, TEAM, team_txt, OBS, OBS_BODY_TAGS, OTHER, PHASES, PLAN, REVIEWS, RUNS, UPDATED, V150_AIM, V150_BY, V150_DAYS, V150_MIN, V150_ROUGH, V150_TYPES, v150_why, V150_WARN, box, day, dist_txt, fdate, pace, page, parts_txt, points, rich, run_link, score_badge, score_cls, table, v150_cls, v150_delta, v150_review, v150_txt, v150_weekly, weekly_km
 from .load import BUCKETS, BUCKET_I, BUCKET_NAME, lb_bullet, mix_cell
 from .fitness import rep_hrr_cell
 from .races import QUAL_FAST_ZERO, QUAL_HR_ZERO, QUAL_SLOW_ZERO, QUAL_TOL, race_execution, race_rating, rating_badge
@@ -79,7 +79,7 @@ def review_runs(r):
                 verdict = f'<span class="small">race</span> {rating_badge(rt)}'
             else:
                 verdict = f'<span class="small">{escape(x["type"])}</span>' + rep_hrr_cell(x)
-            rows.append([d, escape(x["name"]), dist_txt(km, ".1f", False), pc, run_v150_cell(x), hr or "–",
+            rows.append([d, run_link(x["id"], x["name"]), dist_txt(km, ".1f", False), pc, run_v150_cell(x), hr or "–",
                          f'{100 * x["easy_share"]:.0f}%' if x.get("easy_share") is not None else "–", drift_cell(x), verdict])
     if not rows:
         return '<p class="small">No runs or matches in these weeks.</p>'
@@ -107,7 +107,7 @@ def drift_fold():
     if not rs:
         return ""
     half = lambda v, h: f"{pace(1000 / v)} @ {h:.0f} → {v / h * 60:.2f}"
-    rows = [[fdate(r["start_local"][:10]), escape(r["name"]), half(*r["drift_halves"][0]), half(*r["drift_halves"][1]), drift_cell(r)]
+    rows = [[fdate(r["start_local"][:10]), run_link(r["id"], r["name"]), half(*r["drift_halves"][0]), half(*r["drift_halves"][1]), drift_cell(r)]
             for r in rs]
     return ('<details><summary>How drift is worked out, with your latest runs</summary>'
             '<p>The time after the warm-up (strides left out) is split into two halves of equal length. For each half, '

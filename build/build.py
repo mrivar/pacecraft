@@ -1,4 +1,5 @@
-"""Render index.html, plan.html, reviews.html, load.html, recovery.html, fitness.html, strength.html, races.html and history.html from data/.
+"""Render index.html, plan.html, reviews.html, load.html, recovery.html, fitness.html, strength.html, races.html, history.html and run.html
+(+ assets/runs/, a data file per run) from data/.
 
     python3 metrics.py && python3 build.py
 
@@ -23,6 +24,7 @@ from pages.plan import plan_page  # noqa: E402
 from pages.races import races_page  # noqa: E402
 from pages.recovery import recovery  # noqa: E402
 from pages.reviews import reviews_page  # noqa: E402
+from pages.run import run_page  # noqa: E402
 from pages.strength import strength_page  # noqa: E402
 
 
@@ -31,7 +33,7 @@ def main():
     template.write_assets(ROOT)
     # index.html last: it reads data/load.json, written by load_page()
     pages = (("load.html", load_page), ("recovery.html", recovery), ("fitness.html", fitness), ("strength.html", strength_page), ("races.html", races_page),
-             ("history.html", history), ("plan.html", plan_page), ("reviews.html", reviews_page), ("index.html", overview))
+             ("history.html", history), ("plan.html", plan_page), ("reviews.html", reviews_page), ("run.html", run_page), ("index.html", overview))
     written = []
     for name, fn in pages:
         if not shown(name):  # a module that's off, or nothing to show for this athlete (pages/common.py → LEFT_OUT_WHY)

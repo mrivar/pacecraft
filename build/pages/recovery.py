@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from html import escape
 
 
-from .common import section, shown, HEALTH, HEALTH_SRC, HRV_MIN_NIGHTS, HRV_WINDOW, RUNS, RUNS_DOC, UPDATED, card, ms, pace, page, run_sub, slot, table, tiles
+from .common import section, shown, HEALTH, HEALTH_SRC, HRV_MIN_NIGHTS, HRV_WINDOW, RUNS, RUNS_DOC, UPDATED, card, ms, pace, page, run_link, run_sub, slot, table, tiles
 
 
 # ══ recovery.html ════════════════════════════════════════════════════════════
@@ -66,7 +66,7 @@ def recovery():
             status = "bad" if d["hrv"] < d["hrv_lo"] else "good" if d["hrv"] > d["hrv_hi"] else "warn"
         resid = round(r["steady_hr"] - (mh + slope * (r["steady_v"] - mv)), 1) if has_usual and r.get("steady_n", 0) >= 8 else None
         label = {"bad": "below normal", "good": "above normal", "warn": "normal"}.get(status, "–")
-        rows.append([dstr, escape(r["name"]), f'<span class="st {status or ""}">{d.get("hrv", "–")} ms · {label}</span>',
+        rows.append([dstr, run_link(r["id"], r["name"]), f'<span class="st {status or ""}">{d.get("hrv", "–")} ms · {label}</span>',
                      f"{rhr_delta:+.0f}" if rhr_delta is not None else "–", f"{d['sleep_min'] / 60:.1f}" if d.get("sleep_min") else "–",
                      pace(1000 / (r["distance"] / r["moving_time"])) if r.get("distance") and r.get("moving_time") else "–",
                      str(r.get("hr_med") or "–"), f"{resid:+.0f}" if resid is not None else "–"])

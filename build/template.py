@@ -35,7 +35,7 @@ def nav_groups():
 # (ICON_OUTLINED), so it stays visible on light and dark tabs alike.
 ICON_COLOURS = {"load.html": "#2a78d6", "history.html": "#7a4f1d", "recovery.html": "#1baf7a", "plan.html": "#0b0b0b",
                 "index.html": "#eb6834", "reviews.html": "#6250d6", "fitness.html": "#e34948", "races.html": "#eda100",
-                "strength.html": "#57534e"}
+                "strength.html": "#57534e", "run.html": "#0891b2"}
 ICON_OUTLINED = {"plan.html"}
 
 CSS = r"""
@@ -350,6 +350,31 @@ svg.ring .n{font-size:18px;font-weight:700;fill:var(--ink)} svg.ring .n3{font-si
 a.hint{color:inherit;text-decoration:none;border-bottom:1px dotted var(--ink-3)}
 #runs-legend,#score-legend,#summary-legend{scroll-margin-top:calc(var(--hh,56px) + 56px)}
 .reading>div{margin:0 0 14px}.reading p{margin:3px 0}.reading ul{margin:4px 0;padding-left:20px}.reading li{margin:2px 0}
+button.score{font-family:inherit;color:inherit;line-height:inherit} button[data-pop].score{cursor:pointer} button[data-pop].score:hover{background:var(--soft)}
+.pop{position:absolute;z-index:40;width:350px;max-width:calc(100vw - 20px);background:var(--card);color:var(--ink);border:1px solid var(--rule);border-radius:12px;padding:13px 15px;box-shadow:0 8px 30px rgba(0,0,0,.2)}
+.pop.sheet{position:fixed;left:0;right:0;bottom:0;width:auto;max-width:none;max-height:75vh;overflow:auto;border-radius:16px 16px 0 0;padding:16px 18px 24px}
+.rt{font-size:14px} .rt ul{margin:6px 0;padding-left:18px} .rt p{margin:9px 0 0} .rp{display:grid;grid-template-columns:78px 1fr 48px;gap:10px;align-items:center;margin:5px 0;max-width:460px} .rp i{display:block;height:8px;border-radius:5px;background:var(--soft);overflow:hidden} .rp u{display:block;height:100%;background:var(--s1)} .rp b{text-align:right}
+.rk{margin-top:10px;max-width:460px} .rk>div{display:grid;grid-template-columns:54px 1fr 48px;gap:0 10px;padding:3px 0;border-top:1px solid var(--rule)} .rk>b{display:block;margin-bottom:3px} .rk div b{text-align:right} .rk .ok{color:var(--ink-3);font-weight:400} .rk em{grid-column:2/4;font-style:normal;font-size:12.5px;color:var(--ink-3)}
+.rn{display:inline-block;min-width:130px;white-space:normal} .zk{display:inline-flex;gap:2px;vertical-align:0} .zk i{width:14px;height:8px;border-radius:2px} a.runl{color:inherit;text-decoration-color:var(--ink-3);text-underline-offset:2px}
+#run .crumb{font-size:13px;color:var(--ink-3);margin:0} #run .lede{margin-bottom:8px} #run details.card>summary{cursor:pointer}
+.hero{display:flex;gap:8px 22px;align-items:center;flex-wrap:wrap;margin:6px 0} .hero .big{font-size:50px;font-weight:700;letter-spacing:-.03em;line-height:1.05} .hero .win{font-size:14.5px;color:var(--ink-2)}
+.lks{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0} .lk{font-size:13px;text-decoration:none;border:1px solid var(--rule);border-radius:20px;padding:3px 11px;background:var(--card);color:var(--ink)} .lk:hover{background:var(--soft)}
+dl.ob{margin:0;display:grid;grid-template-columns:110px 1fr;gap:8px 14px;font-size:14.5px} .ob dt{font-weight:650} .ob dd{margin:0} .ob ul{margin:0;padding-left:17px} @media (max-width:640px){dl.ob{grid-template-columns:1fr;gap:2px} .ob dd{margin-bottom:9px}}
+/* run.html: two columns, the map and what follows it */
+.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin:14px 0} .duo>.card,.stack>.card{margin:0} .duo.w{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)} .stack{display:grid;gap:14px;align-content:start}
+.key{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:6px 22px} .key p{margin:3px 0 8px;font-size:14px;color:var(--ink-2)} .key p b{color:var(--ink)} .key details{grid-column:1/-1;border-top:1px solid var(--rule);padding:8px 0 4px} .key summary{cursor:pointer;font-size:13.5px;color:var(--ink-2)} .key dl.ob{margin-top:10px}
+.key>div>b::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;background:var(--s1)} .key .g::before{background:var(--good)} .key .w::before{background:var(--caution)}
+.mapc{display:flex;flex-direction:column} .mh{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap} .seg{display:inline-flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden} .seg button{all:unset;cursor:pointer;font-size:12.5px;padding:3px 9px;color:var(--ink-2)} .seg button[aria-pressed="true"]{background:var(--soft);color:var(--ink);font-weight:600} .seg button:focus-visible,.zoom button:focus-visible,.pick tr:focus-visible{outline:2px solid var(--s1);outline-offset:-2px}
+#c-map{--road:#fff;--park:#dcebd3;--water:#c5dcee;position:relative;flex:1;min-height:400px;border-radius:8px;overflow:hidden;background:var(--soft);touch-action:pan-y} #c-map svg{position:absolute;inset:0;width:100%;height:100%;cursor:grab;user-select:none;-webkit-user-select:none} #c-map svg.drag{cursor:grabbing} #c-map path{fill:none;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round}
+:root[data-theme="dark"] #c-map{--road:#45453f;--park:#26352a;--water:#22384a} @media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])) #c-map{--road:#45453f;--park:#26352a;--water:#22384a}}
+#c-map text{font-size:11px;fill:var(--ink-2);paint-order:stroke;stroke:var(--soft);stroke-width:3px;stroke-linejoin:round;pointer-events:none} #c-map .mk{pointer-events:none} #c-map .mk text{stroke:none;font-size:11.5px;fill:var(--ink)}
+.zoom{position:absolute;right:8px;top:8px;display:grid;border:1px solid var(--rule);border-radius:8px;overflow:hidden;background:var(--card)} .zoom button{all:unset;cursor:pointer;width:32px;height:32px;text-align:center;font-size:18px;line-height:32px} .zoom button+button{border-top:1px solid var(--rule)} .zoom button:hover{background:var(--soft)}
+.mapf{display:flex;justify-content:space-between;gap:2px 10px;flex-wrap:wrap;margin:6px 0 2px} .mapf a{color:inherit}
+.pick td,.pick th{padding-left:6px;padding-right:6px} .pick tbody tr{cursor:pointer} .pick tbody tr:hover{background:var(--soft)} .pick tbody tr.on{background:color-mix(in srgb,var(--s1) 14%,transparent)}
+.linked{position:relative} .cur,.sel{position:absolute;pointer-events:none} .cur{width:0;border-left:1.5px solid var(--ink-2)} .sel{background:var(--s1);opacity:.12}
+@media (max-width:820px){.duo,.duo.w{grid-template-columns:minmax(0,1fr)} #c-map{min-height:0;flex:none;height:clamp(400px,62vw,520px)}} @media (max-width:560px){.pick td,.pick th{padding-left:3px;padding-right:3px}}
+.zb{display:flex;gap:2px;height:12px;border-radius:6px;overflow:hidden;margin:6px 0} .two{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start;margin:14px 0} .two>.card{margin:0} @media (max-width:640px){.two{grid-template-columns:1fr}}
+.up{color:var(--good)} .dn{color:var(--caution)} .pn{display:flex;justify-content:space-between;gap:14px;font-size:13.5px;margin:26px 0 8px}
 .score{font-size:13px;font-weight:650;padding:1px 9px 1px 7px;border:1px solid var(--rule);border-radius:20px;background:var(--card);vertical-align:2px;cursor:help;white-space:nowrap}
 .review .tablewrap table{min-width:640px}
 span.rough{color:var(--ink-3);border-bottom:1px dotted var(--ink-3);cursor:help}
@@ -629,6 +654,17 @@ TAB_JS = r"""
 # tab the way it did the first one (Obsidian's back button works too). The #hash goes via sessionStorage, since the
 # plugin's srcdoc has no URL to carry it. Outside Obsidian (a browser), parent.app is missing or cross-origin: links act normally.
 # Light / dark switch in the header: overrides the system theme, remembered per browser (the <head> applies it before paint).
+# A button with data-pop (HTML) opens it as a small card under the button, or as a sheet from the bottom on a phone.
+POP_JS = r"""
+(function(){let d=null,b=null;const shut=f=>{if(!d)return;d.remove();d=null;b.setAttribute('aria-expanded','false');if(f)b.focus()};
+  document.addEventListener('click',e=>{const t=e.target.closest('[data-pop]');if(d&&d.contains(e.target)&&!e.target.closest('a'))return;const was=b;const open=!!d;shut();
+    if(!t||(open&&was===t))return;e.preventDefault();b=t;d=document.createElement('div');d.className='pop';d.setAttribute('role','dialog');d.innerHTML=t.dataset.pop;document.body.appendChild(d);
+    t.setAttribute('aria-expanded','true');if(innerWidth<560){d.classList.add('sheet');return}
+    const r=t.getBoundingClientRect(),h=d.offsetHeight,up=r.bottom+h+8>innerHeight&&r.top>h+8;
+    d.style.left=Math.max(8,Math.min(r.left,document.documentElement.clientWidth-d.offsetWidth-12))+scrollX+'px';d.style.top=(up?r.top-h-6:r.bottom+6)+scrollY+'px'});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')shut(true)})})();
+"""
+
 THEME_JS = r"""
 (function(){const b=document.querySelector('header.top .theme');if(!b)return;const de=document.documentElement,mq=matchMedia('(prefers-color-scheme: dark)');
   const sun='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
@@ -820,7 +856,7 @@ def lib_js():
 
 def assets():
     return {"assets/style.css": CSS.strip() + "\n", "assets/lib.js": lib_js(),
-            "assets/page.js": "\n".join(x.strip() for x in (OBSIDIAN_JS, THEME_JS, NAV_JS, PERIOD_JS, TOC_JS, TAB_JS, SERVER_JS)) + "\n"}
+            "assets/page.js": "\n".join(x.strip() for x in (OBSIDIAN_JS, POP_JS, THEME_JS, NAV_JS, PERIOD_JS, TOC_JS, TAB_JS, SERVER_JS)) + "\n"}
 
 
 def write_assets(root):

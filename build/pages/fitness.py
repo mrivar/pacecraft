@@ -9,7 +9,7 @@ from config import LT1, RECENT_FROM, SEASON_START
 from metrics import HRR_S, REP_HRR_SKIP
 from config import REF_HR
 from .no_runs import no_runs_box
-from .common import DRIFT, HAS_HR, HEALTH, PACE_U, PERIODS, RUNS, RUNS_DOC, SERIES, UPDATED, V150_AIM, V150_BY, V150_NEED_MIN, box, breaks, by_period, card, day, details, dist_txt, dur, fdate, ms, pace, page, period_keys, period_of, period_start, RECENT_D, RECENT_TXT, rolling_median, run_sub, since_txt, slot, table, tiles, v150_est_points, v150_hlines, v150_now, v150_point, v150_points, v150_weekly, no_hr_box
+from .common import DRIFT, HAS_HR, HEALTH, PACE_U, PERIODS, RUNS, RUNS_DOC, SERIES, UPDATED, V150_AIM, V150_BY, V150_NEED_MIN, box, breaks, by_period, card, day, details, dist_txt, dur, fdate, ms, pace, page, period_keys, period_of, period_start, RECENT_D, RECENT_TXT, rolling_median, run_link, run_sub, since_txt, slot, table, tiles, v150_est_points, v150_hlines, v150_now, v150_point, v150_points, v150_weekly, no_hr_box
 
 
 # ══ fitness.html ═════════════════════════════════════════════════════════════
@@ -119,7 +119,7 @@ def rep_hrr_section():
             main = [x for x in h["reps"] if x[0] in h["main"]]
             fade = rep_hrr_fade(h)
             sub = f'<br><span class="small">{rep_set_label(h)} at {pace(st.median(x[3] for x in main))}{PACE_U} · peak HR {h["peak"]:.0f}</span>'
-            rows.append([f'<span style="display:inline-block;min-width:200px"><span class="small">{fdate(r["start_local"][:10], True)}</span><br>{escape(r["name"])}{sub}</span>',
+            rows.append([f'<span style="display:inline-block;min-width:200px"><span class="small">{fdate(r["start_local"][:10], True)}</span><br>{run_link(r["id"], r["name"])}{sub}</span>',
                          f'<b class="hrr-n">{h["drop"]:.0f}</b>', rep_bars(main),
                          f'<span style="display:inline-block;min-width:130px"><span class="{fade[1]}">{fade[0]}</span></span>' if fade else '<span class="small">–</span>'])
         if rows:

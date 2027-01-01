@@ -21,6 +21,9 @@ Runs whose recording has no altitude (older watch/phone files) can get it from S
 into $SPORTS_CACHE_DIR/alt_strava/<strava_id>.json {source, d, alt}; apply_alt_patches() fills the stream's
 alt by distance. Only streams without altitude (none, or a flat line) are touched.
 
+Each run's route (one point every few seconds) goes to $SPORTS_CACHE_DIR/tracks/<run id>.json, for the map on its page
+(run.html); empty for a run without GPS.
+
 Stdlib only (FIT decoding lives in fit_lite.py). Run with:
     python3 extract.py [--force]
 """
@@ -32,7 +35,7 @@ import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-from streams import parse_fit, parse_gpx, parse_tcx
+from streams import parse_fit, parse_gpx, parse_tcx, read_rows, rows_to_track
 from config import CACHE_DIR, EXPORT_DIR, require_export
 from strava_export import ExportFiles
 
@@ -52,9 +55,8 @@ CACHE_DIR = env_path("SPORTS_CACHE_DIR") / "streams"
 
 # ── Driver ───────────────────────────────────────────────────────────────────
 
-def extract_one(job):
-    activity_id, member, out_dir = job
-    out = out_dir / f"{activity_id}.json.gz"
+def read_member(member):
+    """(bytes, source) of an activity file: a connector's download (absolute path) or an export member."""
     if Path(member).is_absolute():  # a connector's download (COROS, intervals.icu, a folder), not an export member
         raw = Path(member).read_bytes()
         source = "watch_file"
@@ -62,8 +64,24 @@ def extract_one(job):
         with ExportFiles(EXPORT_DIR) as zf:
             raw = zf.read(member)
         source = "strava_export"
-    if member.endswith(".gz"):
-        raw = gzip.decompress(raw)
+    return gzip.decompress(raw) if member.endswith(".gz") else raw, source
+
+
+def extract_track(job):
+    activity_id, member, out_dir = job
+    try:
+        raw, _ = read_member(member)
+        track = rows_to_track(*read_rows(raw, member))
+    except Exception as exc:  # no map for this run; tried again at the next refresh
+        return activity_id, f"error: {exc!r}"[:120]
+    (out_dir / f"{activity_id}.json").write_text(json.dumps(track, separators=(",", ":")))
+    return activity_id, f"{len(track['t'])} pts"
+
+
+def extract_one(job):
+    activity_id, member, out_dir = job
+    out = out_dir / f"{activity_id}.json.gz"
+    raw, source = read_member(member)
     try:
         if ".fit" in member:
             stream = parse_fit(raw)
@@ -132,6 +150,16 @@ def main():
             if status.startswith("error") or i % 25 == 0 or i == len(jobs):
                 print(f"[{i}/{len(jobs)}] {aid}: {status}", flush=True)
     apply_alt_patches()
+    tracks = CACHE_DIR.parent / "tracks"
+    tracks.mkdir(exist_ok=True)
+    files = {r["Activity ID"]: r["Filename"] for r in runs}
+    files |= {p.stem: str(p) for ext in ("*.fit", "*.gpx", "*.tcx") for p in sorted((CACHE_DIR.parent / "fit").glob(ext))}
+    todo = [(i, f, tracks) for i, f in files.items() if force or not (tracks / f"{i}.json").exists()]
+    if todo:
+        with ProcessPoolExecutor() as pool:
+            done = list(pool.map(extract_track, todo))
+        bad = [f"{i} ({s})" for i, s in done if s.startswith("error")]
+        print(f"routes for the run maps: {len(done) - len(bad)} of {len(done)}" + (f"; failed: {', '.join(bad[:5])}" if bad else ""))
 
 
 if __name__ == "__main__":

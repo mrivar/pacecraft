@@ -159,12 +159,21 @@ file, not here.
 
 ## Races and trail
 
+- **No hills (run.html, road races):** a km's time divided by what its gradient does to the pace. From the event's own figures
+  (`races.json → goals[].course.grade`), else from the recording: altitude averaged over ±50 m every 100 m, each 100 m costing
+  3.27·g + 0.133·g² % at a gradient of g % (`grade_cost()`, our fit to Strava's grade-adjusted pace: about −6% at −2%, +11% at +3%;
+  g kept within −9 and 15), averaged per km. Left out when the altitude is GPS noise (`ROUGH_ALT`) or no km changes by `GRADE_SHOWN` %.
+  The shaded climb is the stretch that gains the most over a 2% grade, from `CLIMB_M` metres up.
+- **Ahead or behind (run.html):** running total of the plan's (or the edition before's) kms minus this race's. A recording more than
+  `OFFICIAL_GAP_S` s from its official time has its kms scaled to it. An incomplete race uses the watch's own kms and is compared
+  up to the last km mark within `SAME_COURSE_M` of the other edition's, so a shortcut doesn't count (the edition table has the gap there).
 - **Race rating (0–100):** how a goal race (`races.json → goals`, matched by date) went against its own plan, computed
   by `race_rating()` in build/pages/races.py, never typed. **Result 50**: finish (official time, else elapsed) inside
   or faster than the target's time range (parsed from `goals[].target`, e.g. "43:00–43:25 (B)", h:mm for ≥ 21 km) =
   full, 0 at 4% slower (`RESULT_ZERO`). **Execution 30**: the HR cap in the target or the plan's race session and, with
   a per-km plan (`goals[].splits`, the column named in the target), each km within ± 5 s (0 at 20 s faster / 30 s
-  slower, faster free in the last `SPLIT_FREE` km) times its km's HR-cap factor. **Pacing 20**: road races without a
+  slower, faster free in the last `SPLIT_FREE` km) times its km's HR-cap factor; a km in `splits.allowance` (time for the crowd…) run faster than
+  planned costs nothing, HR cap included. Its km are the GPS distance scaled to the official one (`official_kms()`). **Pacing 20**: road races without a
   per-km plan only, second half vs first, 0 at 5% slower (`FADE_ZERO`). Parts that can't be measured count for nothing
   and the others share the 100 points. **Controlled races** ("controlled" in the target): execution 60 + result 40
   (`RATE_CONTROLLED`), the result against a time **computed from earlier data only** (`controlled_estimate()`):

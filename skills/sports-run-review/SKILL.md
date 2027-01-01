@@ -79,9 +79,11 @@ athlete file.
 
 ## 6. Race debrief
 
-From `runs.json` (`splits`, `best`, `avg_hr`) and the race plan (`races.json → goals[].plan`, `splits`): result vs
+Start from the race's page (`run.html#race-<date>`: plan vs run, rating, editions). From `runs.json` (`splits`, `best`, `avg_hr`) and the race plan (`races.json → goals[].plan`, `splits`): result vs
 target, pacing (halves, where it faded), HR vs the plan's ceilings, conditions if known. Confirm the race in
-`races.json`. An observation with Result · Pacing · What it says. Update the next targets if the result changes them.
+`races.json`. An observation with Result · Pacing · What it says, and its `brief` (worked, cost, next: the
+lines on top of the race's page). A race on a new course: `python3 build/streets.py` lists the area its map's streets need; offer
+`--fetch` (it tells OpenStreetMap's server where the race was); virtual races and group runs get `own_course` in `races.json`. Update the next targets if the result changes them.
 Checkpoint sessions before a goal race (A / B / C rules in the race plan) are judged in that week's review; once the
 athlete agrees, update `races.json` (target, plan, which `splits` column is the goal) and the race workout.
 

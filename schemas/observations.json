@@ -37,6 +37,22 @@
      "text": {
       "type": "string"
      },
+     "brief": {
+      "type": "object",
+      "description": "a race in a few lines, on top of its page; the notes are folded below",
+      "additionalProperties": false,
+      "properties": {
+       "worked": {
+        "type": "string"
+       },
+       "cost": {
+        "type": "string"
+       },
+       "next": {
+        "type": "string"
+       }
+      }
+     },
      "points": {
       "type": "array",
       "items": {

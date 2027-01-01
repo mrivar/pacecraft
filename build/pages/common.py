@@ -27,6 +27,7 @@ def load_data(name, default):
 
 RUNS_DOC = json.loads((DATA / "runs.json").read_text())  # metrics.py: the one file every page needs
 RUNS = RUNS_DOC["runs"]
+RUN_IDS = {r["id"] for r in RUNS}
 # the "recent" views (config.json → recent_from, else the first run's month): RECENT for start_local comparisons
 _FIRST = min((r["start_local"][:7] for r in RUNS), default=date.today().isoformat()[:7])
 RECENT_D = date.fromisoformat(RECENT_FROM or _FIRST + "-01")
@@ -43,6 +44,11 @@ def activity_url(i) -> str | None:
     if re.fullmatch(r"i\d+", i):
         return f"https://intervals.icu/activities/{i}"
     return None
+
+
+def run_link(i, text) -> str:
+    """A run's name as a link to its page (run.html, pages/run.py); plain text when the run isn't in the data."""
+    return f'<a class="runl" href="run.html#{escape(str(i))}">{escape(text)}</a>' if str(i) in RUN_IDS else escape(text)
 
 
 def since_txt(d) -> str:

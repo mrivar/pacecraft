@@ -15,6 +15,13 @@ def parse_fit(raw: bytes) -> dict:
     return rows_to_stream(fit_lite.read_records(raw))
 
 
+def read_rows(raw: bytes, name: str) -> tuple[list, bool]:
+    """(rows, degrees) of an activity file, by its name's extension."""
+    if ".fit" in name:
+        return fit_lite.read_records(raw), False
+    return (tcx_rows(raw) if ".tcx" in name else gpx_rows(raw)), True
+
+
 # ── TCX / GPX ────────────────────────────────────────────────────────────────
 
 def _strip_ns(root):
@@ -29,6 +36,10 @@ def _ts(text: str) -> float:
 
 
 def parse_tcx(raw: bytes) -> dict:
+    return rows_to_stream(tcx_rows(raw), degrees=True)
+
+
+def tcx_rows(raw: bytes) -> list:
     root = _strip_ns(ET.fromstring(raw.strip()))
     rows = []
     for tp in root.iter("Trackpoint"):
@@ -43,10 +54,14 @@ def parse_tcx(raw: bytes) -> dict:
         rows.append((_ts(t), float(d) if d else None, int(float(hr)) if hr else None,
                      float(alt) if alt else None,
                      float(lat) if lat else None, float(lon) if lon else None))
-    return rows_to_stream(rows, degrees=True)
+    return rows
 
 
 def parse_gpx(raw: bytes) -> dict:
+    return rows_to_stream(gpx_rows(raw), degrees=True)
+
+
+def gpx_rows(raw: bytes) -> list:
     root = _strip_ns(ET.fromstring(raw.strip()))
     rows = []
     for pt in root.iter("trkpt"):
@@ -57,7 +72,7 @@ def parse_gpx(raw: bytes) -> dict:
         ele = pt.findtext("ele")
         rows.append((_ts(t), None, int(hr) if hr else None, float(ele) if ele else None,
                      float(pt.get("lat")), float(pt.get("lon"))))
-    return rows_to_stream(rows, degrees=True)
+    return rows
 
 
 # ── Normalization ────────────────────────────────────────────────────────────
@@ -100,6 +115,27 @@ def rows_to_stream(rows, degrees=False) -> dict:
             if any(x is not None for x in xs) else None
 
     return {"start": t0, "t": t, "d": clean(d), "hr": clean(hr), "alt": clean(alt)}
+
+
+TRACK_STEP = 5  # s between the points kept of a GPS track
+
+
+def rows_to_track(rows, degrees=False) -> dict:
+    """The run's route for its map (run.html): {t, lat, lon}, t on the stream's clock (rows_to_stream), one point every
+    TRACK_STEP s. Empty lists without GPS (treadmill)."""
+    rows = sorted((r for r in rows if r[0] is not None), key=lambda r: r[0])
+    scale = 1.0 if degrees else 180 / 2 ** 31
+    t, lat, lon = [], [], []
+    for r in rows:
+        if r[4] is None or r[5] is None or (r[4] == 0 and r[5] == 0):
+            continue
+        s = r[0] - rows[0][0]
+        if t and s - t[-1] < TRACK_STEP:
+            continue
+        t.append(round(s, 1))
+        lat.append(round(r[4] * scale, 5))
+        lon.append(round(r[5] * scale, 5))
+    return {"t": t, "lat": lat, "lon": lon}
 
 
 def climb(alt) -> int | None:
