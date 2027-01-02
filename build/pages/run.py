@@ -25,7 +25,7 @@ SMOOTH_S, SMOOTH_REPS_S = 30, 15  # pace: averaged over ± this many seconds; le
 HR_NEAR_S = 10                # a point takes the heart rate logged this close to it (older watches log it every few seconds)
 STOPPED = 1.2                 # m/s: slower than this is a stop or a walk, left out of the pace line
 SIMILAR = 6                   # runs in the "similar runs" table
-EDITIONS_CHART = 3            # editions of a race drawn km by km
+EDITIONS_CHART = 3            # editions of a race drawn km by km: the latest ones, plus the race the page is about
 LEAD_WEEKS = 12               # a race's build-up
 ROUGH_ALT = 1.5               # m: mean bend of the altitude every 100 m; above it the recording is GPS noise, not hills
 GRADE_SHOWN = 3               # %: the hills column shows when a km's gradient changes its pace by at least this
@@ -253,6 +253,7 @@ def editions_html(x, this=None, until=None):
     if len(eds) < 2 and not (eds and this is None):
         return "", []
     rows, series = [], []
+    own = next((k for rc in eds if rc["id"] == this and (k := kms_of(rc))), None)
     for i, rc in enumerate(eds):
         t = race_secs(rc)
         before = next((race_secs(p) for p in eds[i + 1:] if p.get("label_km") == rc.get("label_km") and race_secs(p)), None)
@@ -272,8 +273,8 @@ def editions_html(x, this=None, until=None):
                      else f'<span class="small">recorded {dist_txt(run["distance"] / 1000, ".1f")}</span>' if run.get("distance") else "–",
                      change,
                      f'{run["avg_hr"]:.0f}' if run.get("avg_hr") else "–", f"{fade:+.1f}%".replace("-", "−") if fade is not None else "–"])
-        full = next((len(s["v"]) for s in series if not s.get("short")), None)  # an incomplete one is drawn as far as it goes
-        if (ks or short) and len(series) < EDITIONS_CHART and not (ks and full and len(ks) != full):
+        full = len(own) if own else next((len(s["v"]) for s in series if not s.get("short")), None)  # an incomplete one is drawn as far as it goes
+        if (ks or short) and (len(series) < EDITIONS_CHART or rc["id"] == this) and not (ks and full and len(ks) != full):
             series.append({"name": f"{name} · {dur(t) if ks else dist_txt(run["distance"] / 1000, ".1f")}", "v": [round(k[0], 1) for k in ks or short],
                            "this": rc["id"] == this, **({} if ks else {"short": True})})
     return table(["Edition", "Time", "Change", "Avg HR", "2nd half vs 1st"], rows, num_cols=(1, 2, 3, 4)), series if len(series) > 1 else []
@@ -409,15 +410,19 @@ def laps_html(r):
     return f'<div class="card"><h3>Laps</h3>{pick_table(["Lap", "Distance", "Time", "Pace", "Avg HR", "Max HR"], rows, spans, (1, 2, 3, 4, 5))}</div>'
 
 
-def splits_html(r, fold=False):
+def splits_html(r, fold=False, wide=False):
     sp = r.get("splits") or []
     if len(sp) < 3:
         return ""
-    return km_card(["Km", "Pace", "Avg HR"], [[i + 1, pace(s), h or "–"] for i, (s, h) in enumerate(sp)], (1, 2), fold)
+    return km_card(["Km", "Pace", "Avg HR"], [[i + 1, pace(s), h or "–"] for i, (s, h) in enumerate(sp)], (1, 2), fold, wide=wide)
 
 
-def km_card(head_, rows, num_cols, fold=False, foot=""):
-    t = pick_table(head_, rows, [(i, i + 1) for i in range(len(rows))], num_cols) + (f'<p class="small">{foot}</p>' if foot else "")
+def km_card(head_, rows, num_cols, fold=False, foot="", wide=False):
+    """The km table; `wide`: nothing goes next to it, so it's split in two halves side by side (one under the other on a phone)."""
+    at, h = [(i, i + 1) for i in range(len(rows))], math.ceil(len(rows) / 2)
+    t = f'<div class="kms2">{pick_table(head_, rows[:h], at[:h], num_cols)}{pick_table(head_, rows[h:], at[h:], num_cols)}</div>' if wide and len(rows) > 5 \
+        else pick_table(head_, rows, at, num_cols)
+    t += (f'<p class="small">{foot}</p>' if foot else "")
     return f'<details class="card"><summary><b>Km by km</b></summary>{t}</details>' if fold else f'<div class="card"><h3>Km by km</h3>{t}</div>'
 
 
@@ -515,7 +520,7 @@ TYPE_NAME = {"easy": "Easy runs", "steady": "Steady runs", "long": "Long runs", 
 
 # ── a race ───────────────────────────────────────────────────────────────────
 
-def km_table(g, rc, ks, grade, rt, scaled=True):
+def km_table(g, rc, ks, grade, rt, scaled=True, wide=False):
     """(the race km by km, next to its plan when it has one; the plan and its HR caps as chart lines). `grade`: the gradient's
     effect per km, `rt`: the rating, for what each km cost."""
     sp = (g or {}).get("splits")
@@ -557,7 +562,7 @@ def km_table(g, rc, ks, grade, rt, scaled=True):
     foot = " ".join(x for x in ("The GPS distance is scaled to the official one, so the kilometres line up with the signs." if ks and scaled else "These are the watch's kilometres: with part of the race there's no official distance to scale them to." if ks else "",
                                 "No hills: the pace with the gradient taken out." if grade else "",
                                 "Points: what the km cost in the rating." if cost else "") if x)
-    return km_card(heads, rows, tuple(range(1, len(heads))), fold=not sp and len(rows) > 25, foot=foot), pl, cap
+    return km_card(heads, rows, tuple(range(1, len(heads))), fold=not sp and len(rows) > 25, foot=foot, wide=wide), pl, cap
 
 
 def ahead(g, rc, ks):
@@ -653,22 +658,20 @@ def race_doc(r, rc):
             + f'<div class="hero"><div class="big">{dur(t)}</div><div class="win">{"<br>".join(w for w in wins if w)}</div></div>' + source_chips(r, g) + tiles(it))
     ob = [o for o in OBS if o["date"] == rc["date"]]
     html += "".join(brief_html(o) for o in ob)
-    tb, pl, cap = km_table(g, rc, ks or short, grade, rt, scaled=not short)
+    gap = ahead(g, rc, ks or short) if ks or short else []
+    wide = not (gap or rt)  # nothing to hold it against
+    tb, pl, cap = km_table(g, rc, ks or short, grade, rt, scaled=not short, wide=wide)
     osm = streets(r["id"]) if xy else None
     html += "<h2>The race</h2>" + charts(s, xy, bool(pl), bool(climb), bool(osm))
-    gap = ahead(g, rc, ks or short) if ks or short else []
     lost = [k["km"] for k in rt["kms"] if k["cost"] >= 1] if rt else []
-    m = morning(d) + zone_bar(r)
-    before = [lead_up(d), f'<div class="card">{m}</div>' if m else ""]
+    zones = f'<div class="card">{z}</div>' if (z := zone_bar(r)) else ""
     side = stack([
         '<div class="card"><h3>Ahead or behind</h3><p class="desc">Seconds at each km' + (f", {gap[0]['name']}" if len(gap) == 1 else "") + '. Up is ahead.' + (' Earlier times are fitted to the official one.' if any(x.get('fit') for x in gap) else '') + next((f" Up to km {x['to']}, where the two routes part." for x in gap if x.get('to')), '') + '</p><div class="chart" id="c-gap"></div></div>' if gap else "",
-        f'<div class="card">{rating_html(rt, link=False, kms=not (tb and lost))}</div>' if rt else ""])
-    if not side:  # nothing to hold it against: what came before goes next to the kms
-        side, before = stack(before), []
-    html += duo(tb or splits_html(r), side, " w")
+        f'<div class="card">{rating_html(rt, link=False, kms=not (tb and lost))}</div>' if rt else "", "" if wide else zones])
+    html += duo(tb or splits_html(r, wide=wide), side, " w") + (zones if wide else "")
     eds, series = editions_html(rc, rc["id"])
     html += editions_section(eds, series)
-    before = (duo(*before) if before else "") + plan_fold(g)
+    before = duo(lead_up(d), f'<div class="card">{m}</div>' if (m := morning(d)) else "") + plan_fold(g)
     html += (f"<h2>Before the race</h2>{before}" if before else "") + nav(r)
     return {"title": rc["name"], "html": html, "s": s, "r": xy, "osm": osm, "plan": pl, "cap": cap, "gap": gap, "ed": series,
             "climb": [round(x / KM_PER_UNIT, 2) for x in climb] if climb else None}
@@ -678,7 +681,7 @@ def editions_section(tb, series):
     if not tb:
         return ""
     return "<h2>Every edition</h2>" + duo(f'<div class="card"><h3>Times</h3>{tb}</div>',
-                                          '<div class="card"><h3>Km by km</h3><p class="desc">Up is faster.</p><div class="chart" id="c-ed"></div></div>' if series else "")
+                                          '<div class="card"><h3>Km by km</h3><p class="desc">Up is faster.' + (f" This race and the latest {EDITIONS_CHART}." if len(series) > EDITIONS_CHART else "") + '</p><div class="chart" id="c-ed"></div></div>' if series else "")
 
 
 def predictions(g):

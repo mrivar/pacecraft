@@ -290,6 +290,43 @@ def goal_raced(root: Path):
     f.write_text(json.dumps(doc, ensure_ascii=False))
 
 
+def race_repeated(root: Path):
+    """Six of the demo's 10 km runs become the same race: more editions than the chart draws besides the page's own."""
+    runs = [r for r in json.loads((root / "data" / "runs.json").read_text())["runs"] if 9550 < r["distance"] < 10450 and r["type"] != "race"]
+    f = root / "data" / "races.json"
+    doc = json.loads(f.read_text())
+    doc["races"] += [
+        {"id": r["id"], "date": r["start_local"][:10], "name": "10K Park Run Classic", "label_km": 10.0, "official_time": None, "kind": "road",
+         "use_in_model": False, "note": "", "confirmed": True} for r in runs[-6:]]
+    f.write_text(json.dumps(doc, ensure_ascii=False))
+
+
+def race_pages(b: Built):
+    """Every race page: its sections in the same order, and the chart of every edition has the race itself when its kms are known."""
+    f, out = b.root / "data" / "races.json", []
+    for rc in json.loads(f.read_text())["races"] if f.exists() else []:
+        js = b.root / "assets" / "runs" / f'{rc["id"]}.js'
+        if not js.exists():
+            continue
+        d = json.loads(f"[{js.read_text().strip()[4:-1]}]")[1]
+        h2 = [t for t in re.findall(r"<h2>(.*?)</h2>", d["html"]) if t in RACE_SECTIONS]
+        out += need(h2 == [t for t in RACE_SECTIONS if t in h2], f"assets/runs/{rc['id']}: sections {h2}")
+        out += need(("The road here" in d["html"]) == ("Before the race" in h2) or "That morning" in d["html"] or "The race plan" in d["html"],
+                    f"assets/runs/{rc['id']}: the weeks before aren't under Before the race")
+        if d.get("ed") and "line up with the signs" in d["html"]:
+            out += need(sum(e["this"] for e in d["ed"]) == 1, f"assets/runs/{rc['id']}: the chart of every edition leaves this race out")
+    return out
+
+
+RACE_SECTIONS = ("The race", "Every edition", "Before the race")
+
+
+def six_editions(b: Built):
+    """The scenario has what it's for: an edition older than the latest three, drawn with them."""
+    docs = [json.loads(f"[{f.read_text().strip()[4:-1]}]")[1] for f in (b.root / "assets" / "runs").glob("*.js")]
+    return need(any(len(d.get("ed") or []) == 4 and d["ed"][-1]["this"] for d in docs if isinstance(d, dict)), "no race page draws an older edition with the latest three")
+
+
 def rated_race(b: Built):
     """A goal race that's been run, 30 s faster than planned in the km with time for the crowd: free there, and its page has the plan, the
     rating and the result."""
@@ -369,6 +406,7 @@ GROUPS = [
     ]),
     ("Everything in place", "A year of data and a plan under way.", [
         Scenario("race_rated", "A goal race that has been run", "With a per-km plan that left time for the crowd in km 1.", (goal_raced,), (rated_race,), warns=None),
+        Scenario("race_many_editions", "The same race six times", "An old edition's page draws it next to the latest three.", (race_repeated,), (six_editions,), warns=None),
         Scenario("demo", "The full demo", "", options="", checks=(all_weeks, says_not("load", ASSUMED), says("plan", "Routines · since", "What you did in the gym"),
                                                                  says("strength", "Plan → Gym"), says_not("strength", "Priorities, in order", "Leg days"),
                                                                  later("races", "Trail races"), later("strength", "Heart rate, rest and load per session"),
@@ -425,7 +463,7 @@ def check(s: Scenario, root: Path):
         return [str(e)]
     fails = [] if s.warns is None else need(("⚠" in said) == bool(s.warns) and s.warns in said, f"validate.py should warn about {s.warns!r}, said: {said.strip()}")
     built = Built(root)
-    return fails + [f for c in (sane, links_ok, no_empty_tables, calendar_ok, v150_line_ends_now, run_pages, race_filters, *s.checks) for f in c(built)]
+    return fails + [f for c in (sane, links_ok, no_empty_tables, calendar_ok, v150_line_ends_now, run_pages, race_filters, race_pages, *s.checks) for f in c(built)]
 
 
 def custom(words, start: str | None):
